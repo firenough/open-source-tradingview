@@ -1,4 +1,4 @@
-# TradeX 中文说明（firenough fork）
+# TradeX 中文说明
 
 本仓库是 [TradeX (The Open Source TradingView)](https://github.com/saifullahshafin/open-source-tradingview) 的个人 fork。
 原作者的英文说明见 [README.md](README.md)，本文件只描述 **这个 fork 相对上游修改和新增的内容**。
@@ -47,7 +47,7 @@
 
 ---
 
-## 二、部署（换一台机器）
+## 二、部署
 
 ```bash
 git clone -b tradex/main https://github.com/firenough/open-source-tradingview.git
