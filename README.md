@@ -1,5 +1,7 @@
 # TradeX (The Open Source TradingView)
 
+[简体中文说明（本 fork 的修改清单）](README.zh-CN.md)
+
 TradeX is a free, self-hosted, TradingView-style charting app that runs on your own computer.
 It puts one interface over several free market-data feeds and three chart engines. It runs Pine Script
 indicators and can also show candles from your own MetaTrader 5 terminal, on this PC or on a VPS.

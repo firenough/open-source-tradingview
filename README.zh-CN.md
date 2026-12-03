@@ -1,0 +1,76 @@
+# TradeX 中文说明（firenough fork）
+
+本仓库是 [TradeX (The Open Source TradingView)](https://github.com/saifullahshafin/open-source-tradingview) 的个人 fork。
+原作者的英文说明见 [README.md](README.md)，本文件只描述 **这个 fork 相对上游修改和新增的内容**。
+
+> TradeX 是一个免费、自托管的 TradingView 风格图表应用。本项目与其无附属关系；遵循上游的 AGPL-3.0 许可证。
+
+---
+
+## 一、这个 fork 改了什么
+
+### 1. Pine 引擎流式回滚 bug 修复（核心）
+
+**问题**：实时行情下，画在"正在形成的那根 K 线"上的绘图对象（标签/线/框等）会在每次实时重算前被引擎回滚删除，但脚本 `var` 变量仍持有它们的引用。由于引擎删除对象时不打"已删除"标记，脚本的 `na(引用)` 检测不到失效，就一直更新一个孤儿对象、永远不重建——表现为实时跳动中标签整组消失（典型现象：HTF 蜡烛的 C1/C2/C3 标签闪现后消失）。
+
+**修复**：`DrawingStore.rollbackFromBar()` 在移除回滚对象前先标记 `_deleted = true`，脚本引用正确失效 → `na()` → 自然重建，符合 TradingView 的实时回滚语义。
+
+- 修复位置：`pinets` 的 `src/namespaces/drawingPolicy.ts`（已向上游 LuxAlgo/PineTS 提 PR）
+- 本仓库的 `hub/vela.bundle.js` 已包含此修复（自包含成品，部署无需重建）
+
+### 2. Pine 引擎本地 fork 与构建链
+
+| 仓库/目录 | 分支 | 作用 |
+|---|---|---|
+| `engine/pinets`（单独仓库 fork） | `tradex/v0.13.1` | Pine 语言引擎本体 + 回滚修复 |
+| `engine/vela-pinets`（单独仓库 fork） | `tradex/v0.3.5` | Vela 适配层，`file:../pinets` 指向本地 fork，防止 worker 内嵌旧引擎 |
+| `build/bootstrap_engines.sh` | — | 缺失时按 tag 克隆两个引擎 fork |
+| `build/rebuild.sh` | — | 一键重建链：pinets → vela-pinets → hub/vela.bundle.js |
+| `build/check_engine.mjs` + `build/engine-baseline.json` | — | 编译基线校验（indicator / strategy / libraryImport 三项 + bundle sha） |
+
+> 注意：`engine/` 目录不随本仓库分发（是独立 git 仓库）。**只部署、不重建引擎的话完全不需要它们**——bundle 已自包含。
+
+### 3. 宿主扩展 `hub/pine-host-extension.js`
+
+- symbolInfo 注入、本地 Pine 库 `importResolver`
+- 绘图骤降保护（绘图数骤减时保留上一帧，避免图表闪空）
+- 诊断开关：URL 加 `?pineDebug=1` 后，控制台输出 `window.__pineTrace`（execute / model / scriptRun / error，含 `roleTags`、`labelDetail` 等字段，排查 Pine 脚本问题用；浏览器 Console 需开 Verbose 才能看到 debug 输出）。`?pineHost=0` 可切回原版引擎对照。
+
+### 4. 新增数据源
+
+- 新浪财经：A股（`hub/feeds/sina_cn.py`）、美股（`hub/feeds/sina_us.py`）、相关工具（`hub/feeds/sina.py`）
+
+### 5. 其他
+
+- `build/package.json`：`pinets` / `@luxalgo/vela-pinets` 依赖指向本地 fork（`file:` 协议）
+- `docs/PINE_STRATEGY_PLAN.md`：后续 Pine 诊断/测试器的规划笔记
+
+---
+
+## 二、部署（换一台机器）
+
+```bash
+git clone -b tradex/main https://github.com/firenough/open-source-tradingview.git
+cd open-source-tradingview
+```
+
+Windows 下双击 `start.bat`（自动创建 Python venv 并装依赖），浏览器打开 `http://localhost:8770/hub.html` 即可。
+
+- **只需 Python**，不需要 Node.js / npm——引擎在 `hub/vela.bundle.js` 里自包含
+- MT5 桥、数据源配置等按上游 README.md 的说明操作
+
+## 三、重建引擎（改了引擎源码才需要）
+
+前提：Node.js + git。
+
+```bash
+# 1. 把 build/bootstrap_engines.sh 里两个 clone URL 改成自己的 fork
+# 2. 然后一键重建：
+bash build/rebuild.sh
+```
+
+重建顺序很重要：**先确认 `engine/vela-pinets/node_modules/pinets` junction 指向本地 fork，再构建 vela-pinets**。vela-pinets 打包时会把 pinets 内嵌进 Blob Worker，若这一步解析到旧拷贝，修复会被静默吞掉（bundle 里出现两份 pinets，worker 用的是旧的那份）。
+
+## 四、上游致谢
+
+TradeX 与 PineTS / Vela-pinets 的全部功劳属于原作者。本 fork 的改动遵循上游许可证（AGPL-3.0）公开。Pine 引擎回滚修复已作为 PR 反馈给上游。
