@@ -1,0 +1,190 @@
+# Pine 增强与策略回测计划
+
+> 状态：方案稿（2026-12-02）
+> 前提：**仅本地自用，不商用**。因此 PineTS / vela-pinets 的 AGPL-3.0 不构成障碍，不需要商业许可。
+> 边界：**保留 Vela + Pine 现状；不做无头 PineTS；不 fork 任何包**，除非出现明确缺口。
+
+---
+
+## 1. 结论
+
+| 问题 | 结论 |
+|---|---|
+| 用 Pine 替换 Vela | 不行。Vela 是图表宿主，Pine 是脚本运行时，不是同类引擎。 |
+| 二者共存 | 已经共存。当前就是 Vela 宿主 + `HubPineEngine`（`PineWorkerEngine` 子类）。 |
+| 单独用 Pine | 只能算，不能画。PineTS 可脱离浏览器跑 OHLCV 数组，输出 plots / labels / lines / boxes / tables，但没有渲染器。 |
+| 现在加无头 PineTS | 不加。浏览器侧已能拿到策略状态和成交，回测 MVP 不需要第二个运行时。 |
+| 现在 fork | 不 fork。宿主侧 API 足够覆盖当前需求。 |
+
+**下一步只做一件事：在现有 iframe 里加 P0「Pine 诊断 + Strategy Tester」，1–2 天出 MVP。**
+
+---
+
+## 2. 三层结构
+
+```
+数据层   hub/server.py + hub/feeds/*         Deriv / Sina / OKX / Coinbase / Kraken
+计算层   PineTS + @luxalgo/vela-pinets       PineEngine / PineWorkerEngine
+渲染层   VelaWorkspace                       Vela / Lightweight / KLineChart 三选一
+```
+
+- **Vela**：蜡烛、坐标轴、缩放、十字线、绘图工具、设置弹窗、布局、数据接入。
+- **Pine（vela-pinets）**：把 Pine 源码算成 plots / labels / lines / boxes / tables / trades，本身不画图。
+- **PineTS**：Pine 语言的解析、转译与内置函数实现。
+- 当前 `hub/vela.html` 注册 `engines: { pine: () => new HubPineEngine() }`；`HubPineEngine` 已做两件宿主侧的事：
+  - 向 `request.security` 注入 `symbolInfo`；
+  - 过滤掉折叠/重跑产生的空模型，防止图表变空。
+- hub 顶部切换的是**图表引擎**（Vela / Lightweight / KLineChart），Pine 只在 Vela 上。`hub/lab.js` 对另外两个引擎返回 `Pine indicators run on Vela for now`。
+
+**依赖版本**（`build/package.json`）：Vela `0.10.19`、vela-pinets `0.3.5`、PineTS `0.13.1`。
+
+---
+
+## 3. 可用能力（P0 的基础）
+
+以下都是 Vela 0.10.19 的公开 API，不需要改依赖：
+
+| API | 用途 |
+|---|---|
+| `chart.on('script:run', run => …)` | 每次脚本计算完成都会触发，带 `title / kind / cause / bar / plots / vars / strategy / warnings`。 |
+| `chart.runScript(source, opts)` | 跑一次脚本，返回 `{ ok, run }` 或 `{ ok: false, error }`；`run` 上有 `trades()`、`strategy`、`onUpdate()`、`remove()`。 |
+| `chart.runIndicator(source, opts)` | 只在首次计算成功后注入，失败不留死图例。 |
+| `handle.context()` | 读取运行中脚本的只读快照（阶段、bar、plots、vars、strategy、trades、warnings）。 |
+| `chart.indicators()` | 当前所有指标句柄，用于诊断面板。 |
+| `defaultProps` / `importResolver` / `footprints` | 宿主侧注入默认参数、Pine 库、订单流数据。 |
+
+`run.strategy` 字段：`position / equity / openPnl / netPnl / wins / losses / drawdown / runup`，引擎计算时还有 `cagr / sharpe / sortino / buyHoldPnl / buyHoldPct / outperformance`。
+`run.trades()` 返回回合制交易：`entry / exit / side / qty / pnl / commission / maxDrawdown / maxRunup`。
+
+---
+
+## 4. P0：诊断 + Strategy Tester（1–2 天）
+
+### 4.1 `hub/vela.html`：打开数据口
+
+1. 扩展现有 `script:run` 监听，向父页面转发 `pine:run`：
+   `id / title / kind / cause / bar / forming / complete / warnings / strategy / drawingCounts`。
+2. 在 `HubPineEngine.execute` 里捕获 `onWarning / onError`，转发 `pine:diag`；记录首帧耗时、绘图数量（labels / lines / boxes / tables）。
+3. 新增 `labChart.backtest(source, opts)`：
+
+```js
+const r = await ws.chart.runScript(source, opts);
+if (!r.ok) return { ok: false, error: String(r.error?.message || r.error) };
+const trades = await r.run.trades();
+const strategy = r.run.strategy;
+r.remove();
+return { ok: true, strategy, trades };
+```
+
+4. 新增 `labChart.validate(source, opts)`：跑一次、取 warnings、`remove()`。
+5. 新增 `labChart.dataRange()`：从 `lastBars` 返回首末 bar 时间 + 根数。
+
+**约束**：回测脚本必须 `remove()`，不能留在图上；失败只回错误，不注入。
+
+### 4.2 `hub/hub.html`：Strategy Tester 面板
+
+右侧 dock 新增 “Strategy”，与 Pine Editor 并列。
+
+- 输入：当前编辑器脚本 / My scripts、当前 symbol + tf、数据范围、初始资金、手续费、滑点、inputs / props。
+- 输出：
+  - Net PnL、Net %、Max DD、Profit Factor、Win Rate、Trades、Avg Trade、Sharpe（有则显示）、Buy & Hold。
+  - 交易表：方向、入场/出场时间与价格、数量、PnL、持仓时长。
+  - 权益曲线：优先逐 bar equity，否则按平仓时间累计 PnL。
+- 偏差警告：`lookahead_on`、零手续费/零滑点、样本 < 500 根、`barstate.islast` 重绘风险、数据范围不足。
+- 导出 CSV / JSON；最近一次结果存 `localStorage`。
+
+另加 “Pine Diagnostics” 面板：每个指标的 status / last run / bars / warnings / 绘图数 / error，点击定位到图例。
+
+### 4.3 `hub/pine_editor.js`：编辑器入口
+
+- 加 `Validate`（Ctrl+Shift+Enter）与 `Backtest` 按钮。
+- 错误 / 警告 / 运行统计直接进 console；加 `Copy diagnostics`。
+- 加 `Export .pine`、`Duplicate`；版本历史后置。
+
+### 4.4 验收标准
+
+一个 `strategy()` 脚本在 `SINA_MA0 M15` 上能跑出净值、回撤、胜率、交易表、权益曲线并导出；失败脚本只在编辑器报错，不留死图例。
+
+---
+
+## 5. P1：用一周后再做（3–5 天）
+
+- `docs/PINE_COMPAT.md` + `hub/tests/pine/` 兼容性语料：plot / label / line / box / table / array / matrix / map / `request.security` / strategy / import / alerts。用 Validate 跑，记录 pass/fail 与替代写法。
+- 本地库管理：`hub/pine-libraries` 列表与缺失提示；import 失败直接显示期望路径。
+- 脚本版本历史：`chartHubScripts` 增加 `versions[]`，Pine Editor 加 History。
+- 回测模板：New 菜单加最小 `strategy()` 模板（entry/exit、commission/slippage）。
+- 诊断增强：`request.security` 系列数、绘图数、模型防丢图触发提示（目前只是 `console.debug`）。
+
+---
+
+## 6. P2：只在出现具体缺口时
+
+**判断顺序：宿主侧 → vela-pinets → PineTS。不要改 `node_modules`。**
+
+| 需求 | 首选做法 | 要不要 fork |
+|---|---|---|
+| 新 Pine 指标（脚本） | 贴脚本 / `addIndicator` | 否 |
+| 新 native 指标（JS 计算） | `registerNativeIndicator` | 否 |
+| 新绘图层 / 图表类型 | `registerRendererLayer` / `registerChartType` | 否 |
+| 工具栏动作 | `registerWidgetAction` | 否 |
+| 注入 symbolInfo / session / timezone | 子类 `PineWorkerEngine.execute` + provider | 否 |
+| `request.security` 数据 | provider `getBars` / `fetchSeries` | 否 |
+| Pine 库 import | `importResolver` | 否 |
+| 订单流 footprint | `footprints` 选项 | 否 |
+| 默认策略参数 | `defaultProps` | 否 |
+| 模型过滤 / 防丢图 | 子类 `execute` 包 `onModel` | 否 |
+| 新 Pine 内置函数 | 先写成 Pine 库；不行再 fork PineTS | 是（最后手段） |
+| 改语法转译 / 语义 | fork PineTS | 是 |
+| 新绘图映射 / 输入 schema / 成交标记 | fork vela-pinets | 是 |
+
+### fork 的前置条件
+
+- **先 `git init`**。当前目录不是 git 仓库，fork + bundle 不可复现是最大风险。
+- `file:` 指向本地 fork 并固定 commit；用 workspaces / overrides 保证 worker 里只有一份 `pinets`。
+- 改 vela-pinets 后**必须重建 worker**，测 `PineWorkerEngine`，不能只测 `PineEngine`。
+- 改 PineTS 后要**同步重建 vela-pinets 的 worker**；只重建 `hub/vela.bundle.js` 不够。
+- 预算 rebase 成本；AGPL 仍然适用，fork 源码需保留。
+
+---
+
+## 7. 回测边界
+
+- 新浪 M1 只有约 4–5 个交易日；长回测用 M15 / H1 / D1。
+- Vela 默认加载 1 万根；在 Chart settings > Advanced 调高，并在 Tester 显示首末时间与根数。
+- 成交假设是 bar close / 下一根开盘，不是 tick；手续费与滑点必须显式设置。
+- `request.security` 的 lookahead、`barstate.islast` 重绘必须提示；结果只能“形似” TradingView，不会数值一致。
+- 浏览器侧适合单品种、1–10 万根、少量参数；更大规模或批量参数扫描再考虑无头。
+- 何时才需要无头 PineTS：关掉浏览器也要跑、多品种批量 / 参数扫描、长历史大数据、服务端告警或定时任务。**当前都不需要。**
+
+---
+
+## 8. 部署现状（2026-12-02）
+
+- 本地运行：`python hub/server.py`，监听 `127.0.0.1:8770`（HTTP）与 `127.0.0.1:8765`（WS），仅本机可访问。
+- 依赖：项目 `.venv` 为 Python 3.14，已装 `websockets / numpy / pandas / pyarrow / pypinyin`，未装 `MetaTrader5`。
+- 数据源：Deriv 43、Coinbase 10、Kraken 10、OKX 12、Sina 36、Sina CN 7335、Sina US 46；Bybit / Binance / MT5 在 `.env` 主动关闭。
+- 实测：`SINA_MA0 M15`、`frxXAUUSD M1`、`SINAC_sz399001 D1` 均正常；`hub.html` / `vela.html` 返回 200；`.env` 返回 404。
+- 已保存布局 `ma`：`MA0` 15m + FM MTF HTF Pine 指标。
+- 无自启动：没有计划任务、Run 注册项或快捷方式，靠 `start.bat` 手动启动。
+- 无公网部署：`web_dist/` 是 11/27 构建，`hub/vela.bundle.js` 是 11/30 构建；发布前需 `python scripts/build_web.py` 重建。
+- 第三方版本表过期：`THIRD_PARTY_NOTICES.md` 写 Vela 0.9.3 / vela-pinets 0.2.18 / PineTS 0.12.1，实际为 0.10.19 / 0.3.5 / 0.13.1。
+
+### 已知风险
+
+1. **不是 git 仓库**。所有本地补丁无版本记录，优先 `git init` 并提交一次。
+2. **Sina 是非官方抓取源**。12/1 日志有间歇性 `WinError 10061`，不能当稳定生产源。
+3. **`HubPineEngine` 的防丢图补丁是本地改动**。升级 vela-pinets 时必须回归验证。
+
+---
+
+## 9. 建议节奏
+
+| 时间 | 动作 |
+|---|---|
+| 第 1 天 | `labChart` 数据口（`backtest` / `validate` / `dataRange`）+ `pine:diag` 转发 |
+| 第 2 天 | Strategy Tester 面板 MVP（指标、交易表、权益曲线、导出） |
+| 第 3 天 | 偏差警告、数据范围显示、Diagnostics 面板 |
+| 第 4–10 天 | 用 FM 指标和 2–3 个策略在 MA0 上跑，收集真实失败 |
+| 之后 | 按失败类型决定是否进 P1；仍不 fork |
+
+**什么都不做的唯一合理场景**：只看图、不评估策略。若想判断策略好坏，P0 成本很低且全部使用现有 API，建议做。

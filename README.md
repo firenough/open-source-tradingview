@@ -131,7 +131,7 @@ security rules. Point your agent at it: *"Read AGENTS.md and set this up for me.
 hub/        the app: server.py (data + web server), hub.html (the shell), engine pages, Pine tools
 bridge/     mt5_bridge.py: read-only candle bridge for a remote MT5 terminal
 build/      source and build script for hub/vela.bundle.js and hub/vendor (npm)
-docs/       screenshots
+docs/       screenshots and plans (Pine/backtest plan: docs/PINE_STRATEGY_PLAN.md)
 licenses/   third-party licence and notice files
 NOTICE      copyright and the two extra AGPL terms (attribution, no trademark rights)
 ```

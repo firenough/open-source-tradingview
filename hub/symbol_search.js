@@ -41,7 +41,13 @@
     const src = d.querySelector(".sy-src");
     src.add(new Option("All sources", ""));
     DATA.brokers.forEach((b) => src.add(new Option(b.name, b.id)));
-    src.onchange = () => { S.broker = src.value; savePref(); load(true); inp.focus(); };
+    src.onchange = async () => {
+      S.broker = src.value; savePref(); await load(true);
+      // A new source may have no symbols in the tab left over from the previous one
+      // (e.g. Commodities -> 新浪A股). Fall back to All so the list is never empty.
+      if (!S.total && S.cat) { S.cat = ""; savePref(); paintTabs(); load(true); }
+      inp.focus();
+    };
     const list = d.querySelector(".sy-list");
     list.onscroll = () => { if (list.scrollTop + list.clientHeight > list.scrollHeight - 200) more(); };
     return d;
@@ -77,6 +83,19 @@
     try { r = await (await fetch(u)).json(); }
     catch (e) { if (seq === S.seq) { S.busy = false; paintList("Chart server not answering: start START_CHART_LAB.bat"); } return; }
     if (seq !== S.seq) return;
+    // A prefixed ticker (SINA_RB0 / SINAUS_AAPL) is an internal id, not a search key.
+    // If the literal search found nothing, retry once with the bare code after the underscore.
+    if (reset && !r.total && S.q.includes("_")) {
+      const bare = S.q.slice(S.q.indexOf("_") + 1);
+      if (bare) {
+        try {
+          const u2 = `/api/instruments/search?q=${encodeURIComponent(bare)}&cat=${S.cat}&broker=${S.broker}&offset=0&limit=${PAGE}`;
+          const r2 = await (await fetch(u2)).json();
+          if (seq !== S.seq) return;
+          if (r2.total) r = r2;
+        } catch (_) { /* keep the original empty result */ }
+      }
+    }
     S.busy = false; S.total = r.total; S.rows = S.rows.concat(r.results);
     paintList();
   }
@@ -162,8 +181,13 @@
     else if (e.key === "Escape") { e.preventDefault(); close(); }
   }
 
-  function choose(k, broker) {
-    const i = inst(k); if (!i) return;
+  async function choose(k, broker) {
+    let i = inst(k);
+    if (!i && window.loadInstruments) {          // page predates a newly enabled/enlarged feed: refresh once
+      try { await window.loadInstruments(); } catch (_) {}
+      i = inst(k);
+    }
+    if (!i) return;
     if (S.onPick) {  // compare: hand the symbol over, keep the chart as it is
       const fn = S.onPick, b = (broker && i.brokers[broker]) ? broker : (i.brokers[st.broker] ? st.broker : Object.keys(i.brokers)[0]);
       close(); fn({ key: k, broker: b, ticker: i.brokers[b][0].ticker }); $("frame").focus(); return;

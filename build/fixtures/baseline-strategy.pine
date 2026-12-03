@@ -1,0 +1,10 @@
+//@version=6
+strategy("P0 baseline strategy", initial_capital = 10000, commission = 0.001, slippage = 1)
+fast = ta.sma(close, 10)
+slow = ta.sma(close, 30)
+if ta.crossover(fast, slow)
+    strategy.entry("Long", strategy.long)
+if ta.crossunder(fast, slow)
+    strategy.close("Long")
+plot(fast, "Fast")
+plot(slow, "Slow")

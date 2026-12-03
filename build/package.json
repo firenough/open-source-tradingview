@@ -1,15 +1,21 @@
 {
   "name": "tradex-build",
   "private": true,
+  "config": {
+    "pinetsTag": "v0.13.1",
+    "pinetsCommit": "100357e4297209e4693a75b3f56005ce6a73b259",
+    "velaPinetsTag": "v0.3.5",
+    "velaPinetsCommit": "95936d46dcd432b4d90f0a944b22d971a01eadcd"
+  },
   "dependencies": {
     "@klinecharts/pro": "^0.1.1",
-    "@luxalgo/vela": "^0.9.3",
-    "@luxalgo/vela-pinets": "0.2.18",
+    "@luxalgo/vela": "0.10.19",
+    "@luxalgo/vela-pinets": "file:../engine/vela-pinets",
     "esbuild": "^0.25.0",
     "klinecharts": "^9.8.12",
     "lightweight-charts": "^5.2.1",
     "lightweight-charts-drawing": "^0.6.2",
-    "pinets": "0.12.1"
+    "pinets": "file:../engine/pinets"
   },
   "description": "Builds hub/vela.bundle.js (Vela workspace + Pine Script engine) and copies the backup engines into hub/vendor.",
   "license": "AGPL-3.0-only",

@@ -183,7 +183,7 @@ async function addRow(r) {
     const live = ((await ask("native:list")).list || []).find((n) => n.type === r.type);
     if (live && live.present && !live.multi) return flash("Already on the chart (one per chart). Use its gear on the chart to change it.", true);
   }
-  const stamp = Date.now().toString(36);
+  const stamp = indStamp();
   let ind;
   if (r.src === "vela") ind = { key: `native:${r.type}:${stamp}`, kind: "native", type: r.type, name: r.name, origin: "Vela", on: true };
   else if (r.src === "lib") { const x = (window.TX_PINE_LIB || []).find((y) => y.id === r.libId); if (!x) return; ind = { key: `lib:${x.id}:${stamp}`, libId: x.id, name: x.name, origin: "TradeX library", source: x.source, on: true }; }

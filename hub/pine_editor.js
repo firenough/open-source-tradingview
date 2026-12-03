@@ -50,7 +50,7 @@ function edAdd() {
   if (st.engine !== "vela") return edLog("Pine draws on the Vela engine for now. Switch the engine to Vela, then Add to chart.", true);
   // the editor's script replaces its previous instance on the chart (like TradingView's "Update on chart")
   INDS.filter((x) => x.mineId === m.id).forEach((x) => removeInd(x));
-  const ind = { key: `own:${m.id}:${Date.now().toString(36)}`, mineId: m.id, name: m.name, origin: "own", source: m.source, on: true };
+  const ind = { key: `own:${m.id}:${indStamp()}`, mineId: m.id, name: m.name, origin: "own", source: m.source, on: true };
   INDS.push(ind); saveInds(); ED.key = ind.key; edLog("Adding to the chart..."); pineAdd(ind);
 }
 function onEditorResult(ind, m) {

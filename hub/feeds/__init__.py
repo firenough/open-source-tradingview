@@ -116,5 +116,7 @@ def stream_fn(pid):
     if hasattr(mod, "stream"):
         return mod.stream
     async def _poll(ws, symbol, tf):
-        await base.poll_stream(ws, mod.history, symbol, tf, mod.MANIFEST["name"])
+        # A plugin whose "last N bars" endpoint still returns the whole day (Sina) can slow the poll down.
+        await base.poll_stream(ws, mod.history, symbol, tf, mod.MANIFEST["name"],
+                               every=getattr(mod, "POLL_EVERY", 2.0))
     return _poll

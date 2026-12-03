@@ -18,6 +18,10 @@ try {
 INDS.forEach((x) => { if (x.err && /run on Vela for now|Vela only/i.test(x.err)) { x.err = null; x.on = true; } });
 INDS.forEach((x) => { if (x.err && /Unsupported Pine Script version|version 4 not supported/i.test(x.err)) { x.err = null; x.on = true; } });  // old v4 failures: the converter handles them now
 let liveIds = {}, busy = {}, reapply = false;
+// Unique per instance even when two adds land in the same millisecond (Date.now alone repeats then,
+// and two indicators sharing a key fight over one liveIds slot).
+let _stampSeq = 0;
+const indStamp = () => Date.now().toString(36) + (_stampSeq++).toString(36);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function frameWin() { return $("frame").contentWindow; }
 
@@ -53,8 +57,12 @@ async function pineAdd(ind, auto) {
   ind.wait = false;
   busy[ind.key] = true; indChanged();
   if (ind.kind === "native") { const r = await ask("native:add", { type: ind.type, inputs: ind.inputs }); onPineResult({ key: ind.key, ...r }); return; }
-  const w = frameWin(); if (!w) return;
+  const w = frameWin();
+  if (!w) { delete busy[ind.key]; ind.err = "the chart is not ready"; ind.on = false; saveInds(); indChanged(); return; }
   w.postMessage({ cmd: "pine:add", key: ind.key, source: prepared(ind), inputs: ind.inputs, props: ind.props }, location.origin);
+  // Never leave the row at "loading..." if the engine page was replaced and no reply arrives.
+  const key = ind.key;
+  setTimeout(() => { if (busy[key]) { delete busy[key]; indChanged(); } }, 20000);
 }
 function pineRemove(ind) {
   const id = liveIds[ind.key];

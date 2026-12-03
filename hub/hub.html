@@ -172,6 +172,7 @@
   <span id="ticker"></span><span class="sep"></span>
   <div class="seg" id="tfs"></div><span class="sep"></span>
   <select id="layout" title="Chart layout (Vela)"><option value="">1 chart</option><option value="2h">2 side by side</option><option value="2v">2 stacked</option><option value="4">4 charts</option><option value="8">8 charts</option></select>
+  <div class="seg" id="syncWrap"><button id="syncCross" title="Time sync (Vela): align the crosshair by timestamp across charts, even at different timeframes. Does not change symbol or timeframe.">Time sync</button></div>
   <span class="sep"></span>
   <div class="seg" id="engines" title="Chart engine"></div>
 </div>
@@ -196,14 +197,22 @@ const SHORT = { arm: "RMT", bybit: "BYB", deriv: "DER", mt5: "MT5", binance: "BI
 const shortOf = (b) => ((DATA && DATA.brokers || []).find((x) => x.id === b) || {}).short || SHORT[b] || b.slice(0, 3).toUpperCase();
 const $ = (id) => document.getElementById(id);
 let DATA = { brokers: [], instruments: [] }, BY_TICKER = new Map(), status = {};
-let st = { engine: "vela", key: "XAUUSD", broker: "", ticker: "", tf: "M1" };   // first visit: gold on the first feed that has it (remote MT5, else Deriv)
+let st = { engine: "vela", key: "XAUUSD", broker: "", ticker: "", tf: "M1", syncCrosshair: false };   // first visit: gold on the first feed that has it (remote MT5, else Deriv)
 try { Object.assign(st, JSON.parse(localStorage.getItem("chartHub") || "{}")); } catch (_) {}
 const save = () => { try { localStorage.setItem("chartHub", JSON.stringify(st)); } catch (_) {} };
 const inst = (k) => DATA.instruments.find((i) => i.key === k);
+// Refresh the instrument table from the server. Search results come straight from the API, so a
+// page opened before a feed was enabled can show a ticker that is not in its stale DATA snapshot.
+// Callers pick a symbol that was just found and need the fresh mapping before switching the chart.
+async function loadInstruments() {
+  DATA = await (await fetch("/api/instruments")).json();
+  BY_TICKER.clear();
+  DATA.instruments.forEach((i) => Object.entries(i.brokers).forEach(([b, opts]) => opts.forEach((o) => BY_TICKER.set(o.ticker, { key: i.key, broker: b }))));
+}
+window.loadInstruments = loadInstruments;
 
 async function init() {
-  DATA = await (await fetch("/api/instruments")).json();
-  DATA.instruments.forEach((i) => Object.entries(i.brokers).forEach(([b, opts]) => opts.forEach((o) => BY_TICKER.set(o.ticker, { key: i.key, broker: b }))));
+  await loadInstruments();
   if (!inst(st.key) || !inst(st.key).brokers[st.broker]) {  // first visit, or saved market gone (feed off / delisted): gold on the first feed that has it
     const g = inst("XAUUSD"), b = g && (g.brokers.arm ? "arm" : g.brokers.deriv ? "deriv" : Object.keys(g.brokers)[0]);
     Object.assign(st, b ? { key: "XAUUSD", broker: b, ticker: g.brokers[b][0].ticker } : { key: "XAUUSD", broker: "deriv", ticker: "frxXAUUSD" });
@@ -212,6 +221,7 @@ async function init() {
   TFS.forEach(([id, n]) => $("tfs").appendChild(btn(n, () => { st.tf = id; push(); }, id)));
   DATA.brokers.forEach((b) => { const x = btn("", () => chooseBroker(b.id), b.id); x.innerHTML = `<span class="dot"></span>${b.name}`; $("brokers").appendChild(x); });
   $("restart").onclick = restartChart;
+  $("syncCross").onclick = toggleSyncCrosshair;
   pollStatus(); setInterval(pollStatus, 10000);
   paint(); loadEngine();
 }
@@ -239,11 +249,24 @@ async function restartChart() {
   } catch (e) { msg.textContent = "Chart server not answering: run start.bat (Windows) or start.sh"; }
   b.disabled = false; setTimeout(() => { msg.textContent = ""; }, 15000);
 }
+// Cross-chart time sync (Vela only): the engine maps the hovered candle's timestamp onto every other chart.
+// Only the crosshair is shared - symbol, timeframe and style stay independent.
+function sendSyncCrosshair() {
+  const w = $("frame").contentWindow;
+  if (w) w.postMessage({ cmd: "syncCrosshair", on: !!st.syncCrosshair && st.engine === "vela" }, location.origin);
+}
+function toggleSyncCrosshair() {
+  st.syncCrosshair = !st.syncCrosshair;
+  save(); paint(); sendSyncCrosshair();
+}
 function loadEngine() {
   cover(st.ticker);
   $("layout").value = "";  // a freshly loaded engine starts with one chart
-  reapply = true; liveIds = {};
-  $("frame").src = `${st.engine}.html?symbol=${encodeURIComponent(st.ticker)}&tf=${st.tf}&embed=1`;
+  reapply = true; liveIds = {}; busy = {};
+  // P1-b: pass Pine diagnostic flags from the shell URL to the chart iframe (?pineDebug=1, ?pineHost=0).
+  const q = new URLSearchParams(location.search);
+  const pineFlags = ["pineDebug", "pineHost"].filter((k) => q.has(k)).map((k) => `&${k}=${encodeURIComponent(q.get(k))}`).join("");
+  $("frame").src = `${st.engine}.html?symbol=${encodeURIComponent(st.ticker)}&tf=${st.tf}&embed=1${pineFlags}`;
 }
 // Switch inside the running engine (Vela keeps its indicators and drawings).
 function push() {
@@ -271,6 +294,9 @@ function paint() {
   $("symKey").textContent = i ? i.key : st.ticker; $("symName").textContent = i ? i.name : "";
   $("engines").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.id === st.engine));
   $("layout").disabled = st.engine !== "vela"; if (st.engine !== "vela") $("layout").value = "";
+  $("syncCross").disabled = st.engine !== "vela";
+  $("syncCross").classList.toggle("on", !!st.syncCrosshair && st.engine === "vela");
+  $("syncCross").textContent = st.syncCrosshair ? "Time sync: on" : "Time sync";
   $("tfs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.id === st.tf));
   $("brokers").querySelectorAll("button").forEach((b) => {
     const has = !!(i && i.brokers[b.dataset.id]), s = status[b.dataset.id];
@@ -300,6 +326,7 @@ window.addEventListener("message", (e) => {
     }
     if (e.data.error) { $("coverText").textContent = `${pending}: ${e.data.error}. Trying again by itself; or press Restart chart below.`; retryLoad(); return; }
     pending = null; clearTimeout(coverTimer); clearTimeout(coverRetry); $("cover").hidden = true;
+    sendSyncCrosshair();   // a fresh iframe starts with sync off; re-apply the saved switch
     // a fresh engine: put the saved layout (drawings, chart settings) back, then the saved indicators (layouts.js)
     if (reapply) { reapply = false; (window.layoutsBeforeReapply ? layoutsBeforeReapply() : Promise.resolve()).then(() => { reapplyAll(); for (const k in CAT) if (k.startsWith("vela:")) delete CAT[k]; indChanged(); }); }
     return;

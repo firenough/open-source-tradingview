@@ -40,3 +40,11 @@ Thumbs.db
 # web beta build output (scripts/build_web.py)
 /web_dist/
 /.vercel/
+
+# TradeX fork additions: engine forks are separate git repos (pushed separately)
+engine/
+node_modules/
+hub/vela.bundle.js.p0-bak
+.tmp_*
+
+build/rebuild.log

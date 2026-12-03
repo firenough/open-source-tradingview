@@ -45,6 +45,8 @@
 })();
 </script>
 <script src="vela.bundle.js"></script>
+<!-- P1-a: host-side Pine patches (symbolInfo, local libraries, drawing protection) live here, not inline. -->
+<script src="pine-host-extension.js"></script>
 <script src="theme.js"></script>
 <script src="lab.js"></script>
 <script src="orderflow_delta.js"></script>
@@ -66,7 +68,27 @@ const provider = {
   async listSymbols() {
     return LabSymbols.map((s) => ({ ticker: s.ticker, description: s.name, type: /crypto|bybit-(perp|spot|futures|inverse|mark|index)/.test(s.group) ? "crypto" : /forex/.test(s.group) ? "forex" : s.group === "arm-stock" ? "stock" : /index|indices/.test(s.group) ? "index" : "commodity" }));
   },
+  // Symbol facts (2026-11-30): the Pine engine needs a timezone and a session to close a higher-timeframe bar.
+  // Without them request.security() has no closeTime for its candles and returns na on every bar, so a pasted
+  // TradingView indicator that reads a daily/hourly series draws nothing at all.
+  async getSymbolInfo(ticker) {
+    const t = String(ticker || "").replace(/^lab:/, "");
+    const s = LabSymbols.find((x) => x.ticker === t) || {};
+    const src = s.source || srcOf(t), grp = s.group || "";
+    const ny = /_us$/.test(src), tz = ny ? "America/New_York" : /deriv|okx|coinbase|kraken|bybit/.test(src) ? "Etc/UTC" : "Asia/Shanghai";
+    return {
+      ticker: t, tickerid: t, description: s.name || t, type: /crypto/.test(grp) ? "crypto" : /forex/.test(grp) ? "forex" : /index/.test(grp) ? "index" : "commodity",
+      timezone: tz,
+      // Trading hours as HHMM-HHMM. 0000-2400 = all day: SINA futures/A-shares trade a night session too, and a
+      // session that ends early would leave those candles without a close time.
+      session: ny ? "0930-1600" : "0000-2400",
+      pricescale: 100, minmov: 1, mintick: 0.01, pointvalue: 1,
+      currency: ny ? "USD" : "CNY", basecurrency: (s.name || t).split(" ")[0],
+      has_intraday: true, has_daily: true, has_weekly_and_monthly: true,
+    };
+  },
   async getBars(ticker, timeframe, range = {}) {
+    ticker = String(ticker || "").replace(/^lab:/, "");   // the hub's feeds know bare tickers
     const tf = LabTF.fromAny(timeframe);
     // + Compare (2026-11-24): Pine request.security asks for the compared symbol's history plus 30 extra days
     // (about 53,000 one-minute candles), paged over the feed. The line only needs the main chart's span, so a
@@ -122,14 +144,8 @@ const provider = {
 };
 
 let ws;
-// A Pine barcolor() repaints candle bodies over the user's colours. The hub's setting wins unless "Let indicators recolour candles" is on.
-class HubPineEngine extends VelaLab.PineWorkerEngine {
-  execute(req, handlers) {
-    const h = Object.create(handlers);
-    h.onModel = (model) => { if (!HubSettingsLoad().indicatorBars && model && model.barColors) model = { ...model, barColors: undefined }; handlers.onModel(model); };
-    return super.execute(req, h);
-  }
-}
+// Pine engine patches (symbolInfo / library resolver / drawing protection) now live in
+// pine-host-extension.js, loaded before this script. HubPineEngine is its global export.
 // Inside the TradeX, Vela's own "Indicators" button opens the hub's single TradingView-style dialog
 // (Vela built-ins + TradingView built-ins + community + own Pine in one place).
 if (LabEmbedded && VelaLab.registerWidgetAction) {
@@ -218,12 +234,18 @@ function build(layout) {
     // only reached back a few days. More: chart settings > Advanced > Bars to fetch, or the 3M/6M/1Y buttons (2026-11-13).
     bars: 10000,
     theme: velaTheme(), upColor: HubTheme.up, downColor: HubTheme.down,
+    // TradeX: no watermark in the chart. Hardcoded on purpose (2026-11-30), do not change back —
+    // the big faded "SYMBOL 15m" text across the middle is unwanted. Vela's per-chart switch
+    // (Settings > Symbol > "Symbol watermark") still exists, so a single chart can opt back in.
+    watermark: false,
     providers: { lab: () => provider }, persist: false,
     // Inside the TradeX wrapper, symbol / timeframe / layout live in the wrapper's bar only (no duplicate controls).
     ...(LabEmbedded ? { topbar: { left: ["style", "indicators", "undo-redo"] } } : {}),
     // Pine Script runs in its own worker per chart (PineTS via @luxalgo/vela-pinets), so heavy scripts never freeze the chart.
     engines: { pine: () => new HubPineEngine() },
   });
+  // Cross-chart time sync: the hub's switch survives a layout rebuild.
+  try { if (window.__hubCrosshairSync) ws.sync?.set("crosshair", true); } catch (_) {}
   // Floating favourites bar for starred drawing tools (drawing_favbar.js).
   try { TradeXFavBar.mount(ws, host); } catch (e) { console.warn("favourites bar", e); }
   try { TradeXAutoFit.mount(ws); } catch (e) { console.warn("order-flow auto fit", e); }
@@ -240,8 +262,14 @@ function build(layout) {
   try { ws.chart.on("indicator:inputs", (ev) => { const h = ws.chart.indicators().find((x) => x.id === (ev && ev.id)); if (LabEmbedded && h) window.parent.postMessage({ evt: "ind:inputs", id: h.id, inputs: h.inputValues(), props: h.propValues ? h.propValues() : {} }, location.origin); }); } catch (_) {}
   // Last run per script (plot values): proof that an indicator really produced numbers (click test, status).
   window.lastRuns = {};
-  try { ws.chart.on("script:run", (ev) => { if (ev && ev.id) window.lastRuns[ev.id] = { plots: ev.plots || {}, bar: ev.bar, warnings: (ev.warnings || []).length, at: Date.now() }; }); } catch (_) {}
-  try { ws.chart.on("indicator:removed", (ev) => { if (LabEmbedded && ev && ev.id) window.parent.postMessage({ evt: "ind:removed", id: ev.id }, location.origin); }); } catch (_) {}
+  try { ws.chart.on("script:run", (ev) => {
+    if (ev && ev.id) {
+      window.lastRuns[ev.id] = { plots: ev.plots || {}, bar: ev.bar, warnings: (ev.warnings || []).length, at: Date.now() };
+      // P1-b: host-side diagnostics only (no engine/protocol change).
+      window.TradeXPineHost?.record("scriptRun", { id: ev.id, bar: ev.bar, forming: !!ev.forming, complete: !!ev.complete, plots: Object.keys(ev.plots || {}).length, warnings: (ev.warnings || []).length });
+    }
+  }); } catch (_) {}
+  try { ws.chart.on("indicator:removed", (ev) => { if (ev && ev.id && window.pineHandles) delete window.pineHandles[ev.id]; if (LabEmbedded && ev && ev.id) window.parent.postMessage({ evt: "ind:removed", id: ev.id }, location.origin); }); } catch (_) {}
   ws.chart.on("market:changed", ({ symbol, timeframe }) => LabNotify(String(symbol || "").replace(/^lab:/, ""), LabTF.fromAny(timeframe || "1")));
   // TradeX layouts (2026-11-23): drawings belong to a SYMBOL (TradingView rule), every change wakes the hub's autosave.
   hookCells();
@@ -356,6 +384,12 @@ window.labChart = {
   // Switch in place: indicators re-run on the new bars; panes, drawings and settings stay.
   // Layout in place (cells keep their state); new cells get the theme colours.
   setLayout: (layout) => { document.getElementById("layout").value = layout || ""; if (ws.setLayout) { ws.setLayout(layout || "1"); setTimeout(applyTheme, 1500); } else build(layout || ""); },
+  // TradeX time-sync switch: share only the crosshair time, never symbol/timeframe/style.
+  setSyncCrosshair: (on) => {
+    try { window.__hubCrosshairSync = !!on; if (ws.sync) ws.sync.set("crosshair", !!on); return { ok: true, on: !!on }; }
+    catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  },
+  getSyncCrosshair: () => { try { return !!(ws.sync && ws.sync.get("crosshair")); } catch (_) { return false; } },
   applyTheme,
   // Add a Pine Script indicator to the active chart. Resolves {ok, id, error}.
   removePine: (id) => {
@@ -379,6 +413,9 @@ window.labChart = {
       const opt = {}; if (inputs && Object.keys(inputs).length) opt.inputs = inputs; if (props && Object.keys(props).length) opt.props = props;
       const h = ws.chart.addIndicator(source, opt);
       (window.pineHandles = window.pineHandles || {})[h.id] = h;
+      // The script can finish its first run before the listener below is attached (worker reply on a warm
+      // chart). lastRuns already has it then, so report ready instead of "waiting for chart data" for 15 s.
+      if ((window.lastRuns || {})[h.id]) return { ok: true, id: h.id, title: h.title };
       const res = await new Promise((done) => {
         const t = setTimeout(() => done({ ok: true, id: h.id, pending: true, note: "no result within 15 s (no chart data yet?)" }), 15000);
         h.on("ready", () => { clearTimeout(t); done({ ok: true, id: h.id, title: h.title });

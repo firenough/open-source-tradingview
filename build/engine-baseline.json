@@ -1,0 +1,43 @@
+{
+  "at": "2026-12-03T05:04:12.455Z",
+  "node": "v22.23.4",
+  "versions": {
+    "vela": "0.10.19",
+    "velaPinets": "0.3.5",
+    "pinets": "0.13.1"
+  },
+  "bundleSha256": "4397194ad016cf9c7e17b60d1678400787d9e97755b4a16e99152e31e6874471",
+  "checks": {
+    "indicator": {
+      "ok": true,
+      "ms": 12,
+      "title": "P0 baseline indicator",
+      "overlay": true,
+      "inputs": 2,
+      "props": 15,
+      "codeLength": 0,
+      "token": true
+    },
+    "strategy": {
+      "ok": true,
+      "ms": 2,
+      "title": "P0 baseline strategy",
+      "overlay": false,
+      "inputs": 0,
+      "props": 31,
+      "codeLength": 0,
+      "token": true
+    },
+    "libraryImport": {
+      "ok": true,
+      "ms": 47,
+      "title": "P0 import baseline",
+      "overlay": false,
+      "inputs": 0,
+      "props": 15,
+      "codeLength": 0,
+      "token": true
+    }
+  },
+  "bundleSha256BeforeFork": "645fd82fc8dd56b1b0d6eaa54a095dc1d9f95b446c73762985d926bd21671b04"
+}

@@ -1,0 +1,10 @@
+//@version=6
+indicator("P0 baseline indicator", overlay = true)
+len = input.int(20, "Length")
+src = input.source(close, "Source")
+ma = ta.sma(src, len)
+atr = ta.atr(14)
+plot(ma, "MA", color = color.orange)
+plot(atr, "ATR", display = display.none)
+if barstate.islast
+    label.new(bar_index, high, "last", color = color.new(color.blue, 80))

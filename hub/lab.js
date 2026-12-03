@@ -112,8 +112,22 @@ window.LabSymbols = (() => {
     return [{ ticker: "BTCUSD", name: "Bitcoin", source: "binance", group: "crypto" }];
   }
 })();
-window.srcOf = (t) => { const s = LabSymbols.find((x) => x.ticker === t); return s ? s.source : "binance"; };
-window.LabDefaultSymbol = (LabSymbols.find((s) => s.source === "arm" && /_XAUUSD$/.test(s.ticker)) || LabSymbols.find((s) => s.ticker === "frxXAUUSD") || LabSymbols.find((s) => /^XAUUSD/.test(s.ticker) && s.source === "mt5") || LabSymbols.find((s) => s.ticker === "BTCUSD")).ticker;
+window.srcOf = (t) => {
+  let s = LabSymbols.find((x) => x.ticker === t);
+  if (!s) {  // iframe may predate a newly enabled feed: refresh the list once on a miss
+    try {
+      const x = new XMLHttpRequest(); x.open("GET", "/api/symbols", false); x.send();
+      const j = JSON.parse(x.responseText);
+      if (j.symbols) {
+        window.LabSymbols = j.symbols; window.LabMT5Status = j.mt5; window.LabARMStatus = j.arm;
+        if (j.ws_port) window.LabWSPort = j.ws_port;
+        s = window.LabSymbols.find((x) => x.ticker === t);
+      }
+    } catch (_) { /* keep the old list and fall back */ }
+  }
+  return s ? s.source : (window.LabSymbols[0] ? window.LabSymbols[0].source : "sina");
+};
+window.LabDefaultSymbol = (LabSymbols.find((s) => s.source === "arm" && /_XAUUSD$/.test(s.ticker)) || LabSymbols.find((s) => s.ticker === "frxXAUUSD") || LabSymbols.find((s) => /^XAUUSD/.test(s.ticker) && s.source === "mt5") || LabSymbols.find((s) => s.ticker === "BTCUSD") || LabSymbols[0] || { ticker: "BTCUSD" }).ticker;
 
 // TradeX: the shell opens a page as hub-frame with ?symbol=&tf=&embed=1, sends {cmd:"set"} to switch,
 // and the page reports user changes back with LabNotify (only when embedded).
@@ -125,6 +139,7 @@ window.addEventListener("message", (e) => {
   if (e.origin !== location.origin || !e.data || !window.labChart) return;
   if (e.data.cmd === "set" && labChart.setMarket) labChart.setMarket(e.data.symbol, e.data.tf);
   if (e.data.cmd === "layout" && labChart.setLayout) labChart.setLayout(e.data.layout);
+  if (e.data.cmd === "syncCrosshair" && labChart.setSyncCrosshair) labChart.setSyncCrosshair(!!e.data.on);
   if (e.data.cmd === "pine:add") {
     const reply = (r) => window.parent.postMessage({ evt: "pine", key: e.data.key, ...r }, location.origin);
     if (!labChart.addPine) reply({ ok: false, error: "Pine indicators run on Vela for now (the other engines get them in step 4)." });
