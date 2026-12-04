@@ -375,7 +375,12 @@ function renderSettings() {
   const sec = (title) => { const x = document.createElement("div"); x.className = "set"; x.innerHTML = `<h4>${title}</h4>`; d.appendChild(x); return x; };
   const pre = sec("Theme"), row = document.createElement("div"); row.className = "presets"; pre.appendChild(row);
   Object.entries(HubPresets).forEach(([k, p]) => { const b = document.createElement("button"); b.textContent = p.label;
-    b.style.cssText = `background:${p.bg};color:${p.text};border-color:${p.line}`; b.className = s.preset === k ? "on" : "";
+    // Mood presets carry their 5-stop ramp: show it as a gradient chip and pick ink from the mid stop.
+    const mid = p.ramp ? p.ramp[2] : p.bg;
+    const n = parseInt(mid.slice(1), 16), lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+    const bg = p.ramp ? `linear-gradient(160deg, ${p.ramp[0]}, ${p.ramp[2]} 58%, ${p.ramp[4]})` : p.bg;
+    b.style.cssText = `background:${bg};color:${lum > 0.55 ? "#141414" : "#f2f2f2"};border-color:${p.line};text-shadow:0 1px 2px rgba(0,0,0,.28)`;
+    b.className = s.preset === k ? "on" : "";
     b.onclick = () => { HubSettingsSave({ ...s, preset: k, overrides: {} }); themeChanged(); }; row.appendChild(b); });
   const fs = sec("Font"), sel = document.createElement("select"); fs.appendChild(sel);
   Object.entries(HubFonts).forEach(([k, f]) => sel.add(new Option(f.label, k))); sel.value = s.font;

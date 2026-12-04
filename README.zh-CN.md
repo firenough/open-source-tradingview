@@ -59,7 +59,18 @@ Baostock 与新浪同为不复权口径（同一根 15 分钟线 OHLC/成交量�
 
 - **查看本地库现状**：`http://localhost:8770/api/klinedb`（每个品种/周期的根数与时间范围）；单键超过 30 万根会自动丢弃最老的数据
 
-### 6. 其他
+### 6. 颜色输入与主题预设
+
+- `hub/color-hex-input.js`：Vela 的颜色弹层原本只有色板 + 原生取色器（"+", `input[type=color]`），
+  没有文本输入，而且取色器里的数字框每敲一个字符就重新格式化并提交，看起来像"自动回车"。
+  该脚本在弹层里注入一个文本框，接受 `#4a7` / `#46a76f` / `#46a76f80` / `rgb()` / `rgba()` / `hsl()` /
+  CSS 颜色名，然后通过 Vela 自己的 `input`+`change` 提交路径写回（预览、最近使用色、已保存设置行为一致）；
+  键盘事件就地拦截，不会被图表快捷键（数字切周期等）抢走。所有颜色字段共用，含蜡烛颜色。
+- `hub/theme.js`：新增 6 个主题预设（Harbor dawn / Moon haze / Cedar smoke / Tottori dunes / Kyoto dusk /
+  Moss light），色值取自 5 档渐变配色（0/25/50/75/100%）；`ramp` 字段保留色阶，
+  设置面板把它们渲染成渐变按钮，文字颜色按中间档亮度自动取深/浅。
+
+### 7. 其他
 
 - `build/package.json`：`pinets` / `@luxalgo/vela-pinets` 依赖指向本地 fork（`file:` 协议）
 - `docs/PINE_STRATEGY_PLAN.md`：后续 Pine 诊断/测试器的规划笔记

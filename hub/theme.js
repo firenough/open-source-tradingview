@@ -17,6 +17,32 @@ window.HubPresets = {
     bg: "#ffffff", panel: "#f6f4f0", raised: "#ebe7e0", line: "#dcd6cc", grid: "#f0ede8",
     text: "#1d1b18", dim: "#6f685e", faint: "#b3ab9f", accent: "#b8761a", accentInk: "#ffffff",
     up: "#1d1b18", down: "#c0442b", ok: "#4e7d2c", bad: "#c0442b" },
+  // 2026-12-04: six mood presets derived from gradient palettes (5 stops, 0/25/50/75/100%).
+  // The ramp is kept so a preset can also be shown as a gradient chip in Settings.
+  harbor: { label: "Harbor dawn", mode: "dark", ramp: ["#0F1A30", "#253952", "#61687B", "#B18886", "#D9AB9E"],
+    bg: "#0F1A30", panel: "#141F36", raised: "#1B2942", line: "#253952", grid: "#16233C",
+    text: "#E6DEDA", dim: "#A9A6AE", faint: "#6E7383", accent: "#D9AB9E", accentInk: "#0F1A30",
+    up: "#6FA98A", down: "#C9736A", ok: "#6FA98A", bad: "#C9736A" },
+  moon: { label: "Moon haze", mode: "light", ramp: ["#3A404E", "#A19E99", "#E1D8C7", "#747883", "#222836"],
+    bg: "#E1D8C7", panel: "#DCD3C2", raised: "#D2C9B8", line: "#B6B0A6", grid: "#D9D0BF",
+    text: "#222836", dim: "#5A5F6B", faint: "#8E8B84", accent: "#3A404E", accentInk: "#E1D8C7",
+    up: "#3F7A57", down: "#A8433A", ok: "#3F7A57", bad: "#A8433A" },
+  cedar: { label: "Cedar smoke", mode: "dark", ramp: ["#1E1A17", "#3A312A", "#685C50", "#A09486", "#CEC6B9"],
+    bg: "#1E1A17", panel: "#241F1B", raised: "#2E2823", line: "#3A312A", grid: "#221D19",
+    text: "#DCD4C7", dim: "#A09486", faint: "#6B6259", accent: "#CEC6B9", accentInk: "#1E1A17",
+    up: "#8FA97D", down: "#C0705C", ok: "#8FA97D", bad: "#C0705C" },
+  tottori: { label: "Tottori dunes", mode: "dark", ramp: ["#1A2B49", "#486285", "#B2B4AF", "#CDA371", "#A8733F"],
+    bg: "#1A2B49", panel: "#20304F", raised: "#283A5C", line: "#3A4E72", grid: "#1F2F4E",
+    text: "#E6E1D8", dim: "#B2B4AF", faint: "#7C8189", accent: "#CDA371", accentInk: "#1A2B49",
+    up: "#6E9E7C", down: "#C1705F", ok: "#6E9E7C", bad: "#C1705F" },
+  kyoto: { label: "Kyoto dusk", mode: "dark", ramp: ["#0B1634", "#1E3C6E", "#8294A8", "#EBAE7F", "#E76C28"],
+    bg: "#0B1634", panel: "#101D3E", raised: "#172748", line: "#1E3C6E", grid: "#121F40",
+    text: "#E9E3DA", dim: "#8294A8", faint: "#54627B", accent: "#E76C28", accentInk: "#0B1634",
+    up: "#5F9E82", down: "#C86B58", ok: "#5F9E82", bad: "#C86B58" },
+  moss: { label: "Moss light", mode: "light", ramp: ["#DFE3D4", "#A7B79C", "#5E765E", "#223225", "#080D09"],
+    bg: "#DFE3D4", panel: "#D8DDC9", raised: "#CDD4BE", line: "#A7B79C", grid: "#D9DECC",
+    text: "#1E2A1F", dim: "#5E765E", faint: "#8B9A82", accent: "#5E765E", accentInk: "#DFE3D4",
+    up: "#2F6B3C", down: "#A03E2F", ok: "#2F6B3C", bad: "#A03E2F" },
 };
 // Font choices: the default system font plus smoother, rounder faces (loaded from Google Fonts when picked).
 window.HubFonts = {
