@@ -11,6 +11,10 @@ Vela builds the popover footer as: div[data-slot="color-picker-content"] > div (
   * garbage is rejected without touching the colour,
   * keys are stopped so the chart's hotkeys never see them.
 
+It then repeats the injection check against Vela's real Chart settings dialog (opened through
+renderer.openSettings()), so the selector assumptions are verified on the shipping DOM, not just
+on the replica. That phase is skipped when the renderer API is unavailable.
+
 Usage (after starting the hub and a headless Chrome with --remote-debugging-port=9222):
   .venv/Scripts/python.exe hub/tests/color_hex_input.py [page-url]
 """
@@ -72,6 +76,14 @@ class Session:
             msg = json.loads(await self.ws.recv())
             if msg.get("id") == mid:
                 return msg
+
+    async def click(self, x, y):
+        for kind in ("mousePressed", "mouseReleased"):
+            await self.call("Input.dispatchMouseEvent", {
+                "type": kind, "x": x, "y": y, "button": "left", "clickCount": 1,
+                "buttons": 1 if kind == "mousePressed" else 0,
+            })
+            await asyncio.sleep(0.05)
 
     async def eval(self, expr, await_promise=False):
         r = await self.call("Runtime.evaluate", {
@@ -167,6 +179,45 @@ async def main():
         check("keys stay inside the field", await s.eval("window.__leak") == 0, f"leaked={await s.eval('window.__leak')}")
 
         await s.eval("document.querySelector('#tx-test-pop').remove()")
+
+        # --- phase 2: the real Chart settings dialog, on Vela's own DOM -------------------------
+        has_api = await s.eval("typeof ws !== 'undefined' && !!(ws && ws.chart && ws.chart.renderer && typeof ws.chart.renderer.openSettings === 'function')")
+        if not has_api:
+            print("SKIP  real dialog (renderer.openSettings unavailable)")
+        else:
+            # openSettings() toggles: leave an already-open dialog alone, then wait for the fields.
+            await s.eval("""(() => {
+              if (document.querySelector('.vela-dialog--settings')) return 'already';
+              ws.chart.renderer.openSettings();
+              return 'opened';
+            })()""")
+            rect = None
+            for _ in range(10):
+                await asyncio.sleep(0.3)
+                rect = await s.eval("""(() => {
+                  const f = document.querySelector('.vela-color-field');
+                  if (!f) return null;
+                  const r = f.getBoundingClientRect();
+                  return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+                })()""")
+                if rect:
+                    break
+            if not rect:
+                check("real dialog exposes colour fields", False)
+            else:
+                box = json.loads(rect)
+                await s.click(box["x"], box["y"])
+                await asyncio.sleep(0.6)
+                real = await s.eval("""(() => {
+                  const pop = document.querySelector('[data-slot~=color-picker-content]');
+                  const hex = pop && pop.querySelector('[data-tx-hex]');
+                  const nat = pop && pop.querySelector('input[type=color]');
+                  return JSON.stringify({ popped: !!pop, injected: !!hex, mirrored: !!(hex && nat && hex.value.toLowerCase() === nat.value.toLowerCase()) });
+                })()""")
+                d = json.loads(real or "{}")
+                check("real popover gets the text box", d.get("popped") and d.get("injected"), str(d))
+                check("real box mirrors the current colour", bool(d.get("mirrored")), str(d))
+            await s.eval("ws.chart.renderer.closeDialogs(); 'closed'")
 
     print("\n" + ("PASS" if not failures else "FAIL: " + ", ".join(failures)))
     return 0 if not failures else 1
