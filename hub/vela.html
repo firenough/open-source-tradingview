@@ -262,11 +262,31 @@ function build(layout) {
   try { ws.chart.on("indicator:inputs", (ev) => { const h = ws.chart.indicators().find((x) => x.id === (ev && ev.id)); if (LabEmbedded && h) window.parent.postMessage({ evt: "ind:inputs", id: h.id, inputs: h.inputValues(), props: h.propValues ? h.propValues() : {} }, location.origin); }); } catch (_) {}
   // Last run per script (plot values): proof that an indicator really produced numbers (click test, status).
   window.lastRuns = {};
+  // Drawing counts of the last model a script produced (from the host trace), for the diagnostics panel.
+  function drawingCountsFor(id) {
+    const tr = window.__pineTrace || [];
+    for (let i = tr.length - 1; i >= 0; i--) {
+      const r = tr[i];
+      if (r && r.ev === "model" && r.id === id) return { labels: r.labels, lines: r.lines, boxes: r.boxes, polylines: r.polylines, n: r.n };
+    }
+    return null;
+  }
   try { ws.chart.on("script:run", (ev) => {
     if (ev && ev.id) {
       window.lastRuns[ev.id] = { plots: ev.plots || {}, bar: ev.bar, warnings: (ev.warnings || []).length, at: Date.now() };
       // P1-b: host-side diagnostics only (no engine/protocol change).
       window.TradeXPineHost?.record("scriptRun", { id: ev.id, bar: ev.bar, forming: !!ev.forming, complete: !!ev.complete, plots: Object.keys(ev.plots || {}).length, warnings: (ev.warnings || []).length });
+      // P0 (2026-12-04): the TradeX shell's Pine Diagnostics panel follows every run of every chart script.
+      if (LabEmbedded) window.parent.postMessage({
+        evt: "pine:run", id: ev.id, title: ev.title, kind: ev.kind, cause: ev.cause,
+        bar: ev.bar, time: ev.time, forming: !!ev.forming, complete: !!ev.complete,
+        warnings: (ev.warnings || []).map((w) => ({ message: w.message, method: w.method || null, bar: w.bar })),
+        strategy: ev.strategy ? {
+          position: ev.strategy.position, equity: ev.strategy.equity, netPnl: ev.strategy.netPnl,
+          openPnl: ev.strategy.openPnl, maxDrawdown: ev.strategy.maxDrawdown, wins: ev.strategy.wins, losses: ev.strategy.losses,
+        } : null,
+        drawingCounts: drawingCountsFor(ev.id),
+      }, location.origin);
     }
   }); } catch (_) {}
   try { ws.chart.on("indicator:removed", (ev) => { if (ev && ev.id && window.pineHandles) delete window.pineHandles[ev.id]; if (LabEmbedded && ev && ev.id) window.parent.postMessage({ evt: "ind:removed", id: ev.id }, location.origin); }); } catch (_) {}
@@ -367,6 +387,10 @@ function applyDoc(doc) {
 
 build("");
 document.getElementById("layout").onchange = (e) => build(e.target.value);
+// P0 (2026-12-04): engine warnings/errors of any script on this page -> the shell's Pine Diagnostics panel.
+window.addEventListener("pine:diag", (e) => {
+  if (LabEmbedded && e && e.detail) { try { window.parent.postMessage({ evt: "pine:diag", ...e.detail }, location.origin); } catch (_) {} }
+});
 
 function addCodeTrendline() {
   const b = lastBars, n = b.length; if (n < 30) return null;
@@ -379,6 +403,97 @@ function addCodeTrendline() {
   return ws.chart.drawings.add("trendline", { paneId: "price", anchors: [{ time: a.time, price: a.low }, { time: c.time, price: c.low }] });
 }
 document.getElementById("auto").onclick = addCodeTrendline;
+// ---- P0 data port (2026-12-04): run a script once, collect the result, take it off the chart ----
+// Plan 4.1: a backtest script must never stay on the chart, and a failing script must only report the error.
+// `opts` follows AddIndicatorOptions ({ inputs, props, title, id }).
+const bareSymbol = (s) => String(s || "").replace(/^lab:/, "").replace(/;.*$/, "");
+function dataRangeOf() {
+  const b = lastBars || [];
+  const m = (() => { try { return ws.chart.market || {}; } catch (_) { return {}; } })();
+  const from = b.length ? b[0].time : null, to = b.length ? b[b.length - 1].time : null;
+  return {
+    ok: true,
+    symbol: bareSymbol(m.symbol || window.LabDefaultSymbol),
+    tf: m.timeframe ? LabTF.fromAny(m.timeframe) : (window.LabDefaultTF || ""),
+    bars: b.length, from, to,
+    days: from && to ? Math.round((to - from) / 86400000) : 0,
+  };
+}
+function normTrade(t) {
+  const fill = (x) => (x ? { id: x.id, time: x.time, price: x.price, comment: x.comment || null } : null);
+  return { id: t.id, side: t.side, qty: t.qty, open: !!t.open, entry: fill(t.entry), exit: fill(t.exit),
+           pnl: t.pnl ?? null, commission: t.commission ?? null,
+           maxDrawdown: t.maxDrawdown ?? null, maxRunup: t.maxRunup ?? null };
+}
+// Broker state when the engine reports it, plus the ratios it does not (profit factor, averages).
+function statsOf(strategy, trades) {
+  const s = strategy || {};
+  const closed = trades.filter((t) => !t.open && t.pnl != null);
+  const wins = closed.filter((t) => t.pnl > 0), losses = closed.filter((t) => t.pnl < 0);
+  const gp = wins.reduce((n, t) => n + t.pnl, 0), gl = losses.reduce((n, t) => n + t.pnl, 0);
+  const gross = closed.reduce((n, t) => n + t.pnl, 0);
+  const grossProfit = s.grossProfit ?? gp, grossLoss = s.grossLoss ?? gl;
+  return {
+    trades: closed.length, open: trades.length - closed.length,
+    wins: s.wins ?? wins.length, losses: s.losses ?? losses.length,
+    winRate: closed.length ? wins.length / closed.length : 0,
+    netPnl: s.netPnl ?? gross,
+    grossProfit, grossLoss,
+    profitFactor: grossProfit > 0 && grossLoss < 0 ? grossProfit / Math.abs(grossLoss) : null,
+    avgTrade: closed.length ? gross / closed.length : 0,
+    avgWin: wins.length ? gp / wins.length : 0,
+    avgLoss: losses.length ? gl / losses.length : 0,
+    commission: closed.reduce((n, t) => n + (t.commission || 0), 0),
+    maxDrawdown: s.maxDrawdown ?? null, maxRunup: s.maxRunup ?? null,
+    equity: s.equity ?? null, initialCapital: s.initialCapital ?? null, position: s.position ?? 0,
+    cagr: s.cagr ?? null, sharpe: s.sharpe ?? null, sortino: s.sortino ?? null,
+    buyHoldPnl: s.buyHoldPnl ?? null, buyHoldPct: s.buyHoldPct ?? null, outperformance: s.outperformance ?? null,
+  };
+}
+// StrategyState carries no per-bar equity series, so the curve is cumulative closed PnL by exit time,
+// with the still-open position reported separately (plan 4.2 equity-curve fallback).
+function equityOf(strategy, trades) {
+  const base = (strategy && strategy.initialCapital) || 0;
+  const points = [];
+  let cum = 0;
+  trades.filter((t) => !t.open && t.exit && t.pnl != null)
+    .sort((a, b) => a.exit.time - b.exit.time)
+    .forEach((t) => { cum += t.pnl; points.push({ time: t.exit.time, pnl: cum, equity: base + cum }); });
+  const open = trades.find((t) => t.open);
+  return { base, points, endPnl: cum, openPnl: strategy ? strategy.openPnl : null,
+           open: open ? { side: open.side, qty: open.qty, entry: open.entry } : null };
+}
+async function runOnce(source, opts, mode) {
+  if (!source || !String(source).trim()) return { ok: false, error: "empty script" };
+  const o = Object.assign({}, opts || {});
+  o.id = o.id || (mode === "backtest" ? "bt:" : "val:") + Date.now().toString(36);
+  const t0 = performance.now();
+  let r = null;
+  try {
+    r = await ws.chart.runScript(source, o);
+    if (!r || !r.ok) {
+      const e = r && r.error;
+      return { ok: false, error: String((e && e.message) || e || "runScript failed"), ms: Math.round(performance.now() - t0) };
+    }
+    const run = r.run;
+    const base = {
+      ok: true, id: run.id, title: run.title, kind: run.kind, cause: run.cause,
+      bar: run.bar, time: run.time, forming: !!run.forming, complete: !!run.complete,
+      warnings: (run.warnings || []).map((w) => ({ message: w.message, method: w.method || null, bar: w.bar })),
+      plots: Object.keys(run.plots || {}), hasStrategy: !!run.strategy,
+      range: dataRangeOf(),
+    };
+    if (mode === "validate") return { ...base, ms: Math.round(performance.now() - t0) };
+    const trades = (await run.trades()) || [];     // async on purpose: the ledger is unbounded
+    const strategy = run.strategy || null;
+    return { ...base, ms: Math.round(performance.now() - t0), strategy,
+             trades: trades.map(normTrade), stats: statsOf(strategy, trades), equity: equityOf(strategy, trades) };
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e), ms: Math.round(performance.now() - t0) };
+  } finally {
+    try { if (r && r.ok) r.remove(); } catch (_) {}   // a backtest never stays on the chart
+  }
+}
 window.labChart = {
   name: "vela",
   // Switch in place: indicators re-run on the new bars; panes, drawings and settings stay.
@@ -431,6 +546,10 @@ window.labChart = {
   setMarket: (symbol, tf) => (window.LabDefaultSymbol = symbol, window.LabDefaultTF = tf || LabDefaultTF, swapDrawings(ws.chart, symbol), ws.chart.setMarket({ symbol: "lab:" + symbol, timeframe: VELA_TF[tf] || "1" })),
   setTF: (t) => ws.chart.setTimeframe ? ws.chart.setTimeframe({ M1: "1", M5: "5", M15: "15", M30: "30", H1: "60", H4: "240", D1: "1D" }[t]) : null,
   addCodeTrendline,
+  // P0 data port for the Strategy Tester (plan 4.1): one-shot run, result returned, script removed.
+  backtest: (source, opts) => runOnce(source, opts, "backtest"),
+  validate: (source, opts) => runOnce(source, opts, "validate"),
+  dataRange: dataRangeOf,
   drawingCount: () => { try { return ws.chart.drawings.all().length; } catch (_) { return -1; } },
   getDoc, applyDoc,
   drawingsNow: () => { try { return ws.chart.drawings.toJSON().drawings.map((x) => ({ id: x.id, type: x.type, anchors: (x.anchors || []).map((a) => ({ time: a.time, price: a.price })) })); } catch (_) { return []; } },

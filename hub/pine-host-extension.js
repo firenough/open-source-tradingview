@@ -91,6 +91,20 @@
         req = { ...req, market: { ...req.market, symbol: facts.ticker, symbolInfo: facts } };
       }
       const h = Object.create(handlers);
+      // P0 (2026-12-04): warnings and errors the engine raises only reach its own handlers, so the page could
+      // never show them. Mirror them into the trace (and a DOM event the shell forwards to Diagnostics), then
+      // pass them through untouched.
+      h.onWarning = (w) => {
+        const row = record("warning", { id, run: seq, message: String((w && w.message) || w).slice(0, 300), method: (w && w.method) || null, bar: (w && w.bar) });
+        try { window.dispatchEvent(new CustomEvent("pine:diag", { detail: { ev: "warning", id, run: seq, message: row.message, method: row.method, bar: row.bar } })); } catch (_) {}
+        if (typeof handlers.onWarning === "function") handlers.onWarning(w);
+      };
+      h.onError = (e) => {
+        const msg = String((e && e.message) || e).slice(0, 300);
+        record("error", { id, run: seq, error: msg });
+        try { window.dispatchEvent(new CustomEvent("pine:diag", { detail: { ev: "error", id, run: seq, error: msg } })); } catch (_) {}
+        if (typeof handlers.onError === "function") handlers.onError(e);
+      };
       h.onModel = (model) => {
         if (!model) return;
         const labels = (model.labels || []).length;
