@@ -40,6 +40,7 @@ load_env(os.path.join(HERE, "..", ".env"))
 load_env(os.path.join(HERE, ".env"))
 import layouts_store
 import logbus, feedlog
+import bars_store  # local bar DB: deep history the free feeds cannot page back to (data/bars.db)
 import feeds  # chart-source plugins (hub/feeds/)
 
 HTTP_PORT = int(os.environ.get("HUB_HTTP_PORT", "8770"))
@@ -841,6 +842,35 @@ def history_fn(src):
         raise ValueError("Binance is switched off in .env (BINANCE=0)")
     return {"mt5": mt5_history, "deriv": deriv_history, "arm": arm_history, "bybit": bybit_history}.get(src, binance_history)
 
+
+def history_with_store(src, symbol, tf, limit, to_ms=None):
+    """Chart candles = feed window ∪ local store.
+
+    Free intraday feeds cap a request at a few hundred/thousand bars and cannot page back (Sina CN 1023 and no
+    paging, Eastmoney minute ~500), so anything older than that window only exists if we kept it. Every fetch
+    here writes the feed's bars into data/bars.db; live ticks are recorded by feedlog -> bars_store.record_stream.
+    The store therefore gets deeper the longer the hub runs, and scroll-back uses it automatically.
+    A feed outage falls back to whatever is on disk instead of blanking the chart.
+    """
+    key = src or "binance"
+    try:
+        feed_bars = history_fn(src)(symbol, tf, limit, to_ms)
+    except Exception:
+        stored = bars_store.window(key, symbol, tf, limit, to_ms)
+        if stored:
+            logbus.ev("feed." + key, "warn", f"{symbol} {tf}: feed failed, serving {len(stored)} bars from the local store", every=120)
+            return stored
+        raise
+    if feed_bars:
+        bars_store.merge(key, symbol, tf, feed_bars)
+    stored = bars_store.window(key, symbol, tf, limit, to_ms)
+    if not stored:
+        return feed_bars
+    if not feed_bars:
+        return stored
+    # The store already contains the feed window: prefer it only when it actually reaches further back.
+    return stored if len(stored) > len(feed_bars) else feed_bars
+
 def binance_history(symbol, tf, limit=HISTORY, to_ms=None):
     """History for scroll-back. to_ms = newest bar open time wanted (epoch ms)."""
     bsym, fut = bsym_of(symbol)
@@ -1281,6 +1311,13 @@ class LabHandler(SimpleHTTPRequestHandler):
                 return self._bytes(open(f, "rb").read(), "text/plain; charset=utf-8")
             except Exception as e:
                 return self._json({"error": f"{e.__class__.__name__}: {e}"}, 500)
+        if self.path.startswith("/api/klinedb"):
+            # What the local bar store has accumulated: /api/klinedb?limit=40
+            q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+            try:
+                return self._json(bars_store.stats(int(q.get("limit", 40))), 200)
+            except Exception as e:
+                return self._json({"error": f"{e.__class__.__name__}: {e}"}, 500)
         if not self.path.startswith("/api/bars"):
             page = urlparse(self.path).path
             m = _PRIV_JS_RE.match(page)
@@ -1300,7 +1337,8 @@ class LabHandler(SimpleHTTPRequestHandler):
         q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
         try:
             fn = history_fn(q.get("source"))
-            bars = fn(q.get("symbol", "BTCUSD"), q.get("tf", "M1"), q.get("limit", HISTORY), q.get("to"))
+            bars = history_with_store(q.get("source"), q.get("symbol", "BTCUSD"), q.get("tf", "M1"),
+                                      q.get("limit", HISTORY), q.get("to"))
             if fn is arm_history and not bars and not q.get("to"):
                 raise RuntimeError("no candles")
             body, code = json.dumps(bars).encode(), 200
@@ -1427,6 +1465,8 @@ async def main():
     if BINANCE_ON:   # BINANCE=0 in .env: the market list call is what times out on this network
         threading.Thread(target=binance_loop, daemon=True).start()
     threading.Thread(target=feeds.symbols_loop, daemon=True).start()   # chart-source plugins
+    bars_store.start()                                   # data/bars.db: local deep-history accumulation
+    feedlog.RECORDER = bars_store.record_stream           # every bar a chart receives is kept on disk
     feedlog.start(FEED_HEALTH, ARM_PORT if REMOTE_ON else None, feed_status)
     if PRIV and hasattr(PRIV, "start"):
         PRIV.start(globals())

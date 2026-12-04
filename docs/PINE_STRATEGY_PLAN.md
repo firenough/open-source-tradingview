@@ -149,6 +149,7 @@ return { ok: true, strategy, trades };
 
 ## 7. 回测边界
 
+- 数据深度（2026-12-04 已解决）：新浪 A 股单次上限 1023 根且不能翻页、东财分钟线仅约 500 根，免费源口径下 M15 只有约 3 个月。现由 `hub/bars_store.py`（本地 `data/bars.db`，累积每根实时 bar 与每次 `/api/bars` 结果）+ `hub/backfill.py`（Baostock 回填，同为不复权口径）解决：`python hub/backfill.py SINAC_sh600519 M15 2021-01-01` 回填 6 年约 2.3 万根，30 秒完成，`/api/bars` 自动返回“本地库 ∪ 数据源”。
 - 新浪 M1 只有约 4–5 个交易日；长回测用 M15 / H1 / D1。
 - Vela 默认加载 1 万根；在 Chart settings > Advanced 调高，并在 Tester 显示首末时间与根数。
 - 成交假设是 bar close / 下一根开盘，不是 tick；手续费与滑点必须显式设置。

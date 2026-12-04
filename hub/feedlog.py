@@ -11,6 +11,8 @@ STREAM_SILENT_S = 120
 STATUS_S = 30
 FEEDS = {}  # provider -> counters since the last summary
 ACTIVE = {}  # id -> Stream
+RECORDER = None  # optional callable(src, symbol, tf, decoded_msg): server wires bars_store.record_stream here,
+                 # so every bar a chart receives also lands in the local bar DB (deep history accumulation).
 
 
 # ---- Trading sessions -------------------------------------------------------
@@ -99,6 +101,11 @@ class Stream:
                     self.warned = False
                     logbus.problem(f"{self.tag}:{self.label}")
                     logbus.ev(self.tag, "info", f"{self.label}: data flowing again")
+            if RECORDER is not None:   # local bar DB: one queued row per tick, never blocks the loop
+                try:
+                    RECORDER(self.src, self.symbol, self.tf, json.loads(text))
+                except Exception:
+                    pass
             return
         try:
             m = json.loads(text)
@@ -110,6 +117,11 @@ class Stream:
             f["history_bars"] += n
             self.last_data = time.time()
             self.closed = False
+            if RECORDER is not None and n:
+                try:
+                    RECORDER(self.src, self.symbol, self.tf, m)
+                except Exception:
+                    pass
             # debug: every timeframe switch re-sends history; the minute summary already reports the totals
             logbus.ev(self.tag, "debug", f"{self.label}: history served, {n} bars")
         elif kind == "status":

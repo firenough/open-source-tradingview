@@ -40,7 +40,26 @@
 
 - 新浪财经：A股（`hub/feeds/sina_cn.py`）、美股（`hub/feeds/sina_us.py`）、相关工具（`hub/feeds/sina.py`）
 
-### 5. 其他
+### 5. 本地 K 线库（`hub/bars_store.py` + `hub/backfill.py`）
+
+免费源拿不到深历史：新浪 A 股单次上限 1023 根且**不能向前翻页**，东财分钟线只保留约 500 根，所以 M15 最多只能看到 3 个月左右。本 fork 加了一层本地库来解决：
+
+- **`data/bars.db`**（SQLite，无额外依赖）：`/api/bars` 每次取到的数据、以及图上每一根实时 tick 都会落库（主键 `source+symbol+tf+time`，重复写入自动覆盖）
+- **`/api/bars` 变成“本地库 ∪ 数据源”**：先取数据源最新窗口，再用本地库补齐更早的历史；向左滚动（`to=` 参数）能取到数据源已无法提供的老数据；数据源临时挂掉时改用本地数据，图不会空白
+- **深度越跑越深**：开着图看一天，本地库就多一天的分钟线
+- **一次性回填历史**（可选，需 `pip install baostock`）：
+
+```bash
+# 6 年 15 分钟线，约 2.3 万根，30 秒完成
+python hub/backfill.py SINAC_sh600519 M15 2021-01-01
+python hub/backfill.py SINAC_sz000001 D1 2015-01-01     # 日线同理
+```
+
+Baostock 与新浪同为不复权口径（同一根 15 分钟线 OHLC/成交量完全一致），回填数据和新浪实时数据能无缝拼接。
+
+- **查看本地库现状**：`http://localhost:8770/api/klinedb`（每个品种/周期的根数与时间范围）；单键超过 30 万根会自动丢弃最老的数据
+
+### 6. 其他
 
 - `build/package.json`：`pinets` / `@luxalgo/vela-pinets` 依赖指向本地 fork（`file:` 协议）
 - `docs/PINE_STRATEGY_PLAN.md`：后续 Pine 诊断/测试器的规划笔记
