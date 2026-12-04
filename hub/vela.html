@@ -433,13 +433,15 @@ function statsOf(strategy, trades) {
   const gp = wins.reduce((n, t) => n + t.pnl, 0), gl = losses.reduce((n, t) => n + t.pnl, 0);
   const gross = closed.reduce((n, t) => n + t.pnl, 0);
   const grossProfit = s.grossProfit ?? gp, grossLoss = s.grossLoss ?? gl;
+  const gpAbs = Math.abs(grossProfit), glAbs = Math.abs(grossLoss);
   return {
     trades: closed.length, open: trades.length - closed.length,
     wins: s.wins ?? wins.length, losses: s.losses ?? losses.length,
     winRate: closed.length ? wins.length / closed.length : 0,
     netPnl: s.netPnl ?? gross,
     grossProfit, grossLoss,
-    profitFactor: grossProfit > 0 && grossLoss < 0 ? grossProfit / Math.abs(grossLoss) : null,
+    // The engine reports grossLoss as a magnitude (not a negative number), so compare absolute values.
+    profitFactor: glAbs > 0 ? gpAbs / glAbs : null,
     avgTrade: closed.length ? gross / closed.length : 0,
     avgWin: wins.length ? gp / wins.length : 0,
     avgLoss: losses.length ? gl / losses.length : 0,

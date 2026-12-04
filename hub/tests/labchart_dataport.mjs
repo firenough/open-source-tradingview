@@ -17,7 +17,7 @@ const trades = [
   { id: "t3", side: "long", qty: 1, entry: { id: "L", time: 5000, price: 100 }, exit: { id: "X", time: 6000, price: 130 }, open: false, pnl: 300, commission: 2 },
   { id: "t4", side: "long", qty: 1, entry: { id: "L", time: 7000, price: 100 }, open: true },
 ];
-const strategy = { position: 1, avgPrice: 100, equity: 10500, openPnl: 50, netPnl: 450, grossProfit: 600, grossLoss: -150,
+const strategy = { position: 1, avgPrice: 100, equity: 10500, openPnl: 50, netPnl: 450, grossProfit: 600, grossLoss: 150,
   wins: 2, losses: 1, even: 0, maxDrawdown: 120, maxRunup: 200, initialCapital: 10000, cagr: 12.3, sharpe: 0.9, sortino: 1.1 };
 
 const makeOk = () => ({ ok: true, remove: () => { removed++; }, run: {
