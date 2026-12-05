@@ -184,6 +184,46 @@
   .st-empty b { color:var(--text) }
   .st-acts { display:flex; gap:6px; padding:8px 10px; border-bottom:1px solid var(--grid) }
   .st-tabbar { display:flex; align-items:center; gap:6px }
+  /* Strategy Lab (dock panel): a parameter grid whose cells are coloured by the chosen metric */
+  #dock.lab { width:min(720px, 62vw); display:flex; flex-direction:column; overflow:hidden }
+  .lab-par { padding:6px 10px 8px; border-bottom:1px solid var(--line); flex:none; max-height:38%; overflow:auto }
+  .lab-par h4 { margin:0 0 5px; font:600 10px/1.2 var(--font); letter-spacing:.07em; text-transform:uppercase; color:var(--faint) }
+  .lab-prow { display:grid; grid-template-columns:15px minmax(0,1fr) 50px 50px 50px 28px; gap:4px; align-items:center; padding:2px 0; font:11px var(--mono); color:var(--dim) }
+  .lab-prow.head { color:var(--faint); font:10px var(--font); letter-spacing:.06em; text-transform:uppercase; padding-bottom:3px }
+  .lab-prow.head span:nth-child(n+3):nth-child(-n+5) { text-align:center }
+  .lab-prow input[type=number] { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:3px; padding:3px 4px; font:11px var(--mono); text-align:right }
+  .lab-prow input[type=number]:focus { outline:none; border-color:var(--accent) }
+  .lab-prow input[type=checkbox] { accent-color:var(--accent); margin:0 }
+  .lab-prow .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .lab-prow .nm b { color:var(--text); font-weight:600 } .lab-prow .nm i { color:var(--dim); font-style:normal; margin-left:5px; opacity:.9 }
+  .lab-prow.off .nm b, .lab-prow.off input[type=number] { color:var(--faint) }
+  .lab-prow .cnt { text-align:right; color:var(--faint) }
+  .lab-out { flex:1; overflow:auto; min-width:0 }
+  .lab-rbar { display:flex; align-items:center; gap:6px; padding:5px 8px; border-bottom:1px solid var(--grid); position:sticky; top:0; background:var(--panel); z-index:2 }
+  .lab-rbar .tabs { flex:1; border-bottom:0 }
+  .lab-rbar .tabs button { text-align:left; padding:5px 3px; font-size:11px }
+  .lab-rbar select { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:3px; font:11px var(--mono); padding:3px 4px }
+  .lab-hm { display:grid; gap:2px; padding:9px 10px 2px; font:10px var(--mono); width:100%; box-sizing:border-box }
+  .lab-hm .hx { color:var(--faint); text-align:center; padding:0 0 2px; align-self:end }
+  .lab-hm .hy { color:var(--faint); text-align:right; padding-right:6px; display:flex; align-items:center; justify-content:flex-end }
+  .lab-hm .hc { height:34px; min-width:46px; display:grid; place-items:center; border-radius:3px; cursor:pointer; position:relative; font-size:11px;
+                border:1px solid transparent; font-variant-numeric:tabular-nums }
+  .lab-hm .hc:hover { border-color:var(--text) }
+  .lab-hm .hc.sel { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) }
+  .lab-hm .hc.best::after { content:""; position:absolute; inset:2px; border:1px dashed currentColor; border-radius:2px; opacity:.45 }
+  .lab-hm .hc.nil { background:var(--raised); color:var(--faint); cursor:default; border-color:transparent }
+  .lab-legend { display:flex; align-items:center; gap:8px; padding:5px 10px 2px; color:var(--faint); font:10px var(--font); min-width:0 }
+  .lab-axes { padding:0 10px 9px; color:var(--faint); font:10px var(--font) }
+  .lab-axes b { color:var(--dim); font-weight:600 }
+  .lab-legend .lab-cap { color:var(--faint); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .lab-legend .lab-ends { display:flex; align-items:center; gap:6px; margin-left:auto; color:var(--faint); flex:none }
+  /* The middle of a diverging scale is the panel colour itself, so the bar needs a frame or it reads as two bars. */
+  .lab-legend .lab-scale { display:block; height:9px; width:132px; border-radius:2px; box-shadow:inset 0 0 0 1px var(--line) }
+  .lab-det { padding:8px 10px; border-top:1px solid var(--grid); font:11px/1.65 var(--mono); color:var(--dim) }
+  .lab-det b { color:var(--text); font-weight:600 }
+  .lab-prog { height:3px; background:var(--raised); flex:none }
+  .lab-prog i { display:block; height:100%; background:var(--accent); transition:width .2s }
+  .lab-run { padding:6px 10px 8px; color:var(--dim); font:11px var(--mono); display:flex; justify-content:space-between; gap:8px }
   /* Pine Editor (dock panel) */
   #dock.wide { width:min(560px, 48vw); display:flex; flex-direction:column; overflow:hidden }
   .pe-bar { display:flex; gap:6px; padding:8px 10px; border-bottom:1px solid var(--line); flex-wrap:wrap }
@@ -217,6 +257,7 @@
   <button data-panel="indicators" title="Indicators, metrics, and strategies ( / )"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 17l5-6 4 4 4-7 5 6"/><path d="M3 21h18"/></svg></button>
   <button data-panel="pine" title="Pine Editor: write, import and add your own Pine scripts"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/></svg></button>
   <button data-panel="strategy" title="Strategy Tester: backtest a Pine strategy under fill assumptions you can see and change"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V9M9.5 20V4M15 20v-7M20.5 20V7"/><path d="M2 20h20"/></svg></button>
+  <button data-panel="lab" title="Strategy Lab: sweep the script's inputs and read the result as a heatmap"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg></button>
   <button data-panel="feeds" title="Feeds: broker connection status"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 14a8 8 0 0 1 12 0M5.5 11.5a4.5 4.5 0 0 1 7 0"/><circle cx="9" cy="14.5" r="1.2" fill="currentColor"/></svg></button>
   <button data-panel="settings" title="Settings: theme, colours, font" style="margin-top:auto;margin-bottom:6px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </nav>
@@ -363,7 +404,7 @@ window.addEventListener("message", (e) => {
     if (e.data.error) { $("coverText").textContent = `${pending}: ${e.data.error}. Trying again by itself; or press Restart chart below.`; retryLoad(); return; }
     pending = null; clearTimeout(coverTimer); clearTimeout(coverRetry); $("cover").hidden = true;
     sendSyncCrosshair();   // a fresh iframe starts with sync off; re-apply the saved switch
-    if (openPanel === "strategy") btRange().then((rg) => { if (rg) btPaintMeta(); });   // the real bar count arrives with the history
+    if (openPanel === "strategy" || openPanel === "lab") btRange().then((rg) => { if (rg) btPaintMeta(); });   // the real bar count arrives with the history
     // a fresh engine: put the saved layout (drawings, chart settings) back, then the saved indicators (layouts.js)
     if (reapply) { reapply = false; (window.layoutsBeforeReapply ? layoutsBeforeReapply() : Promise.resolve()).then(() => { reapplyAll(); for (const k in CAT) if (k.startsWith("vela:")) delete CAT[k]; indChanged(); }); }
     return;
@@ -398,13 +439,16 @@ function paintStatus() {
 }
 
 // ---- Dock panels (right side). Each panel is one render function; more plug in here later. ----
-const PANELS = { feeds: renderFeeds, settings: renderSettings, pine: renderPine, strategy: renderStrategy };
+const PANELS = { feeds: renderFeeds, settings: renderSettings, pine: renderPine, strategy: renderStrategy, lab: renderLab };
 
 // ---- Settings: theme preset, font, candle and interface colours. Saved for every engine; applied live. ----
 function themeChanged() {
   HubThemeApply();
   const w = $("frame").contentWindow; if (w) w.postMessage({ cmd: "theme" }, location.origin);
   if (openPanel === "settings") renderSettings();   // never hijack another panel (the Strategy report keeps its place)
+  // The heatmap bakes its colours into inline styles, so a new theme has to paint it again (the other panels are
+  // pure CSS variables and follow on their own).
+  if (openPanel === "lab" && typeof paintLabOut === "function") paintLabOut();
 }
 function renderSettings() {
   const s = HubSettingsLoad(), t = HubTheme, d = $("dock");
@@ -719,10 +763,517 @@ function renderStrategy() {
   btRange().then((rg) => { if (rg) btPaintMeta(); });
 }
 
+// ---- Strategy Lab (2026-12-05): parameter grid + heatmap ----
+// The grid reuses the Tester's fill assumptions and its one-shot backtest: every cell is a full run of the same
+// script with different `inputs`. PineTS prefers the variable name as the override key and ignores the title on this
+// build (checked against the real chart), so a sweep is always keyed by the name left of `= input.*( … )`.
+const LAB_METRICS = {
+  net:     { label: "Net profit",     dir: 1,  get: (r) => r.net,     fmt: (v) => btSign(v),         short: (v) => labShort(v) },
+  netPct:  { label: "Net profit %",   dir: 1,  get: (r) => r.netPct,  fmt: (v) => btSign(v) + "%",   short: (v) => labShort(v) + "%" },
+  pf:      { label: "Profit factor",  dir: 1,  get: (r) => r.pf,      fmt: (v) => btNum(v),          short: (v) => btNum(v, 2) },
+  ddPct:   { label: "Max drawdown %", dir: -1, get: (r) => r.ddPct,   fmt: (v) => btNum(v) + "%",    short: (v) => btNum(v, 1) },
+  winRate: { label: "Win rate %",     dir: 1,  get: (r) => r.winRate, fmt: (v) => btNum(v, 1) + "%", short: (v) => btNum(v, 0) },
+  sharpe:  { label: "Sharpe",         dir: 1,  get: (r) => r.sharpe,  fmt: (v) => btNum(v),          short: (v) => btNum(v, 2) },
+  trades:  { label: "Closed trades",  dir: 1,  get: (r) => r.trades,  fmt: (v) => btInt(v),          short: (v) => btInt(v) },
+};
+// A cell is 46 px wide: keep its text short, the full number is in the tooltip and in the detail line.
+const labShort = (v) => {
+  if (v == null || !isFinite(v)) return "–";
+  const a = Math.abs(v);
+  if (a >= 1e6) return (v / 1e6).toFixed(1) + "M";
+  if (a >= 1e4) return (v / 1e3).toFixed(0) + "k";
+  if (a >= 1e3) return (v / 1e3).toFixed(1) + "k";
+  if (a >= 100) return v.toFixed(0);
+  return v.toFixed(a >= 10 ? 1 : 2);
+};
+let LAB = { metric: "net", cap: 200 };
+try { LAB = Object.assign(LAB, JSON.parse(localStorage.getItem("chartHubLab") || "{}")); } catch (_) {}
+let LAB_PAR = {};
+try { LAB_PAR = JSON.parse(localStorage.getItem("chartHubLabPar") || "{}") || {}; } catch (_) { LAB_PAR = {}; }
+const labSave = () => { try { localStorage.setItem("chartHubLab", JSON.stringify(LAB)); localStorage.setItem("chartHubLabPar", JSON.stringify(LAB_PAR)); } catch (_) {} };
+let LAB_RUN = null, LAB_BUSY = false, LAB_STOP = false, LAB_TAB = "heat", LAB_SEL = null, LAB_SEL_AUTO = true,
+    LAB_PROG = { i: 0, n: 0 }, LAB_ERR = "";
+
+// --- reading the script's inputs -------------------------------------------------------------------------
+// Splits `9, "Fast", minval=1` on top-level commas only (a title can contain one).
+function labSplitArgs(s) {
+  const out = []; let cur = "", q = null, depth = 0;
+  for (const ch of s) {
+    if (q) { cur += ch; if (ch === q) q = null; continue; }
+    if (ch === '"' || ch === "'") { q = ch; cur += ch; continue; }
+    if (ch === "(" || ch === "[") depth++;
+    else if (ch === ")" || ch === "]") depth--;
+    if (ch === "," && depth === 0) { out.push(cur); cur = ""; continue; }
+    cur += ch;
+  }
+  out.push(cur);
+  return out.map((x) => x.trim()).filter((x) => x !== "");
+}
+// `fast = input.int(9, "Fast Length", minval=1)` -> { name:"fast", type:"int", defval:9, title:"Fast Length", numeric:true }
+function labInputsOf(src) {
+  const code = String(src || ""), out = [];
+  // One level of nested parens is allowed in the arguments (`input.int(math.round(x), "n")`).
+  const re = /^[ \t]*([A-Za-z_]\w*)\s*=\s*input(?:\.([A-Za-z_]\w*))?\s*\(([^()\n]*(?:\([^()\n]*\)[^()\n]*)*)\)/gm;
+  let m;
+  while ((m = re.exec(code))) {
+    const name = m[1], type = (m[2] || "").toLowerCase(), args = labSplitArgs(m[3] || "");
+    if (!args.length) continue;
+    const named = {}, pos = [];
+    args.forEach((a) => {
+      const eq = a.match(/^([A-Za-z_]\w*)\s*=\s*([\s\S]+)$/);
+      if (eq) named[eq[1].toLowerCase()] = eq[2].trim(); else pos.push(a);
+    });
+    const defRaw = pos[0] || "";
+    const defval = /^-?\d+(\.\d+)?$/.test(defRaw) ? +defRaw : NaN;
+    const title = pos[1] && /^["']/.test(pos[1]) ? pos[1].slice(1, -1) : "";
+    const num = (k) => (named[k] != null && isFinite(+named[k]) ? +named[k] : null);
+    const numeric = type === "int" || type === "float" || (!type && isFinite(defval));
+    out.push({
+      name, title, defval, numeric,
+      type: type || (Number.isInteger(defval) ? "int" : "float"),
+      minval: num("minval"), maxval: num("maxval"), step: num("step"),
+    });
+  }
+  return out;
+}
+// A five-point range around the default, cut only where the script's own minval/maxval says so. Left alone, two
+// inputs give a 5 x 5 grid you can run in a gesture.
+function labDefault(p) {
+  const isInt = p.type === "int" || Number.isInteger(p.defval);
+  const d = isFinite(p.defval) ? p.defval : (isInt ? 10 : 1);   // input.int(2 + 3, …): no literal to read
+  let step = p.step != null && p.step > 0 && isFinite(p.step) ? p.step : (isInt ? Math.max(1, Math.round(Math.abs(d) / 4)) : +(Math.abs(d) / 4).toPrecision(2));
+  if (!(step > 0) || !isFinite(step)) step = isInt ? 1 : 0.25;
+  let from = isInt ? Math.round(d - 2 * step) : +(d - 2 * step).toFixed(2);
+  let to = isInt ? Math.round(d + 2 * step) : +(d + 2 * step).toFixed(2);
+  if (p.minval != null) from = Math.max(p.minval, from);
+  if (p.maxval != null) to = Math.min(p.maxval, to);
+  if (isInt && p.minval == null) from = Math.max(1, from);
+  if (!(to >= from)) to = from;
+  return { on: false, from, to, step };
+}
+// 12 values per axis is enough to read a heatmap; more is a table, not a picture.
+function labValues(p) {
+  const from = +p.from, to = +p.to, step = +p.step;
+  if (!isFinite(from) || !isFinite(to) || !isFinite(step) || step <= 0) return [];
+  const lo = Math.min(from, to), hi = Math.max(from, to), span = (hi - lo) / step;
+  const n = Math.min(Math.floor(span + 1e-9) + 1, 12), out = [];
+  for (let i = 0; i < n; i++) out.push(+(lo + i * step).toFixed(4));
+  return out;
+}
+function labSyncParams(src) {
+  const defs = labInputsOf(src);
+  let active = defs.filter((p) => LAB_PAR[p.name] && LAB_PAR[p.name].on).length;
+  defs.forEach((p) => {
+    if (!p.numeric || LAB_PAR[p.name]) return;
+    const d = labDefault(p);
+    if (active < 2) { d.on = true; active++; }
+    LAB_PAR[p.name] = d;
+  });
+  return defs;
+}
+// The whole sweep, decided before a single run: which axes, how many runs, and whether it is allowed to start.
+function labPlan(src, par, cap) {
+  const defs = labInputsOf(src), axes = [];
+  defs.forEach((p) => {
+    const s = par[p.name];
+    if (!p.numeric || !s || !s.on) return;
+    const values = labValues(s);
+    if (values.length) axes.push({ name: p.name, title: p.title || p.name, values, defval: p.defval });
+  });
+  let total = 1;
+  axes.forEach((a) => (total *= a.values.length));
+  const combos = [];
+  if (axes.length && total <= cap) {
+    const walk = (i, acc) => {
+      if (i === axes.length) { combos.push(Object.assign({}, acc)); return; }
+      axes[i].values.forEach((v) => { acc[axes[i].name] = v; walk(i + 1, acc); });
+    };
+    walk(0, {});
+  }
+  return { defs, axes, total, cap, combos, ok: axes.length > 0 && total <= cap,
+           reason: !axes.length ? "no params" : total > cap ? "too many" : "" };
+}
+// One finished cell. Numbers come from the same stats the Tester reports, so the two panels never disagree.
+function labRow(values, r, ms) {
+  if (!r || !r.ok) return { values, ok: false, error: String((r && r.error) || "no answer from the chart") };
+  if (!r.hasStrategy) return { values, ok: false, error: "the script declares no strategy()" };
+  const s = r.stats || {}, tr = (r.trades || []).filter((t) => !t.open && t.pnl != null);
+  const cap0 = s.initialCapital || +BT.capital || 0;
+  const net = s.netPnl != null ? s.netPnl : tr.reduce((n, t) => n + t.pnl, 0);
+  const wins = tr.filter((t) => t.pnl > 0);
+  const dd = s.maxDrawdown == null ? null : Math.abs(s.maxDrawdown);
+  return { values, ok: true, ms: ms || r.ms || null, net, netPct: btPctOf(net, cap0),
+    pf: s.profitFactor == null ? null : s.profitFactor, dd, ddPct: btPctOf(dd, cap0),
+    winRate: tr.length ? (wins.length / tr.length) * 100 : null, trades: tr.length,
+    sharpe: s.sharpe == null ? null : s.sharpe, capital: cap0 };
+}
+const labValOf = (row, key) => (row && row.ok ? LAB_METRICS[key].get(row) : null);
+function labSpread(rows, key) {
+  const vs = (rows || []).map((r) => labValOf(r, key)).filter((v) => v != null && isFinite(v));
+  return vs.length ? { min: Math.min.apply(null, vs), max: Math.max.apply(null, vs) } : null;
+}
+// -1 = worst in this grid, +1 = best, 0 = middle. Direction comes from the metric, so a low drawdown reads as good.
+function labT(sp, dir, v) {
+  if (!sp || sp.max === sp.min || v == null || !isFinite(v)) return 0;
+  const norm = (v - sp.min) / (sp.max - sp.min);
+  return dir > 0 ? 2 * norm - 1 : 1 - 2 * norm;
+}
+// --- colour: a diverging scale built from the theme, with ink picked by contrast ------------------------
+function labRgb(hex, fallback) {
+  const s = String(hex || "").trim(), m = s.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (!m) return fallback;
+  const h = m[1].length === 3 ? m[1].split("").map((x) => x + x).join("") : m[1], n = parseInt(h, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+const labCss = (rgb) => "#" + rgb.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+const labBlend = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+function labLum(rgb) {
+  const c = rgb.map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+const labContrast = (a, b) => { const l1 = labLum(a), l2 = labLum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); };
+// One saturation ceiling for the whole picture. Shrinking the tint per cell would keep each cell readable but bend
+// the scale (a 10% loss could come out redder than a 30% one), and the legend would no longer match the cells.
+const LAB_KS = new Map();
+function labKMax(c) {
+  const key = [c.up, c.down, c.bg, c.text].join("|");
+  if (LAB_KS.has(key)) return LAB_KS.get(key);
+  const good = labRgb(c.up, [70, 167, 111]), bad = labRgb(c.down, [214, 91, 75]);
+  const bg = labRgb(c.bg, [21, 20, 18]), ink = labRgb(c.text, [230, 223, 210]);
+  const readable = (mix) => labContrast(mix, ink) >= 4.5 || labContrast(mix, [17, 17, 17]) >= 4.5 || labContrast(mix, [255, 255, 255]) >= 4.5;
+  let found = 0.3;
+  for (let k = 0.85; k >= 0.3; k -= 0.05) {
+    if (readable(labBlend(bg, good, k)) && readable(labBlend(bg, bad, k))) { found = k; break; }
+  }
+  LAB_KS.set(key, found);
+  return found;
+}
+function labTone(t, c) {
+  const good = labRgb(c.up, [70, 167, 111]), bad = labRgb(c.down, [214, 91, 75]);
+  const bg = labRgb(c.bg, [21, 20, 18]), ink = labRgb(c.text, [230, 223, 210]);
+  const k = Math.pow(Math.min(1, Math.abs(t || 0)), 0.75) * labKMax(c);
+  const mix = labBlend(bg, t >= 0 ? good : bad, k);
+  // The theme's text colour first (cream on cream), then whichever of black/white reads better on this tint.
+  const dark = labContrast(mix, [17, 17, 17]), light = labContrast(mix, [255, 255, 255]);
+  const out = labContrast(mix, ink) >= 4.5 ? ink : (dark >= light ? [17, 17, 17] : [255, 255, 255]);
+  return { bg: labCss(mix), ink: labCss(out), k };
+}
+function labPalette() {
+  const cs = getComputedStyle(document.documentElement), g = (n, f) => ((cs.getPropertyValue(n) || "").trim() || f);
+  return { up: g("--ok", "#46a76f"), down: g("--bad", "#d65b4b"), bg: g("--panel", "#151412"), text: g("--text", "#e6dfd2") };
+}
+// --- the matrix ---------------------------------------------------------------------------------------
+// Rows grouped by the first two axes; a cell keeps the best run of its group, so three swept inputs still heat up
+// a 2-D picture (the table below lists every run).
+function labMatrix(rows, axes, key) {
+  const m = LAB_METRICS[key];
+  if (!axes || !axes.length) return null;
+  const xv = axes[0].values, yv = axes.length > 1 ? axes[1].values : [null];
+  const groups = new Map();
+  (rows || []).forEach((r) => {
+    if (!r.ok) return;
+    const xi = xv.indexOf(r.values[axes[0].name]);
+    const yi = yv.length === 1 ? 0 : yv.indexOf(r.values[axes[1].name]);
+    if (xi < 0 || yi < 0) return;
+    const k = xi + "|" + yi;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(r);
+  });
+  const cells = new Map();
+  groups.forEach((g, k) => {
+    let best = null, bv = null;
+    g.forEach((r) => {
+      const v = m.get(r);
+      if (v == null || !isFinite(v)) return;
+      if (best == null || m.dir * v > m.dir * bv) { best = r; bv = v; }
+    });
+    const p = k.split("|");
+    // A cell whose runs have no value for this metric is still a cell (drawn neutral), not a hole in the grid.
+    if (best) cells.set(k, { x: +p[0], y: +p[1], row: best, val: bv, n: g.length });
+    else if (g.length) cells.set(k, { x: +p[0], y: +p[1], row: g[0], val: null, n: g.length });
+  });
+  return { xv, yv, cells, xName: axes[0].name, yName: axes.length > 1 ? axes[1].name : null,
+           xTitle: axes[0].title, yTitle: axes.length > 1 ? axes[1].title : "" };
+}
+function labBest() {
+  if (!LAB_RUN) return null;
+  const m = LAB_METRICS[LAB.metric];
+  let best = null, bv = null;
+  LAB_RUN.rows.forEach((r) => {
+    if (!r.ok) return;
+    const v = m.get(r);
+    if (v == null || !isFinite(v)) return;
+    if (best == null || m.dir * v > m.dir * bv) { best = r; bv = v; }
+  });
+  return best ? { row: best, val: bv } : null;
+}
+
+// --- rendering ----------------------------------------------------------------------------------------
+function labRunState() {
+  const p = labPlan(btSrcNow(), LAB_PAR, LAB.cap);
+  // Median, not mean: the first run of a session pays for the engine's compile (seconds) and would otherwise
+  // inflate the estimate for every following grid.
+  const times = LAB_RUN ? LAB_RUN.rows.map((r) => r.ms).filter((v) => v > 0).sort((a, b) => a - b) : [];
+  const avg = times.length ? times[Math.floor(times.length / 2)] : null;
+  return { plan: p, avg };
+}
+function labParHtml(defs) {
+  const rows = defs.filter((p) => p.numeric).map((p) => {
+    const s = LAB_PAR[p.name] || labDefault(p);
+    const n = s.on ? labValues(s).length : 0;
+    return `<div class="lab-prow${s.on ? "" : " off"}" data-par="${esc(p.name)}">`
+      + `<input type="checkbox" data-k="on"${s.on ? " checked" : ""} title="Sweep ${esc(p.title || p.name)}">`
+      + `<span class="nm"><b>${esc(p.name)}</b><i>${esc(p.title && p.title !== p.name ? p.title : "")}</i></span>`
+      + `<input type="number" data-k="from" value="${s.from}" title="From">`
+      + `<input type="number" data-k="to" value="${s.to}" title="To">`
+      + `<input type="number" data-k="step" value="${s.step}" step="any" title="Step">`
+      + `<span class="cnt">${n ? n + "×" : "–"}</span></div>`;
+  }).join("");
+  const skipped = defs.filter((p) => !p.numeric).map((p) => p.name);
+  return `<div class="lab-par"><h4>Sweep</h4>
+    <div class="lab-prow head"><span></span><span>Input</span><span>From</span><span>To</span><span>Step</span><span>#</span></div>
+    ${rows || `<div class="st-empty" style="padding:6px 0">No numeric <b>input.int()</b> / <b>input.float()</b> in this script: nothing to sweep.</div>`}
+    ${skipped.length ? `<div class="st-more" style="padding:6px 0 0">Not sweepable: ${esc(skipped.join(", "))}</div>` : ""}</div>`;
+}
+const labAxis = (v) => (Number.isInteger(v) ? String(v) : String(+Number(v).toFixed(4)));
+function labHeatHtml() {
+  const run = LAB_RUN;
+  if (!run || !run.rows.length) return `<div class="st-empty">Check one or two inputs above and press <b>Run grid</b>. Every cell is one backtest under the fill assumptions shown at the top; the colour is the chosen metric, the number in the cell is its value.</div>`;
+  const m = LAB_METRICS[LAB.metric], mx = labMatrix(run.rows, run.axes, LAB.metric);
+  if (!mx) return `<div class="st-empty">Nothing to draw.</div>`;
+  const sp = labSpread(run.rows, LAB.metric), pal = labPalette();
+  const two = mx.yv.length > 1;
+  const best = labBest();
+  let bestKey = null;
+  if (best) mx.cells.forEach((c, k) => { if (c.row === best.row) bestKey = k; });
+  // The first column always exists (auto width): with one axis it is empty, so the cells still start at column 2.
+  let h = `<div class="lab-hm" style="grid-template-columns:auto repeat(${mx.xv.length}, minmax(46px, 1fr))">`;
+  h += `<div class="hx"></div>` + mx.xv.map((v) => `<div class="hx">${esc(labAxis(v))}</div>`).join("");
+  mx.yv.forEach((yv, yi) => {
+    h += `<div class="hy">${two ? esc(labAxis(yv)) : ""}</div>`;
+    mx.xv.forEach((xv, xi) => {
+      const k = xi + "|" + yi, c = mx.cells.get(k);
+      if (!c) { h += `<div class="hc nil" title="not run">·</div>`; return; }
+      const tone = labTone(labT(sp, m.dir, c.val), pal);
+      const sel = LAB_SEL && LAB_SEL.x === xi && LAB_SEL.y === yi;
+      const title = run.axes.map((a, i) => `${a.title}=${c.row.values[a.name]}`).join(" · ")
+        + `\n${m.label} ${m.fmt(c.val)}` + (c.n > 1 ? `\nbest of ${c.n} runs in this cell` : "");
+      h += `<div class="hc${sel ? " sel" : ""}${bestKey === k ? " best" : ""}" data-x="${xi}" data-y="${yi}"`
+        + ` style="background:${tone.bg};color:${tone.ink}" title="${esc(title).replace(/\n/g, "&#10;")}">${esc(m.short(c.val))}</div>`;
+    });
+  });
+  h += `</div>`;
+  // Legend: the same scale the cells use, so "redder = better" is never a guess.
+  // A continuous ramp, not five chips: the middle of a diverging scale is the panel colour, and discrete chips would
+  // read as two bars with a hole between them.
+  const stops = [-1, -0.5, 0, 0.5, 1].map((t) => labTone(t, pal).bg);
+  const ramp = `linear-gradient(90deg, ${stops.join(", ")})`;
+  // "worst / best" at the ends: the colour is a ranking inside this grid, not a profit/loss sign.
+  h += `<div class="lab-legend"><span class="lab-cap">${esc(m.label)} — ${m.dir > 0 ? "higher" : "lower"} is better</span>`
+    + `<span class="lab-ends"><span>worst</span><span class="lab-scale" style="background:${ramp}"></span><span>best</span></span></div>`
+    + `<div class="lab-axes">columns <b>${esc(mx.xTitle)}</b>${two ? ` · rows <b>${esc(mx.yTitle)}</b>` : ""}</div>`;
+  h += labDetail(mx);
+  return h;
+}
+function labDetail(mx) {
+  if (!LAB_SEL || !mx) return "";
+  const c = mx.cells.get(LAB_SEL.x + "|" + LAB_SEL.y);
+  if (!c) return "";
+  const r = c.row, run = LAB_RUN;
+  const vals = run.axes.map((a) => `${esc(a.title)} <b>${esc(String(r.values[a.name]))}</b>`).join(" · ");
+  return `<div class="lab-det">${vals}${c.n > 1 ? ` · best of ${c.n}` : ""}<br>`
+    + `Net <b>${btSign(r.net)}</b> (${r.netPct == null ? "–" : btSign(r.netPct) + "%"}) · PF ${r.pf == null ? "–" : btNum(r.pf)} · `
+    + `DD ${r.ddPct == null ? "–" : btNum(-r.ddPct) + "%"} · Win ${r.winRate == null ? "–" : btNum(r.winRate, 1) + "%"} · `
+    + `${btInt(r.trades)} trades</div>`;
+}
+function labRankHtml() {
+  const run = LAB_RUN;
+  if (!run || !run.rows.length) return `<div class="st-empty">No runs yet.</div>`;
+  const m = LAB_METRICS[LAB.metric];
+  const sorted = run.rows.filter((r) => r.ok).sort((a, b) => {
+    const av = m.get(a), bv = m.get(b);
+    const aBad = av == null || !isFinite(av), bBad = bv == null || !isFinite(bv);
+    if (aBad && bBad) return 0; if (aBad) return 1; if (bBad) return -1;
+    return m.dir * (bv - av);
+  });
+  const lim = 100;
+  const head = run.axes.map((a) => `<th>${esc(a.title)}</th>`).join("")
+    + `<th>${esc(m.label)}</th><th>Net</th><th>PF</th><th>DD %</th><th>Trades</th>`;
+  const body = sorted.slice(0, lim).map((r) => {
+    return `<tr data-row="${run.rows.indexOf(r)}" class="lab-tr" style="cursor:pointer">`
+      + run.axes.map((a) => `<td>${esc(String(r.values[a.name]))}</td>`).join("")
+      + `<td class="${m.dir > 0 ? btCls(m.get(r)) : btCls(-m.get(r))}">${m.fmt(m.get(r))}</td>`
+      + `<td class="${btCls(r.net)}">${btSign(r.net)}</td><td>${r.pf == null ? "–" : btNum(r.pf)}</td>`
+      + `<td class="neg">${r.ddPct == null ? "–" : btNum(-r.ddPct)}</td><td>${btInt(r.trades)}</td></tr>`;
+  }).join("");
+  const failed = run.rows.filter((r) => !r.ok);
+  return `<table class="st-tbl"><thead><tr>${head}</tr></thead><tbody>${body
+    || `<tr><td colspan="${run.axes.length + 5}" style="text-align:left;color:var(--dim)">Every run failed.</td></tr>`}</tbody></table>`
+    + (sorted.length > lim ? `<div class="st-more">Showing the best ${lim} of ${sorted.length} runs. CSV exports all of them.</div>` : "")
+    + (failed.length ? `<div class="st-note soft">${failed.length} run(s) failed: ${esc(failed[0].error)}</div>` : "");
+}
+function labBodyHtml() {
+  const run = LAB_RUN;
+  const prog = LAB_BUSY
+    ? `<div class="lab-run"><span>Running ${LAB_PROG.i} / ${LAB_PROG.n} …</span><span>${labBest() ? "best so far " + LAB_METRICS[LAB.metric].fmt(labBest().val) : ""}</span></div>`
+    : "";
+  const err = LAB_ERR ? `<div class="st-note">${esc(LAB_ERR)}</div>` : "";
+  if (!run) return err + prog + `<div class="st-empty">A grid is a pile of backtests: it changes the script's inputs, never the script. Start with two inputs and five values each (25 runs, about half a minute at 10 000 bars).</div>`;
+  const foot = !LAB_BUSY && run.rows.length
+    ? `<div class="st-more">${btInt(run.rows.length)} runs, ${btInt((run.ms || 0) / 1000)} s total · assumptions: ${BT.override ? "from the Tester panel" : "from the script's strategy()"} · ${esc(run.srcName || "")}</div>`
+    : "";
+  return err + prog + (LAB_TAB === "rank" ? labRankHtml() : labHeatHtml()) + foot;
+}
+function paintLabOut() {
+  const body = document.querySelector("#labBody");
+  if (body) body.innerHTML = labBodyHtml();
+  const pr = document.querySelector("#labProg i");
+  if (pr) pr.style.width = (LAB_PROG.n ? Math.round((LAB_PROG.i / LAB_PROG.n) * 100) : 0) + "%";
+  const rs = document.querySelector("#labRunState");
+  if (rs) rs.textContent = labRunStateText();
+}
+function labRunStateText() {
+  const { plan, avg } = labRunState();
+  if (!plan.axes.length) return "Check an input to sweep";
+  const ax = plan.axes.map((a) => `${a.values.length}`).join(" × ");
+  if (plan.total > plan.cap) return `${ax} = ${btInt(plan.total)} runs — over the ${plan.cap} cap: widen the step or shorten a range`;
+  const s = avg ? ` · ≈ ${btInt((plan.total * avg) / 1000)} s (${btNum(avg / 1000, 1)} s/run)` : "";
+  return `${ax} = ${btInt(plan.total)} runs${s}`;
+}
+function renderLab() {
+  const d = $("dock"); d.classList.add("lab"); d.innerHTML = "<h3>Strategy Lab</h3>";
+  const defs = labSyncParams(btSrcNow());
+  const bar = document.createElement("div"); bar.className = "st-bar";
+  const sel = document.createElement("select"); sel.title = "Which script to sweep (shared with the Strategy Tester)";
+  sel.add(new Option(`${ED.name || "Untitled"} (editor)`, "__editor"));
+  MINE.forEach((m) => sel.add(new Option(m.name, m.id)));
+  sel.value = BT_SRC && (BT_SRC === "__editor" || MINE.some((m) => m.id === BT_SRC)) ? BT_SRC : "__editor";
+  sel.onchange = () => { BT_SRC = sel.value; LAB_SEL = null; renderLab(); };
+  const run = document.createElement("button"); run.className = "btn primary"; run.textContent = LAB_BUSY ? "Running …" : "Run grid";
+  run.disabled = LAB_BUSY; run.onclick = labRun;
+  const stop = document.createElement("button"); stop.className = "btn"; stop.textContent = "Stop";
+  stop.disabled = !LAB_BUSY; stop.title = "Stop after the run in flight (its result is kept)";
+  stop.onclick = () => { LAB_STOP = true; LAB_ERR = "stopping after this run …"; paintLabOut(); };
+  bar.append(sel, run, stop);
+  d.appendChild(bar);
+
+  const meta = document.createElement("div"); meta.innerHTML = btMetaHtml(); d.appendChild(meta.firstChild);
+  const prog = document.createElement("div"); prog.className = "lab-prog"; prog.id = "labProg"; prog.innerHTML = "<i></i>";
+  d.appendChild(prog);
+  const st = document.createElement("div"); st.className = "lab-run"; st.id = "labRunState"; st.textContent = labRunStateText();
+  d.appendChild(st);
+
+  const par = document.createElement("div"); par.innerHTML = labParHtml(defs); d.appendChild(par.firstChild);
+  renderLabBind(par.firstChild);
+
+  const out = document.createElement("div"); out.className = "lab-out"; out.id = "labOut";
+  const rbar = document.createElement("div"); rbar.className = "lab-rbar";
+  rbar.innerHTML = `<div class="tabs"><button data-labtab="heat" class="${LAB_TAB === "heat" ? "on" : ""}">Heatmap</button>`
+    + `<button data-labtab="rank" class="${LAB_TAB === "rank" ? "on" : ""}">Ranked</button></div>`
+    + `<select id="labMetric" title="What the colour and the ranking mean">`
+    + Object.entries(LAB_METRICS).map(([k, v]) => `<option value="${k}"${LAB.metric === k ? " selected" : ""}>${esc(v.label)}</option>`).join("")
+    + `</select><button class="btn" id="labCsv" title="Every run as CSV">CSV</button>`;
+  out.appendChild(rbar);
+  const body = document.createElement("div"); body.id = "labBody"; out.appendChild(body);
+  out.addEventListener("click", labOutClick);
+  d.appendChild(out);
+  rbar.querySelector("#labMetric").onchange = (e) => { LAB.metric = e.target.value; LAB_SEL = null; labSave(); paintLabOut(); };
+  rbar.querySelector("#labCsv").onclick = labCsv;
+  paintLabOut();
+  btRange().then((rg) => { if (rg) btPaintMeta(); });
+}
+
+// --- running ------------------------------------------------------------------------------------------
+async function labRun() {
+  if (LAB_BUSY) return;
+  const src = btSrcNow();
+  if (!src || !String(src).trim()) { LAB_ERR = "The script is empty."; paintLabOut(); return; }
+  const plan = labPlan(src, LAB_PAR, LAB.cap);
+  LAB_ERR = "";
+  if (!plan.axes.length) { LAB_ERR = "Check at least one numeric input to sweep."; paintLabOut(); return; }
+  if (plan.total > plan.cap) { LAB_ERR = `${btInt(plan.total)} runs is over the ${plan.cap} cap: widen a step or shorten a range.`; paintLabOut(); return; }
+  const opts = BT.override ? { props: btProps() } : {};
+  LAB_BUSY = true; LAB_STOP = false; LAB_PROG = { i: 0, n: plan.total };
+  LAB_SEL = null; LAB_SEL_AUTO = true;
+  LAB_RUN = { axes: plan.axes, rows: [], startMs: Date.now(), srcName: btSrcName(), range: BT_RANGE, ms: 0 };
+  renderLab();
+  for (let k = 0; k < plan.combos.length; k++) {
+    if (LAB_STOP) break;
+    const c = plan.combos[k];
+    // `inputs` is the whole point: same source, different input values, one engine.
+    const r = await ask("bt:run", { source: src, opts: Object.assign({ inputs: c }, opts) }, 240000);
+    LAB_RUN.rows.push(labRow(c, r, r && r.ms));
+    if (r && r.range) LAB_RUN.range = r.range;
+    LAB_PROG.i = k + 1;
+    // Until the user picks a cell, the selection follows the best run so far (the grid fills in out of order).
+    if (LAB_SEL_AUTO) { const b = labBest(); if (b) LAB_SEL = labSelOf(b.row); }
+    paintLabOut();
+  }
+  LAB_BUSY = false; LAB_RUN.ms = Date.now() - LAB_RUN.startMs;
+  if (LAB_STOP) { LAB_STOP = false; LAB_ERR = `Stopped after ${LAB_RUN.rows.length} of ${plan.total} runs.`; }
+  renderLab();
+}
+function labSelOf(row) {
+  const run = LAB_RUN; if (!run) return null;
+  const x = run.axes[0].values.indexOf(row.values[run.axes[0].name]);
+  const y = run.axes.length > 1 ? run.axes[1].values.indexOf(row.values[run.axes[1].name]) : 0;
+  return x < 0 || y < 0 ? null : { x, y };
+}
+function labOutClick(e) {
+  const t = e.target instanceof Element ? e.target.closest("[data-x],[data-labtab],[data-row]") : null;
+  if (!t) return;
+  if (t.dataset.labtab) { LAB_TAB = t.dataset.labtab; renderLab(); return; }
+  if (t.dataset.x != null && t.dataset.y != null) {
+    LAB_SEL = { x: +t.dataset.x, y: +t.dataset.y }; LAB_SEL_AUTO = false; paintLabOut(); return;
+  }
+  if (t.dataset.row != null && LAB_RUN) {
+    const row = LAB_RUN.rows[+t.dataset.row];
+    if (row) { LAB_TAB = "heat"; LAB_SEL = labSelOf(row) || LAB_SEL; renderLab(); }
+  }
+}
+function labCsv() {
+  if (!LAB_RUN || !LAB_RUN.rows.length) return;
+  const axes = LAB_RUN.axes.map((a) => a.name);
+  const head = [...axes, "net", "net_pct", "profit_factor", "max_dd", "max_dd_pct", "win_rate", "trades", "sharpe", "ms"];
+  const num = (v, d) => (v == null || !isFinite(v) ? "" : Number(v).toFixed(d));
+  const rows = LAB_RUN.rows.map((r) => [...axes.map((n) => r.values[n]), num(r.ok ? r.net : null, 2),
+    num(r.ok ? r.netPct : null, 4), num(r.ok ? r.pf : null, 4), num(r.ok ? r.dd : null, 2),
+    num(r.ok ? r.ddPct : null, 4), num(r.ok ? r.winRate : null, 2), r.ok ? r.trades : "", num(r.ok ? r.sharpe : null, 4), num(r.ms, 0)]);
+  const csv = [head, ...rows].map((r) => r.join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
+  a.download = `grid_${(btSrcName() || "script").replace(/[^\w.-]+/g, "_")}_${(LAB_RUN.range && LAB_RUN.range.symbol) || "chart"}_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+// The parameter block updates in place (never re-built): a number input commits on every arrow key, and replacing
+// the node under the cursor would take the focus away mid-adjustment.
+function renderLabBind(root) {
+  if (!root) return;
+  root.querySelectorAll("[data-par]").forEach((row) => {
+    const name = row.dataset.par;
+    row.querySelectorAll("[data-k]").forEach((inp) => {
+      inp.oninput = inp.onchange = () => {
+        const s = LAB_PAR[name] || { on: false, from: 1, to: 2, step: 1 };
+        if (inp.dataset.k === "on") s.on = inp.checked;
+        else {
+          if (inp.value === "") return;              // mid-typing: keep the old value
+          const v = +inp.value;
+          if (isFinite(v)) s[inp.dataset.k] = v;
+        }
+        LAB_PAR[name] = s; labSave(); LAB_ERR = ""; LAB_SEL = null;
+        row.classList.toggle("off", !s.on);
+        const cnt = row.querySelector(".cnt");
+        if (cnt) cnt.textContent = (s.on ? labValues(s).length : 0) || "–";
+        paintLabOut();
+      };
+    });
+  });
+}
+
 function openPanelByName(name) {
   openPanel = name;
   document.querySelectorAll("#rail button").forEach((x) => x.classList.toggle("on", x.dataset.panel === openPanel));
-  $("dock").classList.remove("wide", "strategy"); $("dock").hidden = !openPanel; if (openPanel) PANELS[openPanel]();
+  $("dock").classList.remove("wide", "strategy", "lab"); $("dock").hidden = !openPanel; if (openPanel) PANELS[openPanel]();
 }
 document.querySelectorAll("#rail button").forEach((b) => (b.onclick = () => {
   if (b.dataset.panel === "indicators") return openIndDlg();  // TradingView-style dialog, not a dock panel

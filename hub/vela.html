@@ -466,10 +466,13 @@ function equityOf(strategy, trades) {
   return { base, points, endPnl: cum, openPnl: strategy ? strategy.openPnl : null,
            open: open ? { side: open.side, qty: open.qty, entry: open.entry } : null };
 }
+// A counter as well as the clock: a parameter grid fires runs back to back, and two of them can land in the same
+// millisecond, where a repeated id would make the second run look like the first one's update.
+let runSeq = 0;
 async function runOnce(source, opts, mode) {
   if (!source || !String(source).trim()) return { ok: false, error: "empty script" };
   const o = Object.assign({}, opts || {});
-  o.id = o.id || (mode === "backtest" ? "bt:" : "val:") + Date.now().toString(36);
+  o.id = o.id || (mode === "backtest" ? "bt:" : "val:") + (runSeq++).toString(36) + ":" + Date.now().toString(36);
   const t0 = performance.now();
   let r = null;
   try {

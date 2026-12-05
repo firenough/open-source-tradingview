@@ -112,6 +112,18 @@ return { ok: true, strategy, trades };
 
 ---
 
+### 4.5 Strategy Lab：参数网格 + 热力图（2026-12-05 已落地）
+
+- 读脚本的 `input.int/float` 声明（变量名 + title + minval/maxval/step），默认给默认值两侧 5 点；
+  勾选两个 → 5 × 5，勾三个及以上则前两轴铺格子、其余折进格子（每格取最优）。
+- 每格 = 一次 `labChart.backtest(source, { inputs, props })`，props 来自 Tester 面板；
+  跑完即 `remove()`，图上不留东西。
+- 输出：二维热力图（颜色 = 该指标在这批结果内部的排名，两端标 worst/best，并注明哪条轴是哪个参数）、
+  Ranked 表、CSV；换指标只重绘不重跑；Stop 保留已完成格子。
+- 读数注意：颜色是**相对排名**，不是盈亏符号；「更绿」只表示在这批里更靠前。
+
+---
+
 ## 5. P1：用一周后再做（3–5 天）
 
 - `docs/PINE_COMPAT.md` + `hub/tests/pine/` 兼容性语料：plot / label / line / box / table / array / matrix / map / `request.security` / strategy / import / alerts。用 Validate 跑，记录 pass/fail 与替代写法。
@@ -162,7 +174,12 @@ return { ok: true, strategy, trades };
 - 成交假设是 bar close / 下一根开盘，不是 tick；手续费与滑点必须显式设置。
 - `request.security` 的 lookahead、`barstate.islast` 重绘必须提示；结果只能“形似” TradingView，不会数值一致。
 - 浏览器侧适合单品种、1–10 万根、少量参数；更大规模或批量参数扫描再考虑无头。
-- 何时才需要无头 PineTS：关掉浏览器也要跑、多品种批量 / 参数扫描、长历史大数据、服务端告警或定时任务。**当前都不需要。**
+- **参数网格（2026-12-05 已落地）**：`hub/hub.html` 的 Strategy Lab 在浏览器侧串行跑 N 次回测，
+  键是脚本里的**变量名**（PineTS 按 `__varId` 解析 inputs，title 会被忽略——已实测），
+  上限 200 次 / 单轴 12 值；实测每格约 150 ms，但**一轮里的头两次**会到 9–17 s
+  （引擎首次编译 + 大数组分配，且此时图表可能还在为切品种重绘），所以剩余时间用中位数估。
+  这个量级（≤200 次、≤1 万根）仍在浏览器侧划算：无头要另建一套 bar 输入与结果回传，收益不抵成本。
+- 何时才需要无头 PineTS：关掉浏览器也要跑、多品种批量 / **跨几十个品种的**参数扫描、长历史大数据、服务端告警或定时任务。**当前仍不需要。**
 
 ---
 
