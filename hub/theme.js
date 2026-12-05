@@ -1,6 +1,6 @@
 // TradeX theme: presets + the user's own overrides (Settings panel), shared by the wrapper and all engines.
 // Saved in localStorage "chartHubTheme" (same origin, so every engine iframe reads the same settings).
-window.HubPresets = {
+const HubPresets = window.HubPresets = {
   tradex: { label: "TradeX brand (logo)", mode: "dark",   // Saifullah's brand CORE 2026-11-25: chrome silver on black, bull green / bear red
     bg: "#0a0a0b", panel: "#131416", raised: "#1c1e21", line: "#2a2d31", grid: "#1c1e21",
     text: "#e8ecee", dim: "#b4bcbf", faint: "#797e86", accent: "#e8ecee", accentInk: "#0a0a0b",
@@ -44,15 +44,88 @@ window.HubPresets = {
     text: "#1E2A1F", dim: "#5E765E", faint: "#8B9A82", accent: "#5E765E", accentInk: "#DFE3D4",
     up: "#2F6B3C", down: "#A03E2F", ok: "#2F6B3C", bad: "#A03E2F" },
 };
+// ---- Light / dark pairing (2026-12-05) ----
+// Each preset is authored in one mode. The opposite mode is derived from it instead of being a second hand-tuned
+// palette, so every theme can be read in daylight without doubling the file: hue is kept, only lightness moves.
+// Accents are clamped into a contrast band (not inverted) because an inverted orange comes out brown.
+function txRgb(hex) { const n = parseInt(String(hex).slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function txHsl(hex) {
+  const [r, g, b] = txRgb(hex).map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  let h = 0, s = 0;
+  if (mx !== mn) {
+    const d = mx - mn; s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60;
+  }
+  return [h, s, l];
+}
+function txHex(h, s, l) {
+  s = Math.max(0, Math.min(1, s)); l = Math.max(0.02, Math.min(0.98, l));
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+  const i = Math.floor(h / 60) % 6, rgb = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][i];
+  const f = (v) => Math.round((v + m) * 255).toString(16).padStart(2, "0");
+  return "#" + f(rgb[0]) + f(rgb[1]) + f(rgb[2]);
+}
+// t = a preset, want = the mode we need. Returns the 13 colour keys for that mode (or null when it already is).
+window.HubVariant = (t, want) => {
+  if (!want || want === t.mode) return null;
+  const toLight = want === "light";
+  const [bh, bs] = txHsl(t.bg), [th, ts] = txHsl(t.text);
+  const [ah, as, al] = txHsl(t.accent), [uh, us] = txHsl(t.up), [dh, ds] = txHsl(t.down);
+  const [oh, os] = txHsl(t.ok), [xh, xs] = txHsl(t.bad);
+  // How tinted the panes stay. A theme with no tint at all (pure black / pure white) stays untinted, so
+  // "grey" does not turn faintly blue on the way through HSL and 8-bit rounding.
+  const neutral = bs < 0.012;
+  const base = neutral ? 0 : Math.min(Math.max(bs, 0.045), 0.42);
+  // 8-bit hex cannot hold a hue below ~4% saturation, so the light background keeps the source tint instead of
+  // scaling it down: a warm theme must still look warm on paper, just like a grey one stays grey.
+  const tint = neutral ? 0 : Math.max(bs, 0.055);
+  const lift = (v, floor) => (neutral ? 0 : Math.max(v, floor));
+  const out = toLight ? {
+    bg: txHex(bh, tint, 0.962), panel: txHex(bh, lift(bs * 0.85, 0.05), 0.941), raised: txHex(bh, lift(bs * 0.75, 0.045), 0.907),
+    line: txHex(bh, lift(bs * 0.9, 0.062), 0.850), grid: txHex(bh, lift(bs * 0.8, 0.05), 0.925),
+    text: txHex(th, Math.min(Math.max(ts, 0.05), 0.35), 0.155),
+    dim: txHex(th, Math.min(Math.max(ts, 0.04), 0.30), 0.425),
+    faint: txHex(th, Math.min(Math.max(ts, 0.03), 0.25), 0.655),
+    accent: txHex(ah, Math.max(as, 0.45), Math.min(0.47, Math.max(0.355, al * 0.62))),
+    accentInk: "#ffffff",
+    up: txHex(uh, Math.max(us, 0.45), 0.345), down: txHex(dh, Math.max(ds, 0.45), 0.395),
+    ok: txHex(oh, Math.max(os, 0.45), 0.345), bad: txHex(xh, Math.max(xs, 0.45), 0.395),
+  } : {
+    bg: txHex(bh, base * 1.05, 0.088), panel: txHex(bh, base * 1.05, 0.121), raised: txHex(bh, base * 0.95, 0.163),
+    line: txHex(bh, lift(base * 0.8, 0.10), 0.258), grid: txHex(bh, base * 0.9, 0.108),
+    text: txHex(th, Math.min(Math.max(ts, 0.04), 0.22), 0.905),
+    dim: txHex(th, Math.min(Math.max(ts, 0.04), 0.18), 0.625),
+    faint: txHex(th, Math.min(Math.max(ts, 0.03), 0.14), 0.435),
+    accent: txHex(ah, Math.max(as, 0.42), Math.min(0.74, Math.max(0.60, al + 0.06))),
+    accentInk: txHex(txHsl(t.bg)[0], base * 1.05, 0.088),
+    up: txHex(uh, Math.max(us, 0.40), 0.565), down: txHex(dh, Math.max(ds, 0.40), 0.545),
+    ok: txHex(oh, Math.max(os, 0.40), 0.565), bad: txHex(xh, Math.max(xs, 0.40), 0.545),
+  };
+  out.mode = want;
+  return out;
+};
+// The colours a preset really has under a mode preference: "auto" = as designed. Used by Settings chips and by
+// HubThemeApply, so the button and the chart can never disagree.
+window.HubPalette = (key, modePref) => {
+  const p = window.HubPresets[key] || window.HubPresets.graphite;
+  const want = !modePref || modePref === "auto" ? p.mode : modePref;
+  const v = window.HubVariant(p, want);
+  return Object.assign({}, p, v || {}, { mode: want, ramp: p.ramp });
+};
+Object.keys(HubPresets).forEach((k) => {
+  const p = HubPresets[k];
+  p.variants = {}; ["light", "dark"].forEach((m) => { const v = window.HubVariant(p, m); if (v) p.variants[m] = v; });
+});
+
 // Font choices: the default system font plus smoother, rounder faces (loaded from Google Fonts when picked).
-window.HubFonts = {
+const HubFonts = window.HubFonts = {
   system: { label: "Segoe UI (default)", css: '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif' },
   nunito: { label: "Nunito (rounded)", css: '"Nunito", "Segoe UI", sans-serif', gf: "Nunito:wght@400;600;700" },
   manrope: { label: "Manrope (soft)", css: '"Manrope", "Segoe UI", sans-serif', gf: "Manrope:wght@400;600;700" },
   quicksand: { label: "Quicksand (very round)", css: '"Quicksand", "Segoe UI", sans-serif', gf: "Quicksand:wght@400;600;700" },
   inter: { label: "Inter (neutral)", css: '"Inter", "Segoe UI", sans-serif', gf: "Inter:wght@400;600;700" },
 };
-window.HubThemeKeys = ["bg", "panel", "raised", "line", "grid", "text", "dim", "faint", "accent", "accentInk", "up", "down", "ok", "bad"];
+const HubThemeKeys = window.HubThemeKeys = ["bg", "panel", "raised", "line", "grid", "text", "dim", "faint", "accent", "accentInk", "up", "down", "ok", "bad"];
 
 function hexA(hex, a) { // "#rrggbb" + alpha -> rgba()
   const n = parseInt(hex.slice(1), 16);
@@ -63,21 +136,23 @@ window.HubSettingsLoad = () => {
   try { s = JSON.parse(localStorage.getItem("chartHubTheme") || "{}"); } catch (_) {}
   // watermark = strength of the symbol name behind the candles, 0-40 (%); Vela's own default is 5.
   const wm = Number.isFinite(+s.watermark) && s.watermark !== null && s.watermark !== "" ? Math.max(0, Math.min(40, +s.watermark)) : 5;
-  return { preset: HubPresets[s.preset] ? s.preset : (window.TX_DEFAULT_PRESET || "graphite"), font: HubFonts[s.font] ? s.font : "system", overrides: s.overrides || {}, indicatorBars: !!s.indicatorBars, watermark: wm, candleLook: ["flat", "lift", "matte", "matte_lift"].includes(s.candleLook) ? s.candleLook : "matte_lift" };
+  return { preset: window.HubPresets[s.preset] ? s.preset : (window.TX_DEFAULT_PRESET || "graphite"), font: window.HubFonts[s.font] ? s.font : "system", overrides: s.overrides || {}, indicatorBars: !!s.indicatorBars, watermark: wm, candleLook: ["flat", "lift", "matte", "matte_lift"].includes(s.candleLook) ? s.candleLook : "matte_lift", mode: ["auto", "light", "dark"].includes(s.mode) ? s.mode : "auto" };
 };
 window.HubSettingsSave = (s) => { try { localStorage.setItem("chartHubTheme", JSON.stringify(s)); } catch (_) {} if (window.layoutsDirty) window.layoutsDirty(); };  // layouts.js autosave
 
 // Build window.HubTheme from the saved settings and push it into CSS variables. Returns the theme.
 window.HubThemeApply = () => {
-  const s = HubSettingsLoad(), base = HubPresets[s.preset], f = HubFonts[s.font];
-  const t = Object.assign({}, base, s.overrides);
-  t.preset = s.preset; t.fontKey = s.font; t.font = f.css;
+  const s = window.HubSettingsLoad(), base = window.HubPresets[s.preset], f = window.HubFonts[s.font];
+  const want = s.mode === "auto" ? base.mode : s.mode;   // one preset, both modes: derived palette in the other one
+  const variant = window.HubVariant(base, want);
+  const t = Object.assign({}, base, variant || {}, s.overrides);
+  t.preset = s.preset; t.fontKey = s.font; t.font = f.css; t.modePref = s.mode; t.mode = want;
   t.mono = '"Cascadia Mono", Consolas, "SFMono-Regular", monospace';
   t.upVol = hexA(t.up, 0.42); t.downVol = hexA(t.down, 0.42);
   t.lines = t.mode === "light" ? ["#1d1b18", t.accent, "#8a7f6e", "#c0442b"] : [t.text, t.accent, "#9c8f7a", "#c97a4a"];
   window.HubTheme = t;
   const st = document.documentElement.style;
-  for (const k of HubThemeKeys) st.setProperty("--" + k, t[k]);
+  for (const k of window.HubThemeKeys) st.setProperty("--" + k, t[k]);
   st.setProperty("--font", t.font); st.setProperty("--mono", t.mono);
   st.setProperty("--tx-wm", String(s.watermark / 100));   // vela.html: symbol watermark strength
   window.__txCandle = s.candleLook;   // web chart bundle: candle look (build_web.py patch_candles)
@@ -88,4 +163,4 @@ window.HubThemeApply = () => {
   }
   return t;
 };
-HubThemeApply();
+window.HubThemeApply();

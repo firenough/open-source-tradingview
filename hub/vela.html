@@ -489,7 +489,9 @@ async function runOnce(source, opts, mode) {
     if (mode === "validate") return { ...base, ms: Math.round(performance.now() - t0) };
     const trades = (await run.trades()) || [];     // async on purpose: the ledger is unbounded
     const strategy = run.strategy || null;
-    return { ...base, ms: Math.round(performance.now() - t0), strategy,
+    // What the report was computed under (2026-12-05): the props we overrode, or "the script's own settings".
+    const props = o.props && Object.keys(o.props).length ? o.props : null;
+    return { ...base, ms: Math.round(performance.now() - t0), strategy, props,
              trades: trades.map(normTrade), stats: statsOf(strategy, trades), equity: equityOf(strategy, trades) };
   } catch (e) {
     return { ok: false, error: String((e && e.message) || e), ms: Math.round(performance.now() - t0) };

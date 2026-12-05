@@ -81,16 +81,21 @@ return { ok: true, strategy, trades };
 
 **约束**：回测脚本必须 `remove()`，不能留在图上；失败只回错误，不注入。
 
-### 4.2 `hub/hub.html`：Strategy Tester 面板
+### 4.2 `hub/hub.html`：Strategy Tester 面板（2026-12-05 已落地）
 
-右侧 dock 新增 “Strategy”，与 Pine Editor 并列。
+右侧 dock 新增 “Strategy”，与 Pine Editor 并列（`PANELS.strategy`，命令走 `lab.js` 的 `bt:run`）。
 
 - 输入：当前编辑器脚本 / My scripts、当前 symbol + tf、数据范围、初始资金、手续费、滑点、inputs / props。
-- 输出：
-  - Net PnL、Net %、Max DD、Profit Factor、Win Rate、Trades、Avg Trade、Sharpe（有则显示）、Buy & Hold。
-  - 交易表：方向、入场/出场时间与价格、数量、PnL、持仓时长。
-  - 权益曲线：优先逐 bar equity，否则按平仓时间累计 PnL。
-- 偏差警告：`lookahead_on`、零手续费/零滑点、样本 < 500 根、`barstate.islast` 重绘风险、数据范围不足。
+- **成交假设走 props 覆盖**：`initial_capital / commission_type / commission_value / slippage（tick）/
+  pyramiding / margin_long / margin_short / close_entries_rule / process_orders_on_close`
+  在 PineTS 的 propsSchema 里都是 `mutable: true`，`labChart.backtest(src, { props })` 直接生效；
+  面板的 “Override the script's own settings” 关掉即用脚本自身声明。
+- 输出（四页）：
+  - Overview：Net PnL、Net %、Max DD（含 %）、Profit Factor、Trades、Win Rate、Avg Trade、Avg Hold、Buy & Hold、Outperformance。
+  - Performance：Gross profit/loss、Avg win/loss、Win/Loss 比、最大单笔盈亏、Expectancy、Commission、End equity、CAGR、Sharpe、Sortino。
+  - Trades：表格 + CSV（BOM、ISO 时间、全量导出）。
+  - Risk：引擎回撤与按平仓权益曲线重算的回撤并列、最长回撤时长、Max runup、恢复因子、最长连亏、单笔风险占比。
+- 偏差提示：`lookahead_on`、零手续费/零滑点、样本 < 500 根、`barstate.islast` 重绘风险、数据范围不足（常驻回显，不只是 toast）。
 - 导出 CSV / JSON；最近一次结果存 `localStorage`。
 
 另加 “Pine Diagnostics” 面板：每个指标的 status / last run / bars / warnings / 绘图数 / error，点击定位到图例。
@@ -113,6 +118,8 @@ return { ok: true, strategy, trades };
 - 本地库管理：`hub/pine-libraries` 列表与缺失提示；import 失败直接显示期望路径。
 - 脚本版本历史：`chartHubScripts` 增加 `versions[]`，Pine Editor 加 History。
 - 回测模板：New 菜单加最小 `strategy()` 模板（entry/exit、commission/slippage）。
+- 策略实验室候选（按顺序）：参数网格 + 热力图（浏览器侧串行跑 25~50 组可接受）→ Bar Replay（截断 bars 逐根推进，
+  验证多周期策略最有效）→ 服务端告警（`server.py` 常驻，重启后仍生效，webhook/Telegram）。
 - 诊断增强：`request.security` 系列数、绘图数、模型防丢图触发提示（目前只是 `console.debug`）。
 
 ---

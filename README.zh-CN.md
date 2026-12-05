@@ -69,8 +69,35 @@ Baostock 与新浪同为不复权口径（同一根 15 分钟线 OHLC/成交量�
 - `hub/theme.js`：新增 6 个主题预设（Harbor dawn / Moon haze / Cedar smoke / Tottori dunes / Kyoto dusk /
   Moss light），色值取自 5 档渐变配色（0/25/50/75/100%）；`ramp` 字段保留色阶，
   设置面板把它们渲染成渐变按钮，文字颜色按中间档亮度自动取深/浅。
+- **明暗配对**：每个预设只有一套手写配色，另一套由 `HubVariant()` 按"保色相、只挪亮度"派生
+  （accent 夹到对比安全区而不是简单反相，反相的橙色会变成棕色）。设置面板多了 `As designed / Dark / Light`
+  三个按钮，所以"Kyoto 的浅色版"不用另做一个预设；纯黑/纯白这类无色调主题派生后仍是中性灰。
+  回归测试：`node hub/tests/theme_variants.mjs`（10 个预设 × 2 种模式逐项算对比度）。
 
-### 7. 其他
+### 7. Strategy Tester（回测面板）
+
+右侧 dock 新增 “Strategy” 面板（柱状图标），一次回测的完整闭环：
+
+- **成交假设显式化**：初始资金、佣金类型（percent / cash per contract / cash per order）与数值、滑点（tick）、
+  加仓层数、保证金比例、平仓顺序（FIFO / ANY）、是否按收盘价成交，全部可在面板里改。
+  这些参数都是 PineTS 的 mutable props（`engine/pinets/src/Indicator/propsSchema.ts`），
+  通过 `labChart.backtest(source, { props })` 直接覆盖，**不需要改脚本，也不需要改引擎**。
+  关掉 “Override the script's own settings” 则完全使用脚本 `strategy()` 里的声明。
+- **报告分组**：Overview / Performance / Trades / Risk 四页，指标口径与 TradingView 同名标签一致
+  （净利、净利率、最大回撤（引擎值与按平仓权益曲线重算值并列）、盈亏比、胜率、期望、CAGR、Sharpe、Sortino、
+  最长回撤时长、最长连亏、恢复因子等）。
+- **假设与偏差常驻回显**：面板顶部永远显示 `品种 · 周期 · 根数 · 起止日期` 与当前成交假设；
+  零佣金、零滑点、样本 < 500 根、成交假设来自脚本、引擎 warning（如 `lookahead_on`）都会列出来——
+  这些数字是在什么前提下算的，不必靠记忆。
+- **交易表与 CSV**：方向 / 入场 / 出场 / 数量 / PnL / 佣金 / 持仓时长；CSV 带 BOM、ISO 时间、导出全部交易，
+  方便丢进 Excel 或 pandas。
+- **不留在图上**：回测脚本跑完即 `remove()`，失败只在面板报错，不会留一个死图例。单次回测；
+  多品种批量 / 参数扫描仍未做（见 `docs/PINE_STRATEGY_PLAN.md` §7）。
+- 测试：`node hub/tests/strategy_report.mjs`（props 映射、报告数学、四页内容、告警、CSV）+
+  `.venv/Scripts/python.exe hub/tests/headless_strategy.py`（真浏览器里点面板跑一次回测，
+  并验证 2% 佣金确实让净利下降、坏脚本不留图例）。
+
+### 8. 其他
 
 - `build/package.json`：`pinets` / `@luxalgo/vela-pinets` 依赖指向本地 fork（`file:` 协议）
 - `docs/PINE_STRATEGY_PLAN.md`：后续 Pine 诊断/测试器的规划笔记

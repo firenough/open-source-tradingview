@@ -155,6 +155,14 @@ window.addEventListener("message", (e) => {
   if (e.data.cmd === "doc:get") { try { answer(labChart.getDoc ? { ok: true, doc: labChart.getDoc() } : { ok: false, error: "layouts need the Vela engine" }); } catch (err) { answer({ ok: false, error: String(err) }); } }
   if (e.data.cmd === "drawings:now") answer({ ok: true, list: labChart.drawingsNow ? labChart.drawingsNow() : [] });
   if (e.data.cmd === "doc:apply") answer(labChart.applyDoc ? labChart.applyDoc(e.data.doc) : { ok: false, error: "layouts need the Vela engine" });
+  // Strategy Tester (2026-12-05): one-shot backtest / validate / data range. The run is thrown away inside
+  // vela.html (labChart.backtest removes the script), so nothing stays on the chart after a report.
+  if (e.data.cmd === "bt:run" || e.data.cmd === "bt:validate") {
+    const fn = e.data.cmd === "bt:run" ? labChart.backtest : labChart.validate;
+    if (!fn) answer({ ok: false, error: "Backtests need the Vela engine (switch the engine above)" });
+    else fn(e.data.source, e.data.opts).then(answer, (err) => answer({ ok: false, error: String((err && err.message) || err) }));
+  }
+  if (e.data.cmd === "bt:range") answer({ ok: true, range: labChart.dataRange ? labChart.dataRange() : null });
   if (e.data.cmd === "theme") { if (window.HubThemeApply) HubThemeApply(); if (labChart.applyTheme) labChart.applyTheme(); }
 });
 

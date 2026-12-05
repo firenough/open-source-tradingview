@@ -149,6 +149,41 @@
     .sy-logo { grid-row:1 / 3 } .sy-sym { grid-column:2 } .sy-type { grid-column:3; grid-row:1 } .sy-desc { grid-column:2; grid-row:2 } .sy-tags { grid-column:3; grid-row:2 }
     .sy-foot span:first-child { display:none } .sy-tabs, .sy-bar { padding-left:14px; padding-right:14px } .dlg.sy .dlg-s { padding-left:14px; padding-right:14px }
   }
+  /* Strategy Tester (dock panel): assumptions on top, a grouped report under it */
+  #dock.strategy { width:min(620px, 54vw); display:flex; flex-direction:column; overflow:hidden }
+  .st-bar { display:flex; gap:6px; align-items:center; padding:8px 10px; border-bottom:1px solid var(--line); flex:none }
+  .st-bar select { flex:1; min-width:110px }
+  .st-wrap { flex:1; overflow:auto; min-width:0 }
+  .st-sec { padding:8px 10px; border-bottom:1px solid var(--grid) }
+  .st-sec h4 { margin:0 0 6px; font:600 10px/1.2 var(--font); letter-spacing:.07em; text-transform:uppercase; color:var(--faint) }
+  .st-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 8px }
+  .st-grid label { display:flex; flex-direction:column; gap:3px; font-size:11px; color:var(--dim) }
+  .st-grid input, .st-grid select { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:3px; padding:4px 6px; font:11px var(--mono) }
+  .st-grid input:focus, .st-grid select:focus { outline:none; border-color:var(--accent) }
+  .st-chk { display:flex; gap:7px; align-items:center; font-size:11px; color:var(--dim); margin-top:8px }
+  .st-chk input { accent-color:var(--accent); margin:0 }
+  .st-meta { padding:7px 10px; border-bottom:1px solid var(--line); font:11px/1.55 var(--mono); color:var(--dim); background:color-mix(in srgb, var(--bg) 50%, transparent) }
+  .st-meta b { color:var(--text); font-weight:600 } .st-meta .bad { color:var(--bad) }
+  .st-kv { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 14px; padding:4px 10px 10px }
+  .st-kv > div { display:flex; justify-content:space-between; gap:8px; padding:5px 0; border-bottom:1px solid var(--grid); font-size:12px; min-width:0 }
+  .st-kv span { color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .st-kv b { font-variant-numeric:tabular-nums; font-weight:600; white-space:nowrap }
+  .st-kv b.pos { color:var(--up) } .st-kv b.neg { color:var(--down) }
+  .st-tbl { width:100%; border-collapse:collapse; font:11px var(--mono); font-variant-numeric:tabular-nums }
+  .st-tbl th { position:sticky; top:0; background:var(--panel); text-align:right; padding:6px; border-bottom:1px solid var(--line);
+               font:600 10px var(--font); letter-spacing:.04em; text-transform:uppercase; color:var(--faint); z-index:1 }
+  .st-tbl th:nth-child(-n+3), .st-tbl td:nth-child(-n+3) { text-align:left }
+  .st-tbl td { text-align:right; padding:3px 6px; border-bottom:1px solid var(--grid); white-space:nowrap }
+  .st-tbl td:nth-child(-n+3) { color:var(--dim) }
+  .st-tbl td.pos { color:var(--up) } .st-tbl td.neg { color:var(--down) }
+  .st-tbl tbody tr:hover { background:var(--raised) }
+  .st-more { padding:7px 10px 10px; color:var(--faint); font-size:11px }
+  .st-note { padding:7px 10px 0; color:var(--bad); font-size:11px; line-height:1.5 }
+  .st-note.soft { color:var(--dim) }
+  .st-empty { padding:16px 12px; color:var(--dim); font-size:12px; line-height:1.6 }
+  .st-empty b { color:var(--text) }
+  .st-acts { display:flex; gap:6px; padding:8px 10px; border-bottom:1px solid var(--grid) }
+  .st-tabbar { display:flex; align-items:center; gap:6px }
   /* Pine Editor (dock panel) */
   #dock.wide { width:min(560px, 48vw); display:flex; flex-direction:column; overflow:hidden }
   .pe-bar { display:flex; gap:6px; padding:8px 10px; border-bottom:1px solid var(--line); flex-wrap:wrap }
@@ -181,6 +216,7 @@
 <nav id="rail">
   <button data-panel="indicators" title="Indicators, metrics, and strategies ( / )"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 17l5-6 4 4 4-7 5 6"/><path d="M3 21h18"/></svg></button>
   <button data-panel="pine" title="Pine Editor: write, import and add your own Pine scripts"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/></svg></button>
+  <button data-panel="strategy" title="Strategy Tester: backtest a Pine strategy under fill assumptions you can see and change"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V9M9.5 20V4M15 20v-7M20.5 20V7"/><path d="M2 20h20"/></svg></button>
   <button data-panel="feeds" title="Feeds: broker connection status"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 14a8 8 0 0 1 12 0M5.5 11.5a4.5 4.5 0 0 1 7 0"/><circle cx="9" cy="14.5" r="1.2" fill="currentColor"/></svg></button>
   <button data-panel="settings" title="Settings: theme, colours, font" style="margin-top:auto;margin-bottom:6px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </nav>
@@ -327,6 +363,7 @@ window.addEventListener("message", (e) => {
     if (e.data.error) { $("coverText").textContent = `${pending}: ${e.data.error}. Trying again by itself; or press Restart chart below.`; retryLoad(); return; }
     pending = null; clearTimeout(coverTimer); clearTimeout(coverRetry); $("cover").hidden = true;
     sendSyncCrosshair();   // a fresh iframe starts with sync off; re-apply the saved switch
+    if (openPanel === "strategy") btRange().then((rg) => { if (rg) btPaintMeta(); });   // the real bar count arrives with the history
     // a fresh engine: put the saved layout (drawings, chart settings) back, then the saved indicators (layouts.js)
     if (reapply) { reapply = false; (window.layoutsBeforeReapply ? layoutsBeforeReapply() : Promise.resolve()).then(() => { reapplyAll(); for (const k in CAT) if (k.startsWith("vela:")) delete CAT[k]; indChanged(); }); }
     return;
@@ -361,27 +398,37 @@ function paintStatus() {
 }
 
 // ---- Dock panels (right side). Each panel is one render function; more plug in here later. ----
-const PANELS = { feeds: renderFeeds, settings: renderSettings, pine: renderPine };
+const PANELS = { feeds: renderFeeds, settings: renderSettings, pine: renderPine, strategy: renderStrategy };
 
 // ---- Settings: theme preset, font, candle and interface colours. Saved for every engine; applied live. ----
 function themeChanged() {
   HubThemeApply();
   const w = $("frame").contentWindow; if (w) w.postMessage({ cmd: "theme" }, location.origin);
-  renderSettings();
+  if (openPanel === "settings") renderSettings();   // never hijack another panel (the Strategy report keeps its place)
 }
 function renderSettings() {
   const s = HubSettingsLoad(), t = HubTheme, d = $("dock");
   d.innerHTML = "<h3>Settings</h3>";
   const sec = (title) => { const x = document.createElement("div"); x.className = "set"; x.innerHTML = `<h4>${title}</h4>`; d.appendChild(x); return x; };
   const pre = sec("Theme"), row = document.createElement("div"); row.className = "presets"; pre.appendChild(row);
-  Object.entries(HubPresets).forEach(([k, p]) => { const b = document.createElement("button"); b.textContent = p.label;
+  Object.entries(HubPresets).forEach(([k, orig]) => { const p = HubPalette(k, s.mode); const b = document.createElement("button"); b.textContent = p.label;
     // Mood presets carry their 5-stop ramp: show it as a gradient chip and pick ink from the mid stop.
-    const mid = p.ramp ? p.ramp[2] : p.bg;
+    // A preset shown in its derived mode has no ramp for that mode, so the chip falls back to bg -> panel -> accent.
+    const flipped = p.mode !== orig.mode, mid = flipped ? p.bg : (p.ramp ? p.ramp[2] : p.bg);
     const n = parseInt(mid.slice(1), 16), lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
-    const bg = p.ramp ? `linear-gradient(160deg, ${p.ramp[0]}, ${p.ramp[2]} 58%, ${p.ramp[4]})` : p.bg;
+    const bg = flipped ? `linear-gradient(160deg, ${p.bg}, ${p.panel} 52%, ${p.accent})`
+      : p.ramp ? `linear-gradient(160deg, ${p.ramp[0]}, ${p.ramp[2]} 58%, ${p.ramp[4]})` : p.bg;
     b.style.cssText = `background:${bg};color:${lum > 0.55 ? "#141414" : "#f2f2f2"};border-color:${p.line};text-shadow:0 1px 2px rgba(0,0,0,.28)`;
     b.className = s.preset === k ? "on" : "";
     b.onclick = () => { HubSettingsSave({ ...s, preset: k, overrides: {} }); themeChanged(); }; row.appendChild(b); });
+  // Light / dark: every preset also exists in the other mode (derived in theme.js), so this is one switch for all.
+  const md = document.createElement("div"); md.className = "presets"; md.style.margin = "7px 0 0";
+  [["auto", "As designed"], ["dark", "Dark"], ["light", "Light"]].forEach(([k, label]) => {
+    const b = document.createElement("button"); b.textContent = label; b.className = s.mode === k ? "on" : "";
+    b.style.cssText = "flex:none;padding:5px 9px;background:transparent;color:var(--text);font-size:12px;border-radius:3px;border:1px solid var(--line)";
+    b.title = k === "auto" ? "Each preset keeps the mode it was designed in" : `Show every preset in ${k} mode`;
+    b.onclick = () => { HubSettingsSave({ ...s, mode: k }); themeChanged(); }; md.appendChild(b); });
+  pre.appendChild(md);
   const fs = sec("Font"), sel = document.createElement("select"); fs.appendChild(sel);
   Object.entries(HubFonts).forEach(([k, f]) => sel.add(new Option(f.label, k))); sel.value = s.font;
   sel.onchange = () => { HubSettingsSave({ ...s, font: sel.value }); themeChanged(); };
@@ -421,10 +468,261 @@ function renderFeeds() {
     r.innerHTML = `<b><span class="dot ${s.ok ? "ok" : "bad"}"></span></b><span></span>`;
     r.children[0].append(b.name); r.children[1].textContent = s.msg || "-"; d.appendChild(r); });
 }
+// ---- Strategy Tester (2026-12-05) ----
+// The engine's broker emulator already implements TradingView's strategy() parameters and exposes them as
+// mutable props (engine/pinets/src/Indicator/propsSchema.ts), so the fill assumptions travel as props through
+// labChart.backtest(source, {props}) instead of being baked into the script. A backtest is one-shot: the script
+// is removed from the chart by vela.html, so nothing is left behind.
+const BT_DEF = { capital: 100000, commType: "percent", commValue: 0.05, slippage: 1, pyramiding: 0, margin: 100, closeRule: "FIFO", onClose: false, override: true };
+let BT = Object.assign({}, BT_DEF);
+try { BT = Object.assign(BT, JSON.parse(localStorage.getItem("chartHubBT") || "{}")); } catch (_) {}
+const btSave = () => { try { localStorage.setItem("chartHubBT", JSON.stringify(BT)); } catch (_) {} };
+let BTR = null, BT_RANGE = null, BT_TAB = "overview", BT_BUSY = false, BT_SRC = "__editor";
+
+const btInt = (n) => (n == null || !isFinite(n) ? "–" : Math.round(n).toLocaleString());
+const btNum = (n, d = 2) => (n == null || !isFinite(n) ? "–" : Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
+const btSign = (n, d = 2) => (n == null || !isFinite(n) ? "–" : (n > 0 ? "+" : n < 0 ? "-" : "") + btNum(Math.abs(n), d));
+const btPctOf = (n, base) => (n == null || !isFinite(n) || !base ? null : (n / base) * 100);
+const btCls = (n) => (n == null || !isFinite(n) ? "" : n > 0 ? "pos" : n < 0 ? "neg" : "");
+// Only null/undefined is missing: epoch 0 is a real timestamp (and a 0 that turns into "-" hides bugs).
+const btDay = (ms) => (ms == null || !isFinite(ms) ? "–" : new Date(ms).toISOString().slice(0, 10));
+const btTime = (ms) => (ms == null || !isFinite(ms) ? "–" : new Date(ms).toISOString().slice(0, 16).replace("T", " "));
+const btDur = (ms) => {
+  if (!ms) return "–";
+  const d = ms / 86400000;
+  return d >= 1 ? `${btNum(d, d < 10 ? 1 : 0)} d` : `${btNum(ms / 3600000, 1)} h`;
+};
+const btSrcNow = () => (BT_SRC && BT_SRC !== "__editor" ? (MINE.find((m) => m.id === BT_SRC) || {}).source : ED.source);
+const btSrcName = () => (BT_SRC && BT_SRC !== "__editor" ? (MINE.find((m) => m.id === BT_SRC) || {}).name : (ED.name || "Untitled"));
+const btProps = () => ({
+  initial_capital: +BT.capital, commission_type: BT.commType, commission_value: +BT.commValue,
+  slippage: Math.max(0, Math.round(+BT.slippage)), pyramiding: Math.max(0, Math.round(+BT.pyramiding)),
+  margin_long: Math.min(100, Math.max(0, +BT.margin)), margin_short: Math.min(100, Math.max(0, +BT.margin)),
+  close_entries_rule: BT.closeRule === "ANY" ? "ANY" : "FIFO", process_orders_on_close: !!BT.onClose,
+});
+
+function btMetaHtml() {
+  const rg = (BTR && BTR.range) || BT_RANGE;
+  const line = rg
+    ? `<b>${esc(rg.symbol || st.ticker)}</b> · ${esc(rg.tf || st.tf)} · ${btInt(rg.bars)} bars · ${btDay(rg.from)} → ${btDay(rg.to)} (${rg.days || 0} days)`
+      + (rg.bars && rg.bars < 500 ? ` · <span class="bad">short sample: under 500 bars</span>` : "")
+    : `Waiting for the chart to report its data range …`;
+  const a = BT.override
+    ? `Fills: next bar open${BT.onClose ? " (or at bar close)" : ""} · commission ${BT.commType === "percent" ? btNum(+BT.commValue, 3) + "%" : btNum(+BT.commValue, 2) + " per " + (BT.commType === "cash_per_contract" ? "contract" : "order")}`
+      + ` · slippage ${btInt(+BT.slippage)} tick${+BT.slippage === 1 ? "" : "s"} · margin ${btInt(+BT.margin)}% · pyramiding ${btInt(+BT.pyramiding)}`
+    : `Fills: the script's own strategy() settings (commission, slippage and margin are not overridden)`;
+  return `<div class="st-meta">${line}<br>${a}</div>`;
+}
+function btPaintMeta() {
+  const el = document.querySelector("#dock .st-meta");
+  if (el) el.outerHTML = btMetaHtml();
+}
+async function btRange() {
+  const r = await ask("bt:range", {}, 8000);
+  if (r && r.ok && r.range) { BT_RANGE = r.range; return r.range; }
+  return null;
+}
+async function btRun() {
+  if (BT_BUSY) return;
+  const src = btSrcNow();
+  if (!src || !String(src).trim()) { BTR = { ok: false, error: "The script is empty." }; renderStrategy(); return; }
+  BT_BUSY = true; renderStrategy();
+  const opts = BT.override ? { props: btProps() } : {};
+  const r = await ask("bt:run", { source: src, opts }, 180000);
+  BT_BUSY = false;
+  BTR = r && typeof r === "object" ? r : { ok: false, error: "no answer from the chart" };
+  if (r && r.ok && r.range) BT_RANGE = r.range;
+  BT_TAB = "overview"; renderStrategy();
+}
+function btCsv() {
+  if (!BTR || !BTR.ok || !BTR.trades) return;
+  const head = ["side", "qty", "entry_time", "entry_price", "exit_time", "exit_price", "pnl", "commission", "held_hours"];
+  const iso = (ms) => (ms == null || !isFinite(ms) ? "" : new Date(ms).toISOString());
+  const rows = BTR.trades.map((t) => [t.side, t.qty, iso(t.entry && t.entry.time), t.entry && t.entry.price,
+    iso(t.exit && t.exit.time), t.exit && t.exit.price, t.pnl, t.commission,
+    t.entry && t.exit ? ((t.exit.time - t.entry.time) / 3600000).toFixed(2) : ""]);
+  const cell = (v) => (v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  const csv = [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n");
+  const rg = BTR.range || {};
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
+  a.download = `backtest_${(rg.symbol || "chart").replace(/[^\w.-]/g, "_")}_${rg.tf || ""}_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function btKv(pairs) {
+  return `<div class="st-kv">${pairs.filter(Boolean).map(([k, v, cls]) => `<div><span>${esc(k)}</span><b class="${cls || ""}">${v}</b></div>`).join("")}</div>`;
+}
+function btFacts() {
+  const r = BTR || {}, s = r.stats || {}, tr = r.trades || [];
+  const closed = tr.filter((t) => !t.open && t.pnl != null);
+  const eq = r.equity || { points: [], base: 0 };
+  const cap = s.initialCapital || eq.base || +BT.capital || 0;
+  const net = s.netPnl != null ? s.netPnl : closed.reduce((n, t) => n + t.pnl, 0);
+  const wins = closed.filter((t) => t.pnl > 0), losses = closed.filter((t) => t.pnl < 0);
+  const gp = wins.reduce((n, t) => n + t.pnl, 0), gl = losses.reduce((n, t) => n + t.pnl, 0);
+  const holds = closed.filter((t) => t.entry && t.exit).map((t) => t.exit.time - t.entry.time);
+  // Drawdown from the closed-trade equity curve: the engine reports a max number, the curve says how long it lasted.
+  let peak = eq.base || cap, maxDd = 0, ddFrom = null, ddLongest = 0;
+  (eq.points || []).forEach((p) => {
+    if (p.equity >= peak) { peak = p.equity; ddFrom = null; return; }
+    if (ddFrom == null) ddFrom = p.time;
+    maxDd = Math.max(maxDd, peak - p.equity);
+    ddLongest = Math.max(ddLongest, p.time - ddFrom);
+  });
+  // Longest losing streak, in trade order.
+  let streak = 0, worstStreak = 0;
+  closed.forEach((t) => { if (t.pnl < 0) { streak++; worstStreak = Math.max(worstStreak, streak); } else if (t.pnl > 0) streak = 0; });
+  const dd = s.maxDrawdown != null ? s.maxDrawdown : maxDd;
+  return { r, s, closed, cap, net, netPct: btPctOf(net, cap), gp, gl, wins, losses,
+    avgHold: holds.length ? holds.reduce((a, b) => a + b, 0) / holds.length : null,
+    dd, ddPct: btPctOf(dd, cap), curveDd: maxDd, curveDdPct: btPctOf(maxDd, cap), ddLongest, worstStreak };
+}
+function btReport() {
+  if (!BTR) return `<div class="st-empty">Pick a script and press <b>Run backtest</b>. The report shows what the engine actually did: fills, commission, drawdown, and every closed trade.</div>`;
+  if (!BTR.ok) return `<div class="st-note${BTR.notice ? " soft" : ""}">${esc(BTR.error || "the run failed")}</div>`;
+  if (!BTR.hasStrategy) return `<div class="st-empty">This script declares no <b>strategy()</b> — it is an indicator, so there is nothing to backtest. Add <b>strategy(...)</b>, <b>strategy.entry()</b> and <b>strategy.close()</b> to get a report.</div>`;
+  const f = btFacts(), s = f.s;
+  const warn = [];
+  (BTR.warnings || []).forEach((w) => warn.push(`${w.message}${w.method ? " (" + w.method + ")" : ""}${w.bar != null ? " at bar " + w.bar : ""}`));
+  if (!BT.override) warn.push("Assumptions come from the script: check its strategy() line before trusting these numbers.");
+  if (BT.override && +BT.commValue === 0) warn.push("Zero commission: the result is optimistic.");
+  if (BT.override && +BT.slippage === 0) warn.push("Zero slippage: fills are at the exact price.");
+  if (BTR.range && BTR.range.bars && BTR.range.bars < 500) warn.push(`Only ${btInt(BTR.range.bars)} bars: a sample this small cannot separate skill from luck.`);
+  const notes = warn.map((x) => `<div class="st-note soft">${esc(x)}</div>`).join("");
+
+  const tabs = [["overview", "Overview"], ["performance", "Performance"], ["trades", `Trades (${f.closed.length})`], ["risk", "Risk"]];
+  const bar = `<div class="st-tabbar"><div class="tabs" style="flex:1">${tabs.map(([k, n]) => `<button data-tab="${k}" class="${BT_TAB === k ? "on" : ""}">${n}</button>`).join("")}</div>`
+    + (BT_TAB === "trades" ? `<button class="btn" id="btCsv" style="margin:0 8px 0 0">CSV</button>` : "") + `</div>`;
+
+  let body = "";
+  if (BT_TAB === "overview") body = btKv([
+    ["Net profit", btSign(f.net), btCls(f.net)],
+    ["Net profit %", f.netPct == null ? "–" : btSign(f.netPct) + "%", btCls(f.netPct)],
+    ["Max drawdown", btSign(-f.dd), "neg"],
+    ["Max drawdown %", f.ddPct == null ? "–" : btNum(-f.ddPct) + "%", "neg"],
+    ["Profit factor", s.profitFactor == null ? "–" : btNum(s.profitFactor), ""],
+    ["Closed trades", btInt(f.closed.length), ""],
+    ["Win rate", f.closed.length ? btNum((f.wins.length / f.closed.length) * 100, 1) + "%" : "–", ""],
+    ["Avg trade", f.closed.length ? btSign(f.net / f.closed.length) : "–", btCls(f.net)],
+    ["Avg hold", btDur(f.avgHold), ""],
+    ["Buy & hold", s.buyHoldPct == null ? "–" : btSign(s.buyHoldPct) + "%", btCls(s.buyHoldPct)],
+    ["Outperformance", s.outperformance == null ? "–" : btSign(s.outperformance) + "%", btCls(s.outperformance)],
+    ["Initial capital", btNum(f.cap, 0), ""],
+  ]);
+  if (BT_TAB === "performance") body = btKv([
+    ["Gross profit", btSign(f.gp), "pos"], ["Gross loss", btSign(f.gl), "neg"],
+    ["Avg win", f.wins.length ? btSign(f.gp / f.wins.length) : "–", "pos"],
+    ["Avg loss", f.losses.length ? btSign(f.gl / f.losses.length) : "–", "neg"],
+    ["Win / loss ratio", f.losses.length && f.gp ? btNum((f.gp / f.wins.length) / Math.abs(f.gl / f.losses.length)) : "–", ""],
+    ["Largest win", f.wins.length ? btSign(Math.max(...f.wins.map((t) => t.pnl))) : "–", "pos"],
+    ["Largest loss", f.losses.length ? btSign(Math.min(...f.losses.map((t) => t.pnl))) : "–", "neg"],
+    ["Expectancy", f.closed.length ? btSign(f.net / f.closed.length) : "–", btCls(f.net)],
+    ["Commission paid", s.commission == null ? "–" : btNum(s.commission), ""],
+    ["End equity", s.equity == null ? "–" : btNum(s.equity), ""],
+    ["CAGR", s.cagr == null ? "–" : btSign(s.cagr) + "%", btCls(s.cagr)],
+    ["Sharpe", s.sharpe == null ? "–" : btNum(s.sharpe), ""],
+    ["Sortino", s.sortino == null ? "–" : btNum(s.sortino), ""],
+    ["Open position", s.position ? btNum(s.position, 4) : "flat", ""],
+  ]);
+  if (BT_TAB === "risk") body = btKv([
+    ["Max drawdown (engine)", btSign(-f.dd), "neg"],
+    ["Max drawdown (equity curve)", btSign(-f.curveDd), "neg"],
+    ["Max drawdown %", f.ddPct == null ? "–" : btNum(-f.ddPct) + "%", "neg"],
+    ["Longest drawdown", btDur(f.ddLongest), ""],
+    ["Max runup", s.maxRunup == null ? "–" : btSign(s.maxRunup), "pos"],
+    ["Recovery factor", f.dd ? btNum(f.net / f.dd) : "–", ""],
+    ["Longest losing streak", f.worstStreak ? `${f.worstStreak} trades` : "–", ""],
+    ["Loss rate", f.closed.length ? btNum((f.losses.length / f.closed.length) * 100, 1) + "%" : "–", ""],
+    ["Risk per trade (avg loss / capital)", f.losses.length ? btNum(Math.abs(f.gl / f.losses.length / f.cap) * 100, 2) + "%" : "–", ""],
+  ]);
+  if (BT_TAB === "trades") {
+    const all = BTR.trades || [], lim = 300;
+    body = `<table class="st-tbl"><thead><tr><th>Side</th><th>Entry</th><th>Exit</th><th>Qty</th><th>PnL</th><th>Comm</th><th>Held</th></tr></thead><tbody>`
+      + (all.length ? all.slice(0, lim).map((t) => {
+          const held = t.entry && t.exit ? t.exit.time - t.entry.time : null;
+          return `<tr><td>${esc(t.side || "")}${t.open ? " (open)" : ""}</td><td>${btTime(t.entry && t.entry.time)}</td>`
+            + `<td>${t.exit ? btTime(t.exit.time) : "–"}</td><td>${btNum(t.qty, 4)}</td>`
+            + `<td class="${btCls(t.pnl)}">${t.pnl == null ? "–" : btSign(t.pnl)}</td><td>${t.commission == null ? "–" : btNum(t.commission)}</td>`
+            + `<td>${btDur(held)}</td></tr>`;
+        }).join("") : `<tr><td colspan="7" style="text-align:left;color:var(--dim)">No trades: the script never entered.</td></tr>`)
+      + `</tbody></table>`
+      + (all.length > lim ? `<div class="st-more">Showing the first ${lim} of ${all.length} rows. CSV exports all of them.</div>` : "")
+      + (all.length ? `<div class="st-more">Fills are at the next bar open${BT.onClose ? " (or at bar close when process_orders_on_close is on)" : ""}; slippage and commission are already inside PnL.</div>` : "");
+  }
+  return bar + notes + body;
+}
+function renderStrategy() {
+  const d = $("dock"); d.classList.add("strategy"); d.innerHTML = "<h3>Strategy Tester</h3>";
+  const bar = document.createElement("div"); bar.className = "st-bar";
+  const sel = document.createElement("select"); sel.title = "Which script to backtest";
+  sel.add(new Option(`${ED.name || "Untitled"} (editor)`, "__editor"));
+  MINE.forEach((m) => sel.add(new Option(m.name, m.id)));
+  sel.value = BT_SRC && (BT_SRC === "__editor" || MINE.some((m) => m.id === BT_SRC)) ? BT_SRC : "__editor";
+  sel.onchange = () => { BT_SRC = sel.value; renderStrategy(); };
+  const run = document.createElement("button"); run.className = "btn primary"; run.textContent = BT_BUSY ? "Running …" : "Run backtest";
+  run.disabled = BT_BUSY; run.onclick = btRun;
+  const val = document.createElement("button"); val.className = "btn"; val.textContent = "Check";
+  val.title = "Compile and run once without a report: shows conversion notes and errors";
+  val.disabled = BT_BUSY;
+  val.onclick = async () => {
+    BT_BUSY = true; renderStrategy();
+    const r = await ask("bt:validate", { source: btSrcNow(), opts: BT.override ? { props: btProps() } : {} }, 120000);
+    BT_BUSY = false;
+    // A successful check is a note, not a red failure: same box, neutral colour.
+    BTR = r && r.ok
+      ? { ok: false, notice: true, error: `Compiles clean: ${r.kind || "script"} "${r.title || btSrcName()}" in ${r.ms || 0} ms${(r.warnings || []).length ? ", " + r.warnings.length + " warning(s)" : ""}` }
+      : { ok: false, error: (r && r.error) || "no answer" };
+    renderStrategy();
+  };
+  bar.append(sel, run, val);
+  d.appendChild(bar);
+
+  const meta = document.createElement("div"); meta.innerHTML = btMetaHtml(); d.appendChild(meta.firstChild);
+
+  // Fill assumptions: the whole point of the panel. Override off = whatever the script declares.
+  const sec = document.createElement("div"); sec.className = "st-sec";
+  sec.innerHTML = `<h4>Fill assumptions</h4>`;
+  const grid = document.createElement("div"); grid.className = "st-grid";
+  const field = (label, node) => { const l = document.createElement("label"); l.append(label, node); grid.appendChild(l); return node; };
+  const num = (key, step = "any", min = "0") => { const i = document.createElement("input"); i.type = "number"; i.step = step; i.min = min; i.value = String(BT[key]);
+    i.oninput = () => { BT[key] = i.value === "" ? "" : +i.value; btSave(); btPaintMeta(); }; return i; };
+  field("Initial capital", num("capital", "1000", "0"));
+  const ctype = document.createElement("select");
+  [["percent", "Percent"], ["cash_per_contract", "Cash / contract"], ["cash_per_order", "Cash / order"]].forEach(([k, n]) => ctype.add(new Option(n, k)));
+  ctype.value = BT.commType; ctype.onchange = () => { BT.commType = ctype.value; btSave(); btPaintMeta(); };
+  field("Commission type", ctype);
+  field("Commission value", num("commValue"));
+  field("Slippage (ticks)", num("slippage", "1", "0"));
+  field("Pyramiding (max entries)", num("pyramiding", "1", "0"));
+  field("Margin (%)", num("margin", "1", "0"));
+  const crule = document.createElement("select"); [["FIFO", "FIFO"], ["ANY", "Any"]].forEach(([k, n]) => crule.add(new Option(n, k)));
+  crule.value = BT.closeRule; crule.onchange = () => { BT.closeRule = crule.value; btSave(); };
+  field("Close entries rule", crule);
+  sec.appendChild(grid);
+  const chk = document.createElement("label"); chk.className = "st-chk";
+  const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = BT.override;
+  cb.onchange = () => { BT.override = cb.checked; btSave(); renderStrategy(); };
+  chk.append(cb, "Override the script's own settings"); chk.title = "Off: commission, slippage and margin come from the script's strategy() line";
+  sec.appendChild(chk);
+  const chk2 = document.createElement("label"); chk2.className = "st-chk";
+  const cb2 = document.createElement("input"); cb2.type = "checkbox"; cb2.checked = BT.onClose;
+  cb2.onchange = () => { BT.onClose = cb2.checked; btSave(); btPaintMeta(); };
+  chk2.append(cb2, "Process orders on the closing bar"); chk2.title = "On = fill after the bar closes instead of at the next bar's open";
+  sec.appendChild(chk2);
+  d.appendChild(sec);
+
+  const wrap = document.createElement("div"); wrap.className = "st-wrap";
+  wrap.innerHTML = btReport();
+  d.appendChild(wrap);
+  wrap.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { BT_TAB = b.dataset.tab; renderStrategy(); }));
+  const csv = wrap.querySelector("#btCsv"); if (csv) csv.onclick = btCsv;
+  btRange().then((rg) => { if (rg) btPaintMeta(); });
+}
+
 function openPanelByName(name) {
   openPanel = name;
   document.querySelectorAll("#rail button").forEach((x) => x.classList.toggle("on", x.dataset.panel === openPanel));
-  $("dock").classList.remove("wide"); $("dock").hidden = !openPanel; if (openPanel) PANELS[openPanel]();
+  $("dock").classList.remove("wide", "strategy"); $("dock").hidden = !openPanel; if (openPanel) PANELS[openPanel]();
 }
 document.querySelectorAll("#rail button").forEach((b) => (b.onclick = () => {
   if (b.dataset.panel === "indicators") return openIndDlg();  // TradingView-style dialog, not a dock panel
