@@ -29,6 +29,78 @@ function tvProbe() {
 }
 const CAT = {};  // loaded lists, by "sec:chip"
 
+// ---- movable panel ------------------------------------------------------------------------------
+// A dialog you cannot push aside is a dialog that hides the very chart you are picking an indicator
+// for. The header drags the panel; the offset is remembered, so it reopens where you left it.
+// Double-click the header (or press Escape twice) sends it back to the centre.
+const DLPOS = "chartHubIndDlgPos";
+const DL_EDGE = 8;        // px of the panel that always stays on screen
+const DL_KEEP = 44;       // ...and of its header, if the panel is taller than the window
+const DL_T = /(-?[\d.]+)px\s+(-?[\d.]+)px/;
+
+function dlgSaved() {
+  try { const a = JSON.parse(localStorage.getItem(DLPOS) || "null"); return Array.isArray(a) && a.length === 2 ? a : [0, 0]; }
+  catch (_) { return [0, 0]; }
+}
+function dlgOffset(panel) {          // current translate, as numbers
+  const m = DL_T.exec(getComputedStyle(panel).translate || "");
+  return [m ? +m[1] : 0, m ? +m[2] : 0];
+}
+function dlgPut(panel, x, y) { panel.style.translate = `${Math.round(x)}px ${Math.round(y)}px`; }
+function dlgClamp(b, x, y) {         // b = the panel's box with translate 0
+  const vw = innerWidth, vh = innerHeight;
+  const loX = DL_EDGE - b.left;
+  let hiX = vw - DL_EDGE - b.left - b.width;
+  if (hiX < loX) hiX = loX;                                  // narrower window than panel: pin the left edge
+  const loY = DL_EDGE - b.top;
+  const hiY = Math.max(loY, Math.min(vh - DL_KEEP, vh - DL_EDGE - b.height) - b.top);
+  return [Math.min(hiX, Math.max(loX, x)), Math.min(hiY, Math.max(loY, y))];
+}
+function dlgBox(panel) {             // where the panel sits before any translate, in viewport px
+  const r = panel.getBoundingClientRect(), [dx, dy] = dlgOffset(panel);
+  return { left: r.left - dx, top: r.top - dy, width: r.width, height: r.height };
+}
+function dlgPlace(panel) {           // restore the saved offset, clamped to this window
+  if (!panel) return;
+  const b = dlgBox(panel), [x, y] = dlgSaved(), [cx, cy] = dlgClamp(b, x, y);
+  dlgPut(panel, cx, cy);
+}
+function dlgDraggable(root) {
+  const panel = root.querySelector(".dlg"), head = root.querySelector(".dlg-h");
+  let g = null;
+  head.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (e.target.closest(".dlg-x")) return;                  // the close button stays a close button
+    const [bx, by] = dlgOffset(panel);
+    g = { pid: e.pointerId, sx: e.clientX, sy: e.clientY, bx, by, b: dlgBox(panel), moved: false };
+    try { head.setPointerCapture(e.pointerId); } catch (_) {}
+    head.classList.add("dragging");
+    e.preventDefault();                                      // no text selection while dragging
+  });
+  head.addEventListener("pointermove", (e) => {
+    if (!g || e.pointerId !== g.pid) return;
+    const [x, y] = dlgClamp(g.b, g.bx + e.clientX - g.sx, g.by + e.clientY - g.sy);
+    dlgPut(panel, x, y);
+    if (!g.moved && (Math.abs(e.clientX - g.sx) > 3 || Math.abs(e.clientY - g.sy) > 3)) g.moved = true;
+  });
+  const end = (e) => {
+    if (!g || e.pointerId !== g.pid) return;
+    const moved = g.moved; g = null;
+    head.classList.remove("dragging");
+    try { head.releasePointerCapture(e.pointerId); } catch (_) {}
+    if (!moved) return;                                      // a click on the title, not a drag
+    try { localStorage.setItem(DLPOS, JSON.stringify(dlgOffset(panel))); } catch (_) {}
+  };
+  head.addEventListener("pointerup", end);
+  head.addEventListener("pointercancel", end);
+  head.addEventListener("dblclick", (e) => {
+    if (e.target.closest(".dlg-x")) return;
+    dlgPut(panel, 0, 0);
+    try { localStorage.removeItem(DLPOS); } catch (_) {}
+  });
+  addEventListener("resize", () => dlgPlace(panel));
+}
+
 function openIndDlg() {
   let d = $("indDlg");
   if (!d) {
@@ -40,11 +112,12 @@ function openIndDlg() {
     document.body.appendChild(d);
     d.onclick = (e) => { if (e.target === d) closeIndDlg(); };
     d.querySelector(".dlg-x").onclick = closeIndDlg;
+    dlgDraggable(d);
     const inp = d.querySelector(".dlg-s input");
     inp.oninput = () => { dlg.q = inp.value.trim(); startSearch(dlg.q); };
     inp.onkeydown = (e) => { if (e.key === "Enter" && dlg.q) startSearch(dlg.q, true); if (e.key === "Escape") closeIndDlg(); };
   }
-  d.hidden = false; renderIndDialog(); setTimeout(() => d.querySelector(".dlg-s input").focus(), 0);
+  d.hidden = false; dlgPlace(d.querySelector(".dlg")); renderIndDialog(); setTimeout(() => d.querySelector(".dlg-s input").focus(), 0);
   if (!TV) tvProbe().then((ok) => { if (ok && !$("indDlg").hidden) { $("indDlg").querySelector(".dlg-s input").placeholder = "Search everything: TradingView, TradeX, Vela, your scripts (or paste a TradingView link)"; renderIndDialog(); } });
 }
 function closeIndDlg() { const d = $("indDlg"); if (d) d.hidden = true; }

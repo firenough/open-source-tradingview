@@ -154,6 +154,9 @@ Baostock 与新浪同为不复权口径（同一根 15 分钟线 OHLC/成交量�
 
 ### 10. 其他
 
+- 指标弹窗（`/` 或工具栏 Indicators，`hub/ind_dialog.js`）：标题栏可拖动，位置按窗口记住，双击标题栏回到中间；
+  遮罩从 50% 黑降到约 27%，拖到一边时背后 K 线仍然看得清。Vela 自己的对话框（指标设置、图表设置、对比品种）
+  **bundle 本来就支持拖动**（写入 `transform: translate()`），所以这一层不要再叠加第二套拖拽，否则位移会翻倍。
 - `build/package.json`：`pinets` / `@luxalgo/vela-pinets` 依赖指向本地 fork（`file:` 协议）
 - `docs/PINE_STRATEGY_PLAN.md`：后续 Pine 诊断/测试器的规划笔记
 

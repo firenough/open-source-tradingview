@@ -78,10 +78,13 @@
   #restartMsg { color:var(--accent); white-space:nowrap }
   #restartMsg:empty { display:none }
   /* Indicators dialog (TradingView layout: search, left sections, right list) */
-  #indDlg { position:fixed; inset:0; z-index:50; background:#0008; display:flex; align-items:center; justify-content:center }
+  /* The scrim only hints "modal" — a light one, because the point of this dialog is to pick an indicator
+     while looking at the chart behind it. Drag the title bar to move the panel out of the way. */
+  #indDlg { position:fixed; inset:0; z-index:50; background:#0004; display:flex; align-items:center; justify-content:center }
   #indDlg[hidden] { display:none }
   .dlg { width:min(880px, 94vw); height:min(640px, 88vh); background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 20px 60px #000c; display:flex; flex-direction:column; overflow:hidden }
-  .dlg-h { display:flex; align-items:center; justify-content:space-between; padding:16px 20px 10px; font-size:18px; font-weight:600 }
+  .dlg-h { display:flex; align-items:center; justify-content:space-between; padding:16px 20px 10px; font-size:18px; font-weight:600; cursor:move; -webkit-user-select:none; user-select:none }
+  .dlg-h.dragging { cursor:grabbing }
   .dlg-x { background:none; border:0; color:var(--dim); font-size:24px; line-height:1; cursor:pointer; padding:0 4px } .dlg-x:hover { color:var(--text) }
   .dlg-s { padding:0 20px 12px; border-bottom:1px solid var(--line) }
   .dlg-s input { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:9px 12px 9px 34px; font:inherit; font-size:14px;
