@@ -49,19 +49,20 @@ def check(name, ok, detail=""):
 
 
 def page_target(url):
-    # Reuse one tab instead of closing and re-creating: closing every page at once races the new target and the
-    # chart iframe sometimes never reports `labChart`. Page.navigate resets the document either way.
+    # One fresh tab per run. A tab that has been navigated many times (the other tests in this suite) can leave the
+    # Pine worker wedged: the first run of a newly added script then never arrives. Creating a tab (never closing
+    # every page at once) avoids both that and the close/create race.
     try:
-        with urllib.request.urlopen(f"{CDP}/json/list", timeout=10) as r:
-            pages = [t for t in json.loads(r.read()) if t.get("type") == "page"]
-        if pages:
-            pages.sort(key=lambda t: 0 if t.get("url", "").startswith(url.split("?")[0]) else 1)
-            return pages[0]["webSocketDebuggerUrl"]
+        req = urllib.request.Request(f"{CDP}/json/new?{urllib.parse.quote(url, safe=':/?=&')}", method="PUT")
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return json.loads(r.read())["webSocketDebuggerUrl"]
     except Exception:
-        pass
-    req = urllib.request.Request(f"{CDP}/json/new?{urllib.parse.quote(url, safe=':/?=&')}", method="PUT")
-    with urllib.request.urlopen(req, timeout=10) as r:
-        return json.loads(r.read())["webSocketDebuggerUrl"]
+        with urllib.request.urlopen(f"{CDP}/json/list", timeout=10) as r:
+            for t in json.loads(r.read()):
+                if t.get("type") == "page":
+                    return t["webSocketDebuggerUrl"]
+    raise SystemExit("no CDP page target (is Chrome running with --remote-debugging-port=9222?)")
+
 class Session:
     def __init__(self, ws):
         self.ws, self.n, self.last_error = ws, 0, ""
@@ -217,6 +218,13 @@ async def main():
         check("stop keeps the finished cells", 0 < (st.get("rows") or 0) < (st.get("total") or 0), stopped)
         check("stop says where it stopped", "Stopped after" in (st.get("err") or ""), st.get("err") or "")
 
+
+        # Close this run's tab: a leaked hub tab keeps a chart and its Pine worker alive, and a pile of them
+        # starves the next run (the chart engine then never reports ready).
+        try:
+            await s.call("Page.close")
+        except Exception:
+            pass
 
         print("PASS" if not fails else "FAIL: " + ", ".join(fails))
         return 0 if not fails else 1

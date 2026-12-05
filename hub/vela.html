@@ -60,6 +60,22 @@
 <script src="orderflow_autofit.js"></script>
 <script>
 let lastBars = [];
+// ---- Bar Replay (2026-12-05) ----
+// Vela already owns a reveal queue (chart.replay: start/step/play/pause/stop). The panel drives that queue instead
+// of re-running scripts on hand-cut arrays: every revealed bar makes the indicators on the chart run again on the
+// shortened history, which is exactly what a strategy has to be judged on. REPLAY_RUN keeps the last run of the
+// replay script so the shell can show position / equity / PnL at the cursor without asking for it again.
+let REPLAY_ID = null, REPLAY_RUN = null;
+function replaySnap() {
+  let s = null, b = null;
+  try { s = ws.chart.replay.state; } catch (_) {}
+  try { b = ws.chart.replay.bounds; } catch (_) {}
+  return { ok: true, ...(s || {}), bounds: b, run: REPLAY_RUN, id: REPLAY_ID };
+}
+// The engine can end a replay by itself (queue empty, market switch): tell the shell, which owns the buttons.
+function replayHook() {
+  try { ws.chart.on("replay:end", (e) => { if (LabEmbedded) window.parent.postMessage({ evt: "replay:end", reason: (e && e.reason) || null, state: replaySnap() }, location.origin); }); } catch (_) {}
+}
 // Tickers drawn by the hub's + Compare (indicator keys "cmp:<ticker>:<stamp>" in the hub's saved indicator list).
 function compareTickers() {
   try { return new Set(JSON.parse(localStorage.getItem("chartHubIndicators") || "[]").filter((x) => x.origin === "compare" && x.on !== false).map((x) => String(x.key).split(":")[1])); }
@@ -112,7 +128,11 @@ const provider = {
       to = out[0].time - 1;
     }
     if (range.from && !isCmp) out = out.filter((b) => b.time >= range.from);
-    if (!range.to && !isCmp) { lastBars = out; setTimeout(applyTheme, 400); }  // the volume indicator mounts with the data: colour it then
+    // `lastBars` is the page's picture of the chart's full series: only a fresh depth load may replace it.
+    // A request WITH a `from` is either "load older history" or the replay restore's catch-up fetch (Vela asks for
+    // `from = last bar` with no `to` after Stop); those return a tail, and taking them as the whole series left the
+    // page reporting 2 bars after a replay (2026-12-05).
+    if (!range.to && !range.from && !isCmp) { lastBars = out; setTimeout(applyTheme, 400); }  // the volume indicator mounts with the data: colour it then
     return out;
   },
   subscribe(ticker, timeframe, onBar) {
@@ -247,6 +267,7 @@ function build(layout) {
   });
   // Cross-chart time sync: the hub's switch survives a layout rebuild.
   try { if (window.__hubCrosshairSync) ws.sync?.set("crosshair", true); } catch (_) {}
+  replayHook();
   // Floating favourites bar for starred drawing tools (drawing_favbar.js).
   try { TradeXFavBar.mount(ws, host); } catch (e) { console.warn("favourites bar", e); }
   try { TradeXAutoFit.mount(ws); } catch (e) { console.warn("order-flow auto fit", e); }
@@ -273,6 +294,18 @@ function build(layout) {
     return null;
   }
   try { ws.chart.on("script:run", (ev) => {
+    if (ev && ev.id && REPLAY_ID && ev.id === REPLAY_ID) {
+      REPLAY_RUN = {
+        time: ev.time, bar: ev.bar, forming: !!ev.forming, complete: !!ev.complete,
+        title: ev.title, kind: ev.kind, warnings: (ev.warnings || []).length,
+        strategy: ev.strategy ? {
+          position: ev.strategy.position, equity: ev.strategy.equity, netPnl: ev.strategy.netPnl,
+          openPnl: ev.strategy.openPnl, maxDrawdown: ev.strategy.maxDrawdown,
+          wins: ev.strategy.wins, losses: ev.strategy.losses, initialCapital: ev.strategy.initialCapital,
+        } : null,
+        at: Date.now(),
+      };
+    }
     if (ev && ev.id) {
       window.lastRuns[ev.id] = { plots: ev.plots || {}, bar: ev.bar, warnings: (ev.warnings || []).length, at: Date.now() };
       // P1-b: host-side diagnostics only (no engine/protocol change).
@@ -558,6 +591,62 @@ window.labChart = {
   backtest: (source, opts) => runOnce(source, opts, "backtest"),
   validate: (source, opts) => runOnce(source, opts, "validate"),
   dataRange: dataRangeOf,
+  // ---- Bar Replay (2026-12-05) ----
+  // The script is left on the chart on purpose: the replay queue re-runs it on every revealed bar, so its strategy
+  // state IS the readout. replayUnload() takes it off again (Stop does that for the panel).
+  replayBounds: () => { try { return ws.chart.replay.bounds; } catch (_) { return null; } },
+  replayState: () => replaySnap(),
+  replayLoad: async (source, opts) => {
+    if (!source || !String(source).trim()) return { ok: false, error: "empty script" };
+    try { if (REPLAY_ID) labChart.removePine(REPLAY_ID); } catch (_) {}
+    REPLAY_ID = null; REPLAY_RUN = null;
+    const o = Object.assign({}, opts || {});
+    o.id = "rp:" + Date.now().toString(36) + (runSeq++).toString(36);
+    try {
+      const h = ws.chart.addIndicator(source, o);
+      REPLAY_ID = h.id;
+      (window.pineHandles = window.pineHandles || {})[h.id] = h;
+      if ((window.lastRuns || {})[h.id]) return { ok: true, id: h.id, title: h.title, state: replaySnap() };
+      const res = await new Promise((done) => {
+        const t = setTimeout(() => done({ ok: true, pending: true, note: "no first run within 15 s (no chart data yet?)" }), 15000);
+        h.on("ready", () => { clearTimeout(t); done({ ok: true, title: h.title }); });
+        h.on("error", ({ error }) => { clearTimeout(t); done({ ok: false, error: String((error && error.message) || error) }); });
+      });
+      if (!res.ok) { try { h.remove(); } catch (_) {} REPLAY_ID = null; }
+      return { ...res, id: REPLAY_ID, state: replaySnap() };
+    } catch (e) { return { ok: false, error: String(e.message || e) }; }
+  },
+  replayUnload: () => {
+    if (REPLAY_ID) { try { labChart.removePine(REPLAY_ID); } catch (_) {} }
+    REPLAY_ID = null; REPLAY_RUN = null;
+    return { ok: true };
+  },
+  replayStart: async (from) => {
+    if (!(from > 0)) return { ok: false, error: "no start time" };
+    try { await ws.chart.replay.start({ from: +from }); } catch (e) { return { ok: false, error: String(e.message || e) }; }
+    const s = replaySnap();
+    // replayStart warns instead of throwing when the chart has no bars or the time is past the last bar.
+    if (!s.active) return { ...s, ok: false, error: "the chart has no bar after that time" };
+    return s;
+  },
+  replayStep: (n) => {
+    let moved = 0;
+    for (let i = 0; i < Math.max(1, Math.min(2000, n | 0 || 1)); i++) {
+      let r = false;
+      try { r = ws.chart.replay.step(); } catch (_) {}
+      if (!r) break;
+      moved++;
+    }
+    return { ...replaySnap(), moved };
+  },
+  replayPlay: (ms) => {
+    try { ws.chart.replay.play(ms || 1000); return replaySnap(); } catch (e) { return { ok: false, error: String(e.message || e) }; }
+  },
+  replayPause: () => { try { ws.chart.replay.pause(); return replaySnap(); } catch (e) { return { ok: false, error: String(e.message || e) }; } },
+  replayStop: () => {
+    try { ws.chart.replay.stop(); } catch (e) { return { ok: false, error: String(e.message || e) }; }
+    return { ...replaySnap(), stopping: true };
+  },
   drawingCount: () => { try { return ws.chart.drawings.all().length; } catch (_) { return -1; } },
   getDoc, applyDoc,
   drawingsNow: () => { try { return ws.chart.drawings.toJSON().drawings.map((x) => ({ id: x.id, type: x.type, anchors: (x.anchors || []).map((a) => ({ time: a.time, price: a.price })) })); } catch (_) { return []; } },

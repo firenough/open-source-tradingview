@@ -163,6 +163,24 @@ window.addEventListener("message", (e) => {
     else fn(e.data.source, e.data.opts).then(answer, (err) => answer({ ok: false, error: String((err && err.message) || err) }));
   }
   if (e.data.cmd === "bt:range") answer({ ok: true, range: labChart.dataRange ? labChart.dataRange() : null });
+  // Bar Replay (2026-12-05): Vela's own reveal queue (chart.replay) is the engine for this panel. One command per
+  // control, because the panel is driven by hand and every step has to be acknowledged with the new cursor.
+  if (e.data.cmd === "replay:bounds") answer(labChart.replayBounds ? { ok: true, bounds: labChart.replayBounds() }
+    : { ok: false, error: "Bar Replay needs the Vela engine (switch the engine above)" });
+  if (e.data.cmd === "replay:state") answer(labChart.replayState ? labChart.replayState() : { ok: false, error: "Replay needs the Vela engine (switch the engine above)" });
+  if (e.data.cmd === "replay:load") {
+    if (!labChart.replayLoad) answer({ ok: false, error: "Replay needs the Vela engine (switch the engine above)" });
+    else labChart.replayLoad(e.data.source, e.data.opts).then(answer, (err) => answer({ ok: false, error: String((err && err.message) || err) }));
+  }
+  if (e.data.cmd === "replay:start") {
+    if (!labChart.replayStart) answer({ ok: false, error: "Replay needs the Vela engine" });
+    else labChart.replayStart(e.data.from).then(answer, (err) => answer({ ok: false, error: String((err && err.message) || err) }));
+  }
+  if (e.data.cmd === "replay:step" && labChart.replayStep) answer(labChart.replayStep(e.data.n));
+  if (e.data.cmd === "replay:play") answer(labChart.replayPlay ? labChart.replayPlay(e.data.ms) : { ok: false, error: "Replay needs the Vela engine" });
+  if (e.data.cmd === "replay:pause") answer(labChart.replayPause ? labChart.replayPause() : { ok: false, error: "Replay needs the Vela engine" });
+  if (e.data.cmd === "replay:stop") answer(labChart.replayStop ? labChart.replayStop() : { ok: false, error: "Replay needs the Vela engine" });
+  if (e.data.cmd === "replay:unload") answer(labChart.replayUnload ? labChart.replayUnload() : { ok: true });
   if (e.data.cmd === "theme") { if (window.HubThemeApply) HubThemeApply(); if (labChart.applyTheme) labChart.applyTheme(); }
 });
 

@@ -182,6 +182,13 @@ async def main():
         left = await s.eval("(document.querySelector('#frame').contentWindow.labChart.onChart() || []).filter(h => /Panel strat|Broken/.test(h.title)).length")
         check("nothing left on the chart", left == 0, f"left={left}")
 
+        # Close this run's tab: a leaked hub tab keeps a chart and its Pine worker alive, and a pile of them
+        # starves the next run (the chart engine then never reports ready).
+        try:
+            await s.call("Page.close")
+        except Exception:
+            pass
+
         print("PASS" if not fails else "FAIL: " + ", ".join(fails))
         return 0 if not fails else 1
 

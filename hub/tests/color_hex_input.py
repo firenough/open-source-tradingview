@@ -21,6 +21,7 @@ Usage (after starting the hub and a headless Chrome with --remote-debugging-port
 import asyncio
 import json
 import sys
+import urllib.parse
 import urllib.request
 
 CDP = "http://127.0.0.1:9222"
@@ -97,11 +98,17 @@ class Session:
 
 
 def page_target(url):
-    with urllib.request.urlopen(f"{CDP}/json/list", timeout=10) as r:
-        for t in json.load(r):
-            if t.get("type") == "page" and t.get("url", "").startswith(url.split("?")[0]):
-                return t["webSocketDebuggerUrl"]
-    raise SystemExit("no CDP page target (start Chrome with --remote-debugging-port=9222)")
+    # Reuse a tab already on the chart page, otherwise open one: the suite's other tests close their tabs.
+    try:
+        with urllib.request.urlopen(f"{CDP}/json/list", timeout=10) as r:
+            for t in json.load(r):
+                if t.get("type") == "page" and t.get("url", "").startswith(url.split("?")[0]):
+                    return t["webSocketDebuggerUrl"]
+    except Exception:
+        pass
+    req = urllib.request.Request(f"{CDP}/json/new?{urllib.parse.quote(url, safe=':/?=&')}", method="PUT")
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return json.loads(r.read())["webSocketDebuggerUrl"]
 
 
 async def main():
@@ -116,8 +123,13 @@ async def main():
 
     async with websockets.connect(page_target(PAGE), max_size=None) as ws:
         s = Session(ws)
+        await s.call("Page.enable")
         await s.call("Runtime.enable")
-        await s.eval("1")  # page is alive
+        await s.call("Page.navigate", {"url": PAGE})   # a tab we just opened may still be on about:blank
+        for _ in range(60):                            # the chart page is ready once its colour shim is in
+            if await s.eval("!!window.TradeXColorHex") is True:
+                break
+            await asyncio.sleep(0.5)
 
         check("shim loaded", await s.eval("!!window.TradeXColorHex") is True)
 

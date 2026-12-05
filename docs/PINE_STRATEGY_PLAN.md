@@ -124,14 +124,31 @@ return { ok: true, strategy, trades };
 
 ---
 
+### 4.6 Bar Replay：逐根揭示，看策略在光标处怎么想（2026-12-05 已落地）
+
+- 做法：**不截断数据、不自己重跑脚本**。Vela 引擎本来就有 reveal 队列（`chart.replay.start/step/play/pause/stop`），
+  `start({from})` 把 `rawBars` 切到该时间点，其余进 `replayQueue`；每 `step()` 只 `applyBar` 一根，
+  `restartBarConsumers`/`completeReveal` 让图上的指标在**变短的历史**上重跑。策略挂成指标，读数就是它那次 run 的
+  `strategy` 状态（持仓/权益/净利/浮盈/回撤/胜负），所以看到的是“那一刻引擎算出来的”，不是事后回放。
+- 起点按当前周期的**一根**步进：`M1/M5/M15/M30/H1/H4/D1` 查表，不用 `(to-from)/(n-1)` 平均——
+  有午休/夜盘空档的市场会把间隔算成几个月（实测 A 股 M15 被算成 93 天/根）。
+- 播放时引擎自己走，不会回消息：面板每 400 ms `replay:state` 拉一次光标；`script:run` 只带“脚本最后跑的哪根”。
+  两者在播放中会差几根（脚本重跑是异步的），暂停后收敛——所以读数行标题是 “Strategy at …”，不是光标时间。
+- 收尾：队列走完、切品种或 Stop，引擎发 `replay:end`；面板撤脚本、恢复全量历史。Stop 之后脚本已不在图上，
+  读数保留但标题改成 “Last run, before Stop: …”，不冒充实时状态。
+- 踩到的坑：`Stop` 后 Vela 会以 `from = 最后一根`、无 `to` 的请求补数据，provider 原先把“没有 `to`”当成整段历史，
+  把页面手上的 10 000 根覆盖成 2 根 → 改成只在**既无 from 也无 to**（真正的整段加载）时才替换 `lastBars`。
+
+---
+
 ## 5. P1：用一周后再做（3–5 天）
 
 - `docs/PINE_COMPAT.md` + `hub/tests/pine/` 兼容性语料：plot / label / line / box / table / array / matrix / map / `request.security` / strategy / import / alerts。用 Validate 跑，记录 pass/fail 与替代写法。
 - 本地库管理：`hub/pine-libraries` 列表与缺失提示；import 失败直接显示期望路径。
 - 脚本版本历史：`chartHubScripts` 增加 `versions[]`，Pine Editor 加 History。
 - 回测模板：New 菜单加最小 `strategy()` 模板（entry/exit、commission/slippage）。
-- 策略实验室候选（按顺序）：参数网格 + 热力图（浏览器侧串行跑 25~50 组可接受）→ Bar Replay（截断 bars 逐根推进，
-  验证多周期策略最有效）→ 服务端告警（`server.py` 常驻，重启后仍生效，webhook/Telegram）。
+- 策略实验室候选（按顺序）：参数网格 + 热力图（已完成 4.5）→ Bar Replay（已完成 4.6）→ 服务端告警
+  （`server.py` 常驻，重启后仍生效，webhook/Telegram）。
 - 诊断增强：`request.security` 系列数、绘图数、模型防丢图触发提示（目前只是 `console.debug`）。
 
 ---

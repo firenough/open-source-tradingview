@@ -224,6 +224,25 @@
   .lab-prog { height:3px; background:var(--raised); flex:none }
   .lab-prog i { display:block; height:100%; background:var(--accent); transition:width .2s }
   .lab-run { padding:6px 10px 8px; color:var(--dim); font:11px var(--mono); display:flex; justify-content:space-between; gap:8px }
+  /* Bar Replay (dock panel): drive the engine's reveal queue, read the strategy at the cursor */
+  #dock.replay { width:min(430px, 46vw); display:flex; flex-direction:column; overflow:hidden }
+  .rp-wrap { flex:1; overflow:auto; min-width:0 }
+  .rp-ctl { display:flex; gap:6px; align-items:center; flex-wrap:wrap }
+  .rp-ctl select { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:3px; padding:4px 5px; font:11px var(--mono) }
+  .rp-when { display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 10px; font:11px var(--mono); color:var(--text); padding:2px 0 4px }
+  .rp-when span { color:var(--dim); white-space:nowrap; margin-left:auto }   /* a long "120 bars to reveal" drops to its own line instead of being clipped */
+  .rp-slider { width:100%; margin:2px 0 4px; accent-color:var(--accent) }
+  .rp-presets { display:flex; gap:5px; flex-wrap:wrap; margin-top:2px }
+  .rp-presets button { background:var(--raised); color:var(--dim); border:1px solid var(--line); border-radius:3px; padding:2px 7px; font:11px var(--mono); cursor:pointer }
+  .rp-presets button:hover { border-color:var(--accent); color:var(--accent) }
+  .rp-prog { height:4px; background:var(--raised); border-radius:2px; overflow:hidden; margin:6px 0 9px }
+  .rp-prog i { display:block; height:100%; background:var(--accent); width:0; transition:width .15s linear }
+  .rp-cursor { font:11px var(--mono); color:var(--dim); display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 8px; padding:0 0 5px }
+  .rp-cursor b { color:var(--text); font-weight:600 }
+  .rp-cursor span { white-space:nowrap; margin-left:auto }
+  .rp-hint { padding:0 10px 8px; color:var(--faint); font-size:11px; line-height:1.55 }
+  .rp-at { padding:3px 10px 1px; font:11px var(--mono); color:var(--dim) }
+  .rp-at b { color:var(--text); font-weight:600 }
   /* Pine Editor (dock panel) */
   #dock.wide { width:min(560px, 48vw); display:flex; flex-direction:column; overflow:hidden }
   .pe-bar { display:flex; gap:6px; padding:8px 10px; border-bottom:1px solid var(--line); flex-wrap:wrap }
@@ -258,6 +277,7 @@
   <button data-panel="pine" title="Pine Editor: write, import and add your own Pine scripts"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/></svg></button>
   <button data-panel="strategy" title="Strategy Tester: backtest a Pine strategy under fill assumptions you can see and change"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V9M9.5 20V4M15 20v-7M20.5 20V7"/><path d="M2 20h20"/></svg></button>
   <button data-panel="lab" title="Strategy Lab: sweep the script's inputs and read the result as a heatmap"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg></button>
+  <button data-panel="replay" title="Bar Replay: reveal the history one bar at a time and watch the strategy change bar by bar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="9" height="14" rx="1"/><path d="M15 6.5l6 5.5-6 5.5z"/></svg></button>
   <button data-panel="feeds" title="Feeds: broker connection status"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 14a8 8 0 0 1 12 0M5.5 11.5a4.5 4.5 0 0 1 7 0"/><circle cx="9" cy="14.5" r="1.2" fill="currentColor"/></svg></button>
   <button data-panel="settings" title="Settings: theme, colours, font" style="margin-top:auto;margin-bottom:6px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </nav>
@@ -405,14 +425,20 @@ window.addEventListener("message", (e) => {
     pending = null; clearTimeout(coverTimer); clearTimeout(coverRetry); $("cover").hidden = true;
     sendSyncCrosshair();   // a fresh iframe starts with sync off; re-apply the saved switch
     if (openPanel === "strategy" || openPanel === "lab") btRange().then((rg) => { if (rg) btPaintMeta(); });   // the real bar count arrives with the history
+    if (openPanel === "replay") rpRefresh();
     // a fresh engine: put the saved layout (drawings, chart settings) back, then the saved indicators (layouts.js)
     if (reapply) { reapply = false; (window.layoutsBeforeReapply ? layoutsBeforeReapply() : Promise.resolve()).then(() => { reapplyAll(); for (const k in CAT) if (k.startsWith("vela:")) delete CAT[k]; indChanged(); }); }
     return;
   }
   if (e.data.evt === "pine") { onPineResult(e.data); return; }
   if (e.data.evt === "reply") { onReply(e.data); return; }
+  if (e.data.evt === "pine:run") { onPineRun(e.data); return; }
+  if (e.data.evt === "replay:end") { onReplayEnd(e.data); return; }
   if (e.data.evt === "indicators:open") { openIndDlg(); return; }
-  if (e.data.evt === "ind:removed") { onLegendRemoved(e.data.id); return; }
+  if (e.data.evt === "ind:removed") {
+    if (RPX.id && RPX.id === e.data.id) { RPX.id = null; RPX.run = null; if (openPanel === "replay") renderReplay(); }
+    onLegendRemoved(e.data.id); return;
+  }
   if (e.data.evt === "ind:inputs") { onInputs(e.data); return; }
   if (e.data.evt === "ind:ready") { onReady(e.data); return; }
   if (e.data.evt === "hud") { $("hud").textContent = e.data.text; return; }
@@ -439,7 +465,7 @@ function paintStatus() {
 }
 
 // ---- Dock panels (right side). Each panel is one render function; more plug in here later. ----
-const PANELS = { feeds: renderFeeds, settings: renderSettings, pine: renderPine, strategy: renderStrategy, lab: renderLab };
+const PANELS = { feeds: renderFeeds, settings: renderSettings, pine: renderPine, strategy: renderStrategy, lab: renderLab, replay: renderReplay };
 
 // ---- Settings: theme preset, font, candle and interface colours. Saved for every engine; applied live. ----
 function themeChanged() {
@@ -1270,10 +1296,298 @@ function renderLabBind(root) {
   });
 }
 
+// ---- Bar Replay (2026-12-05) ----
+// The engine owns the reveal queue (chart.replay in Vela), so the panel is a remote control plus a readout: the
+// script is put on the chart once and re-runs on every revealed bar, which is what makes a higher-timeframe strategy
+// testable here (its HTF bar is still forming while the lower timeframe advances).
+const RP_DEF = { src: "__editor", back: 200, speed: 1000 };
+let RP = Object.assign({}, RP_DEF);
+try { RP = Object.assign(RP, JSON.parse(localStorage.getItem("chartHubReplay") || "{}")); } catch (_) {}
+const rpSave = () => { try { localStorage.setItem("chartHubReplay", JSON.stringify({ src: RP.src, back: RP.back, speed: RP.speed })); } catch (_) {} };
+// id     the replay script's handle on the chart: only that handle's runs feed the readout
+// state  the engine's last reply (cursorTime / remaining / playing), run = its last script:run
+// total  queue length at Start, so the progress bar has a denominator
+const RPX = { id: null, busy: false, err: "", state: null, run: null, bounds: null, range: null, total: 0, ended: "" };
+
+const rpSrcNow = () => (RP.src && RP.src !== "__editor" ? ((MINE.find((m) => m.id === RP.src) || {}).source || ED.source) : ED.source);
+const rpSrcName = () => (RP.src && RP.src !== "__editor" ? ((MINE.find((m) => m.id === RP.src) || {}).name || "Saved script") : (ED.name || "Untitled"));
+// Bar interval: the timeframe the shell shows (the chart is set from it). The average gap of the series is only a
+// fallback — a session-based market (A-shares, futures with a night break) has gaps that would stretch it wildly.
+const RP_TF = { M1: 60000, M5: 300000, M15: 900000, M30: 1800000, H1: 3600000, H4: 14400000, D1: 86400000 };
+function rpBarMs(range) {
+  const r = range || {};
+  const tf = r.tf || (typeof st !== "undefined" ? st.tf : "");
+  if (RP_TF[tf]) return RP_TF[tf];
+  if (r.from == null || r.to == null || !r.bars || r.bars < 2) return 60000;
+  return Math.max(1000, (r.to - r.from) / (r.bars - 1));
+}
+// Start time for a window: always at least one bar inside the series, or the engine has nothing to reveal.
+function rpFromFor(bounds, barMs, backBars) {
+  if (!bounds) return 0;
+  const n = Math.max(1, Math.round(backBars) || 1);
+  return Math.min(bounds.last - barMs, Math.max(bounds.first, bounds.last - n * barMs));
+}
+function rpBackBars(bounds, barMs, from) {
+  if (!bounds || !from) return 0;
+  return Math.max(0, Math.round((bounds.last - from) / barMs));
+}
+function rpMetaHtml() {
+  const rg = RPX.range || BT_RANGE || {};
+  const line = rg.bars
+    ? `<b>${esc(rg.symbol || st.ticker)}</b> · ${esc(rg.tf || st.tf)} · ${btInt(rg.bars)} bars · ${btDay(rg.from)} → ${btDay(rg.to)}`
+    : `Waiting for the chart to report its data range …`;
+  const fills = BT.override ? "tester fills" : "the script's own strategy()";
+  return `<div class="st-meta" id="rpMeta">${line}<br>${esc(rpSrcName())} · ${fills} · re-runs it on every revealed bar</div>`;
+}
+function rpStartHtml() {
+  const b = RPX.bounds;
+  if (!b) return `<div class="rp-hint">Waiting for the chart's bars. Bar Replay drives the Vela engine's own reveal queue, so it needs a loaded chart.</div>`;
+  const ms = rpBarMs(RPX.range || BT_RANGE);
+  if (!RPX.from) RPX.from = rpFromFor(b, ms, RP.back);
+  const back = rpBackBars(b, ms, RPX.from);
+  return `<div class="st-sec"><h4>Start point</h4>
+      <div class="rp-when"><b id="rpFrom">${btTime(RPX.from)} UTC</b><span id="rpBack">${btInt(back)} bars to reveal</span></div>
+      <input class="rp-slider" type="range" id="rpSlider" min="${b.first}" max="${b.last - ms}" step="${ms}" value="${RPX.from}">
+      <div class="rp-presets">
+        <button data-back="50">Last 50</button><button data-back="200">Last 200</button><button data-back="500">Last 500</button>
+        <button data-back="mid">Middle</button><button data-back="all">Whole history</button>
+      </div>
+    </div>
+    <div class="rp-hint">Each step reveals one bar and re-runs every indicator on the chart on the shortened history. Replay a multi-timeframe script and the higher timeframe bar is still forming at the cursor — that is where those setups usually break.</div>`;
+}
+function rpCtlHtml() {
+  const playing = !!(RPX.state && RPX.state.playing);
+  return `<div class="st-sec" style="padding-bottom:4px"><h4>Playback</h4><div class="rp-ctl">
+      <button class="btn" data-rp="step" title="Reveal one bar">Step</button>
+      <button class="btn primary" data-rp="play"${playing ? " disabled" : ""}>Play</button>
+      <button class="btn" data-rp="pause"${playing ? "" : " disabled"}>Pause</button>
+      <button class="btn" data-rp="stop">Stop</button>
+      <select data-rp="speed" title="Playback speed">${[[200, "0.2 s/bar"], [500, "0.5 s/bar"], [1000, "1 s/bar"], [2000, "2 s/bar"]]
+        .map(([v, l]) => `<option value="${v}"${+RP.speed === v ? " selected" : ""}>${l}</option>`).join("")}</select>
+    </div></div>`;
+}
+function rpKvHtml(stopped) {
+  const run = RPX.run;
+  if (!run) return `<div class="rp-hint">${stopped ? "Stopped before the script reported a run: there are no numbers to show."
+    : "Waiting for the script's first run at the cursor …"}</div>`;
+  if (!run.strategy) return `<div class="rp-hint">This script draws an indicator, not a strategy: there is nothing to report per bar. Add strategy() to see position and PnL here.</div>`;
+  const s = run.strategy, cap = s.initialCapital || +BT.capital || 0, pos = s.position || 0;
+  const pct = btPctOf(s.netPnl, cap);
+  // After Stop the script is off the chart: the numbers are a snapshot, so they must not claim to be live.
+  const caption = stopped ? "Last run, before Stop:" : "Strategy at";
+  return `<div class="rp-at">${caption} <b>${btTime(run.time)} UTC</b></div>` + btKv([
+    ["Position", pos === 0 ? "flat" : (pos > 0 ? "long " : "short ") + btNum(Math.abs(pos), 2), pos ? (pos > 0 ? "pos" : "neg") : ""],
+    ["Equity", btNum(s.equity), ""],
+    ["Net PnL", btSign(s.netPnl) + (pct == null ? "" : ` (${btSign(pct)}%)`), btCls(s.netPnl)],
+    ["Open PnL", btSign(s.openPnl), btCls(s.openPnl)],
+    ["Max drawdown", btSign(-(s.maxDrawdown || 0)), "neg"],
+    ["Closed trades", btInt((s.wins || 0) + (s.losses || 0)), ""],
+    ["Wins / losses", `${btInt(s.wins)} / ${btInt(s.losses)}`, ""],
+  ]);
+}
+function rpReadHtml() {
+  const s = RPX.state || {};
+  const err = RPX.err ? `<div class="st-note">${esc(RPX.err)}</div>` : "";
+  if (!RPX.active) {
+    return err + (RPX.ended ? `<div class="rp-hint">Replay ${esc(RPX.ended)}: the full history is back and the script is off the chart.</div>` + rpKvHtml(true) : "");
+  }
+  const rem = s.remaining == null ? 0 : s.remaining, total = RPX.total || rem;
+  const done = Math.max(0, total - rem), pct = total ? Math.min(100, (done / total) * 100) : 0;
+  return err + `<div class="st-sec" style="border-bottom:0;padding-bottom:0">
+      <div class="rp-cursor"><b>${btTime(s.cursorTime)} UTC</b><span>${btInt(done)} / ${btInt(total)} revealed · ${btInt(rem)} left</span></div>
+      <div class="rp-prog"><i style="width:${pct}%"></i></div>
+    </div>` + rpKvHtml();
+}
+function rpPaint() {
+  const body = $("rpBody"); if (!body) return;
+  body.innerHTML = `<div id="rpCtlBox">${RPX.active ? rpCtlHtml() : rpStartHtml()}</div><div id="rpRead">${rpReadHtml()}</div>`;
+  rpBind(body);
+}
+// Runs arrive per revealed bar during playback: repaint the numbers, never the controls (a rebuilt Step button
+// would swallow the next click).
+let rpPending = false;
+function rpPaintReadout() {
+  if (rpPending) return;
+  rpPending = true;
+  requestAnimationFrame(() => {
+    rpPending = false;
+    const box = $("rpRead");
+    if (box) box.innerHTML = rpReadHtml();
+  });
+}
+function rpBind(root) {
+  const ms = rpBarMs(RPX.range || BT_RANGE);
+  const slider = root.querySelector("#rpSlider");
+  if (slider) {
+    slider.oninput = () => {
+      RPX.from = +slider.value;
+      const a = root.querySelector("#rpFrom"), b = root.querySelector("#rpBack");
+      if (a) a.textContent = btTime(RPX.from) + " UTC";
+      if (b) b.textContent = btInt(rpBackBars(RPX.bounds, ms, RPX.from)) + " bars to reveal";
+    };
+    root.querySelectorAll("[data-back]").forEach((el) => (el.onclick = () => {
+      const k = el.dataset.back, bd = RPX.bounds; if (!bd) return;
+      RPX.from = k === "all" ? bd.first : k === "mid" ? rpFromFor(bd, ms, Math.round((bd.last - bd.first) / ms / 2)) : rpFromFor(bd, ms, +k);
+      rpPaint();
+    }));
+  }
+  const speed = root.querySelector("select[data-rp=speed]");
+  if (speed) speed.onchange = () => { RP.speed = +speed.value; rpSave(); };
+  root.querySelectorAll("button[data-rp]").forEach((b) => {
+    if (b.dataset.rp === "step") b.onclick = () => rpStep(1);
+    if (b.dataset.rp === "play") b.onclick = rpPlay;
+    if (b.dataset.rp === "pause") b.onclick = rpPause;
+    if (b.dataset.rp === "stop") b.onclick = rpStop;
+  });
+}
+function rpTake(r, started) {
+  if (!r || typeof r !== "object") { RPX.err = "no answer from the chart"; return; }
+  if (r.ok === false) { RPX.err = r.error || "the engine refused"; return; }
+  RPX.state = r;
+  RPX.active = !!r.active;
+  if (started) RPX.total = r.remaining || 0;
+  if (r.run) RPX.run = r.run;
+}
+async function rpStart() {
+  if (RPX.busy || RPX.active) return;
+  const src = rpSrcNow();
+  if (!src || !String(src).trim()) { RPX.err = "The script is empty."; rpPaint(); return; }
+  if (!RPX.bounds) { RPX.err = "The chart has no bars yet."; rpPaint(); return; }
+  RPX.busy = true; RPX.err = ""; RPX.ended = ""; renderReplay();
+  const opts = BT.override ? { props: btProps() } : {};
+  const load = await ask("replay:load", { source: src, opts }, 60000);
+  if (!load || !load.ok) { RPX.busy = false; RPX.err = (load && load.error) || "the chart did not load the script"; rpPaint(); return; }
+  RPX.id = load.id || null;
+  if (load.state && load.state.run) RPX.run = load.state.run;
+  const from = RPX.from || rpFromFor(RPX.bounds, rpBarMs(RPX.range || BT_RANGE), RP.back);
+  const r = await ask("replay:start", { from }, 60000);
+  RPX.busy = false;
+  if (!r || !r.ok) {
+    RPX.err = (r && r.error) || "the replay did not start";
+    await ask("replay:unload", {}, 8000); RPX.id = null;
+    renderReplay(); return;
+  }
+  rpTake(r, true);
+  renderReplay();
+}
+async function rpStep(n) {
+  if (!RPX.active) return;
+  const r = await ask("replay:step", { n: n || 1 }, 20000);
+  rpTake(r); rpPaint();
+}
+async function rpPlay() {
+  if (!RPX.active) return;
+  const r = await ask("replay:play", { ms: +RP.speed || 1000 }, 8000);
+  rpTake(r); rpPaint();
+  rpPoll(true);
+}
+// While the engine reveals bars by itself there is no reply to read the cursor from (runs only say which bar the
+// script last ran on), so ask for the state on a slow timer. Stops by itself the moment the queue ends.
+let rpTimer = null, rpPolling = false;
+function rpPoll(on) {
+  if (!on) { if (rpTimer) clearInterval(rpTimer); rpTimer = null; return; }
+  if (rpTimer) return;
+  rpTimer = setInterval(async () => {
+    if (!RPX.active) { rpPoll(false); return; }
+    if (rpPolling) return;
+    rpPolling = true;
+    const r = await ask("replay:state", {}, 3000);
+    rpPolling = false;
+    if (!r || r.ok === false) return;
+    rpTake(r);
+    if (!RPX.active) rpPoll(false);
+    if (openPanel === "replay") rpPaintReadout();
+  }, 400);
+}
+async function rpPause() {
+  if (!RPX.active) return;
+  rpPoll(false);
+  const r = await ask("replay:pause", {}, 8000);
+  rpTake(r); rpPaint();
+}
+async function rpStop() {
+  if (!RPX.active && !RPX.id) return;
+  rpPoll(false);
+  const r = await ask("replay:stop", {}, 20000);
+  await ask("replay:unload", {}, 8000);
+  RPX.active = false; RPX.id = null;
+  if (r && r.ok !== false) RPX.state = r; else if (r) RPX.err = r.error || "";
+  RPX.ended = "stopped";
+  renderReplay();
+}
+// The engine may still be loading its bars when the panel opens (the shell does not wait for it), so a failed
+// answer is retried a few times instead of leaving the panel on "waiting" for ever.
+let rpTries = 0;
+function rpRefresh(attempt) {
+  const n = attempt || 0;
+  Promise.all([ask("bt:range", {}, 3000), ask("replay:bounds", {}, 3000)]).then(([rg, bd]) => {
+    if (rg && rg.ok && rg.range) RPX.range = rg.range;
+    if (bd && bd.ok && bd.bounds) RPX.bounds = bd.bounds;
+    // Another engine: say so once instead of retrying a command it will never answer.
+    const unsupported = !!(bd && bd.ok === false && /Vela/.test(bd.error || ""));
+    if (unsupported) { RPX.err = bd.error; } else if (RPX.err && /Vela/.test(RPX.err)) RPX.err = "";
+    if (RPX.bounds) {
+      const ms = rpBarMs(RPX.range || BT_RANGE);
+      if (!RPX.from || RPX.from < RPX.bounds.first || RPX.from > RPX.bounds.last) RPX.from = rpFromFor(RPX.bounds, ms, RP.back);
+    }
+    if (openPanel !== "replay") return;
+    const meta = document.querySelector("#dock #rpMeta");
+    if (meta) meta.outerHTML = rpMetaHtml();
+    rpPaint();
+    if ((!RPX.bounds || !RPX.range) && !unsupported && n < 6) setTimeout(() => { if (openPanel === "replay") rpRefresh(n + 1); }, 1200);
+  });
+}
+// Only the replay script's own runs feed the readout; every other indicator on the page is noise here.
+function onPineRun(m) {
+  if (!RPX.id || m.id !== RPX.id) return;
+  RPX.run = m;
+  if (openPanel === "replay") rpPaintReadout();
+}
+// The engine ends a replay by itself (queue empty, market switch) or after Stop: the panel follows, and the script
+// leaves the chart so nothing is left behind.
+function onReplayEnd(m) {
+  if (!RPX.active && !RPX.id) return;
+  rpPoll(false);
+  RPX.active = false;
+  if (m && m.state) RPX.state = m.state;
+  RPX.ended = (m && m.reason) || "finished";
+  const had = RPX.id;
+  RPX.id = null;
+  if (had) ask("replay:unload", {}, 8000);
+  if (openPanel === "replay") renderReplay();
+}
+function renderReplay() {
+  const d = $("dock"); d.classList.add("replay"); d.innerHTML = "<h3>Bar Replay</h3>";
+  const bar = document.createElement("div"); bar.className = "st-bar";
+  const sel = document.createElement("select"); sel.title = "Which script to replay";
+  sel.add(new Option(`${ED.name || "Untitled"} (editor)`, "__editor"));
+  MINE.forEach((m) => sel.add(new Option(m.name, m.id)));
+  sel.value = RP.src && (RP.src === "__editor" || MINE.some((m) => m.id === RP.src)) ? RP.src : "__editor";
+  sel.disabled = RPX.active || RPX.busy;
+  sel.onchange = () => { RP.src = sel.value; rpSave(); renderReplay(); };
+  const start = document.createElement("button"); start.className = "btn primary";
+  start.textContent = RPX.busy ? "Starting …" : "Start replay";
+  start.disabled = RPX.busy || RPX.active || /Vela/.test(RPX.err || "");
+  start.title = /Vela/.test(RPX.err || "") ? "Bar Replay drives the Vela engine's reveal queue" : "";
+  start.onclick = rpStart;
+  const stop = document.createElement("button"); stop.className = "btn"; stop.textContent = "Stop";
+  stop.disabled = !RPX.active && !RPX.busy;
+  stop.title = "End the replay, put the full history back and take the script off the chart";
+  stop.onclick = rpStop;
+  bar.append(sel, start, stop);
+  d.appendChild(bar);
+
+  const meta = document.createElement("div"); meta.innerHTML = rpMetaHtml(); d.appendChild(meta.firstChild);
+  const body = document.createElement("div"); body.className = "rp-wrap"; body.id = "rpBody";
+  d.appendChild(body);
+  rpPaint();
+  if (!RPX.bounds || !RPX.range) rpRefresh();
+}
+
 function openPanelByName(name) {
   openPanel = name;
   document.querySelectorAll("#rail button").forEach((x) => x.classList.toggle("on", x.dataset.panel === openPanel));
-  $("dock").classList.remove("wide", "strategy", "lab"); $("dock").hidden = !openPanel; if (openPanel) PANELS[openPanel]();
+  $("dock").classList.remove("wide", "strategy", "lab", "replay"); $("dock").hidden = !openPanel; if (openPanel) PANELS[openPanel]();
 }
 document.querySelectorAll("#rail button").forEach((b) => (b.onclick = () => {
   if (b.dataset.panel === "indicators") return openIndDlg();  // TradingView-style dialog, not a dock panel

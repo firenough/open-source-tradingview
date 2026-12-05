@@ -155,6 +155,13 @@ async def main():
         else:
             print("A-share M15: skipped (symbol never loaded)")
 
+        # Close this run's tab: a leaked hub tab keeps a chart and its Pine worker alive, and a pile of them
+        # starves the next run (the chart engine then never reports ready).
+        try:
+            await s.call("Page.close")
+        except Exception:
+            pass
+
         ok = (stats.get("trades") or 0) > 0 and left == 0 and val.get("ok") and not bad.get("ok") and a_ok
         print("PASS" if ok else "FAIL")
         return 0 if ok else 1
