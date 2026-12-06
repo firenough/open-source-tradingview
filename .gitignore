@@ -48,3 +48,10 @@ hub/vela.bundle.js.p0-bak
 .tmp_*
 
 build/rebuild.log
+
+# User strategy / indicator scripts are private data: never committed (explicit rule, 2026-12-06).
+# The repo's own Pine content (build/fixtures/*.pine, hub/pine-libraries/) stays tracked on purpose,
+# so these patterns are anchored to where a person would drop a script, not to every *.pine.
+/*.pine
+/pine/
+/strategies/
