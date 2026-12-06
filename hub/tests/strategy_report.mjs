@@ -260,5 +260,21 @@ ok("report carries the repaint note", /repaint check \(line 2, high\)/.test(rpRe
 api.setEDSource(cleanScript);
 ok("a clean script adds no repaint note", !/repaint check/.test(api.btReport()));
 
-console.log(fails.length ? "FAIL:\n  " + fails.join("\n  ") : "PASS (props, report maths, tabs, warnings, depth, script guard, repaint, CSV)");
+// --- 12. Benchmark basis: B&H must say which window it was computed on --------------------------------
+api.setSRC("__editor");
+api.setEDSource(cleanScript);
+api.setBTR({ ok: true, hasStrategy: true, stats: { ...strategy, netPnl: 10, buyHoldPct: 3.5 }, trades: manyTrades,
+  equity: { base: 10000, points: [] }, warnings: [], range: { symbol: "SINA_MA0", tf: "M15", bars: 5000, from: 1609459200000, to: 1796281200000, days: 2165 } });
+const bench = api.btReport();
+ok("B&H names the window and the run",
+  /Buy &amp; hold \/ outperformance: same run, \d{4}-\d\d-\d\d → \d{4}-\d\d-\d\d \(5,000 bars\)/.test(bench),
+  bench.slice(-260));
+api.setBTR({ ok: true, hasStrategy: true, stats: { ...strategy, netPnl: 10, buyHoldPct: 3.5 }, trades: manyTrades,
+  equity: { base: 10000, points: [] }, warnings: [], range: { symbol: "SINA_MA0", tf: "M15", bars: 5000 } });
+ok("a run with no window says the basis cannot be checked", /basis cannot be checked/.test(api.btReport()));
+api.setBTR({ ok: true, hasStrategy: true, stats: { ...strategy, netPnl: 10 }, trades: manyTrades,
+  equity: { base: 10000, points: [] }, warnings: [], range: { symbol: "SINA_MA0", tf: "M15", bars: 5000, from: 1, to: 2 } });
+ok("no B&H in the run -> no note at all", !/Buy & hold \/ outperformance/.test(api.btReport()));
+
+console.log(fails.length ? "FAIL:\n  " + fails.join("\n  ") : "PASS (props, report maths, tabs, warnings, depth, script guard, repaint, benchmark, CSV)");
 process.exit(fails.length ? 1 : 0);

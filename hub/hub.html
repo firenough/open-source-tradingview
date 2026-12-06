@@ -667,6 +667,18 @@ function repaintNotes() {
   return btRepaintFindings(btSrcNow()).map((f) => `<div class="st-note${f.level === "high" ? "" : " soft"}">`
     + `repaint check (line ${f.line}, ${f.level}): ${esc(f.msg)}</div>`).join("");
 }
+// Buy & hold and outperformance only mean something next to the window they were computed on. The engine computes
+// them in the same run as everything else, so the window is BTR.range; when a run comes back without one, say the
+// basis cannot be checked instead of printing a number that looks comparable but isn't.
+function btBenchmarkNote() {
+  const s = (BTR && BTR.stats) || {};
+  if (s.buyHoldPct == null) return "";
+  const rg = (BTR && BTR.range) || {};
+  if (!rg.from || !rg.to) {
+    return `<div class="st-note">Buy &amp; hold has no recorded window for this run: its basis cannot be checked against the trades.</div>`;
+  }
+  return `<div class="st-more">Buy &amp; hold / outperformance: same run, ${btDay(rg.from)} → ${btDay(rg.to)} (${btInt(rg.bars)} bars) — not a different sample.</div>`;
+}
 async function btRun() {
   if (BT_BUSY) return;
   const src = btSrcNow();
@@ -817,7 +829,7 @@ function btReport() {
       + (all.length > lim ? `<div class="st-more">Showing the first ${lim} of ${all.length} rows. CSV exports all of them.</div>` : "")
       + (all.length ? `<div class="st-more">Fills are at the next bar open${BT.onClose ? " (or at bar close when process_orders_on_close is on)" : ""}; slippage and commission are already inside PnL.</div>` : "");
   }
-  return bar + notes + body;
+  return bar + notes + body + btBenchmarkNote();
 }
 function renderStrategy() {
   const d = $("dock"); d.classList.add("strategy"); d.innerHTML = "<h3>Strategy Tester</h3>";
@@ -1140,6 +1152,42 @@ function labBest() {
   });
   return best ? { row: best, val: bv } : null;
 }
+// Is this grid's Top-1 a plateau or an isolated spike? Compare it with its four orthogonal neighbours in the same
+// matrix, using the grid's own spread (labT maps a value to -1..+1 over min..max, direction included), so the answer
+// means the same thing for "max drawdown %" as for "net profit". A winner whose neighbours sit near the bottom of
+// the grid is a spike worth re-checking, not a parameter region to trust. Pure over its arguments, so it is tested.
+function labNeighbourCheck(rows, axes, key) {
+  const m = LAB_METRICS[key], mx = labMatrix(rows, axes, key), sp = labSpread(rows, key);
+  if (!m || !mx || !sp || !axes || !axes.length) return null;
+  let best = null, bv = null;
+  (rows || []).forEach((r) => {
+    if (!r.ok) return;
+    const v = m.get(r);
+    if (v == null || !isFinite(v)) return;
+    if (best == null || m.dir * v > m.dir * bv) { best = r; bv = v; }
+  });
+  if (!best) return null;
+  const ix = mx.xv.indexOf(best.values[axes[0].name]);
+  const iy = mx.yv.length === 1 ? 0 : mx.yv.indexOf(best.values[axes[1].name]);
+  if (ix < 0 || iy < 0) return null;
+  const near = [];
+  [[ix - 1, iy], [ix + 1, iy], [ix, iy - 1], [ix, iy + 1]].forEach(([x, y]) => {
+    if (x < 0 || y < 0 || x >= mx.xv.length || y >= mx.yv.length) return;
+    const c = mx.cells.get(x + "|" + y);
+    if (c && c.val != null && isFinite(c.val)) near.push(c.val);
+  });
+  // "How much worse than the best, as a fraction of the best's own size": scale-free, and the same question for net
+  // profit (+500 with neighbours at 480 is a plateau) and for drawdown (5% with neighbours at 30% is a spike).
+  const good = (v) => m.dir * v;
+  const gb = good(bv);
+  const span = sp.max - sp.min;
+  const scale = Math.abs(gb) > 1e-9 ? Math.abs(gb) : (span > 0 ? span / 2 : 0);
+  const worse = near.map((v) => gb - good(v)).sort((a, b) => a - b);
+  const medWorse = worse.length ? worse[Math.floor(worse.length / 2)] : 0;
+  const relDrop = scale > 0 ? medWorse / scale : 0;
+  return { best: { row: best, val: bv }, neighbours: near.length, medWorse, relDrop,
+           isolated: near.length >= 2 && relDrop >= 0.6 };
+}
 
 // --- rendering ----------------------------------------------------------------------------------------
 function labRunState() {
@@ -1252,10 +1300,24 @@ function labBodyHtml() {
     : "";
   const err = LAB_ERR ? `<div class="st-note">${esc(LAB_ERR)}</div>` : "";
   if (!run) return err + prog + `<div class="st-empty">A grid is a pile of backtests: it changes the script's inputs, never the script. Start with two inputs and five values each (25 runs, about half a minute at 10 000 bars).</div>`;
-  const foot = !LAB_BUSY && run.rows.length
-    ? `<div class="st-more">${btInt(run.rows.length)} runs, ${btInt((run.ms || 0) / 1000)} s total · assumptions: ${BT.override ? "from the Tester panel" : "from the script's strategy()"} · ${esc(run.srcName || "")}</div>`
-    : "";
+  const foot = !LAB_BUSY && run.rows.length ? labFootHtml(run) : "";
   return err + prog + (LAB_TAB === "rank" ? labRankHtml() : labHeatHtml()) + foot;
+}
+// The grid is a bounded search, not a parameter space: say how many runs it was, over which axes, and whether the
+// winner looks like a spike. The wording matters — "best of these N" is a fact, "optimal" is a claim.
+function labFootHtml(run) {
+  const m = LAB_METRICS[LAB.metric];
+  const nb = labNeighbourCheck(run.rows, run.axes, LAB.metric);
+  const axes = (run.axes || []).map((a) => a.name).join(" × ") || "no axes";
+  const top = nb && nb.best ? `Top-1: ${labValuesText(nb.best.row.values)} = ${m.fmt(nb.best.val)}` : "";
+  const spike = nb && nb.isolated
+    ? `<div class="st-note soft">Top-1 looks like a spike: its neighbours are ${Math.round(nb.relDrop * 100)}% worse (median). Re-check the neighbourhood before treating it as a plateau.</div>`
+    : "";
+  return `<div class="st-more">${btInt(run.rows.length)} runs, ${btInt((run.ms || 0) / 1000)} s total · bounded search over ${esc(axes)} (${esc(m.label)}), not a global optimum · assumptions: ${BT.override ? "from the Tester panel" : "from the script's strategy()"} · ${esc(run.srcName || "")}`
+    + (top ? `<br>${esc(top)}` : "") + `</div>` + spike;
+}
+function labValuesText(v) {
+  return Object.keys(v || {}).map((k) => `${k}=${labAxis(v[k])}`).join(" ");
 }
 function paintLabOut() {
   const body = document.querySelector("#labBody");

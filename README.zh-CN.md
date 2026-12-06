@@ -103,6 +103,8 @@ Baostock 与新浪同为不复权口径（同一根 15 分钟线 OHLC/成交量�
   `calc_on_every_tick`、`barstate.isrealtime`、`ta.pivot*` 的确认延迟、`request.security` 的 HTF 对齐
   ——带行号和 high / medium / info 三级（high 用错误色）。注释里提到这些词不会误报。
   规则表是 `hub.html` 的 `BT_REPAINT_RULES`（正则），`Check` 按钮也会在结果里带上条数。
+- **基准口径**：报告底部写明 Buy & hold / 超额收益是**同一次运行、同一区间**算出来的；某次运行若没带回区间，
+  会直接写「basis cannot be checked」，而不是把数字摆在那里让人误以为可比。
 - 测试：`node hub/tests/strategy_report.mjs`（props 映射、报告数学、四页内容、告警、深度文案、CSV）+
   `.venv/Scripts/python.exe hub/tests/headless_strategy.py`（真浏览器里点面板跑一次回测，
   并验证 2% 佣金确实让净利下降、坏脚本不留图例）。
@@ -129,10 +131,13 @@ Baostock 与新浪同为不复权口径（同一根 15 分钟线 OHLC/成交量�
   避免“单个格子调淡一点更清楚”把刻度形状弄歪（10% 的亏损比 30% 还红）。
 - **Ranked 视图 + CSV**：所有组合按指标排序（最多显示 100 行），CSV 导出全部组合与指标列，含 BOM。
 - **Stop**：跑完当前这一组就停，已完成的格子保留，并说明停在第几个。
+- **结论措辞**：底部写「bounded search over fast × slow (Net profit)，not a global optimum」，并列出实际运行格数
+  和 Top-1 参数——「这 N 组里最好」是事实，「最优」是主张。Top-1 若邻居中位数比它差 ≥60%（按方向与量级归一，
+  净利 / 回撤 / 胜率通用），会提示「looks like a spike」，避免把孤立峰当参数高原。
 - 上限 200 次（超出时提示缩小区间而不是偷偷跑一半）；首轮头两次会明显慢（引擎首次编译 + 大数组分配，
   9s / 16s 量级，之后每次 ~150ms），所以剩余时间按中位数估，不用均值。
 - 测试：`node hub/tests/lab_grid.mjs`（输入解析、区间、网格生成与上限、单元格数学、方向、主题对比度、
-  二维/三维折叠、两个视图、CSV，71 项）+
+  二维/三维折叠、两个视图、Top-1 高原/孤立峰判定、结论措辞、CSV，80 项）+
   `.venv/Scripts/python.exe hub/tests/headless_lab_grid.py`（真浏览器 9 次网格：格子数、9 个结果不全相同
   证明 inputs 真的进了引擎、换指标不重跑、Stop、深浅两套主题）。
 

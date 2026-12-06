@@ -32,6 +32,7 @@ const api = new Function(
   return {
     labSplitArgs, labInputsOf, labDefault, labValues, labPlan, labSyncParams, labRow, labShort,
     labSpread, labT, labTone, labMatrix, labBest, labBodyHtml, labRankHtml, labCsv, labSelOf,
+    labNeighbourCheck, labFootHtml,
     LAB_METRICS, LAB_PAR, BT, setBT: (o) => Object.assign(BT, o),
     setRun: (r) => { LAB_RUN = r; }, setTab: (t) => { LAB_TAB = t; }, setSel: (s) => { LAB_SEL = s; },
     setMetric: (k) => { LAB.metric = k; }, setBusy: (v) => { LAB_BUSY = v; }, setErr: (s) => { LAB_ERR = s; },
@@ -220,6 +221,47 @@ ok("csv header lists the axes", lines[0] === "fast,slow,net,net_pct,profit_facto
 ok("csv has a line per run", lines.length === 4, String(lines.length));
 ok("csv writes real numbers", lines[1].startsWith("5,17,100.00,"), lines[1]);
 ok("csv has no NaN or undefined", !/NaN|undefined/.test(csv), csv.slice(0, 80));
+
+// --- Top-1: plateau or spike? -----------------------------------------------------------------------------
+// "Best of these N runs" is a fact; calling it the optimum is a claim. A winner whose neighbours sit near the
+// bottom of the grid is a spike worth re-checking, and the check has to work for drawdown (smaller is better) too.
+const ax3 = [
+  { name: "fast", title: "Fast", values: [5, 9, 13] },
+  { name: "slow", title: "Slow", values: [17, 21, 25] },
+];
+const flatRows = [];
+for (const f of ax3[0].values) for (const s of ax3[1].values) flatRows.push(mk({ fast: f, slow: s }, 100));
+const flat = api.labNeighbourCheck(flatRows, ax3, "net");
+ok("a flat grid is not a spike", !!flat && flat.isolated === false && flat.relDrop === 0, JSON.stringify(flat));
+
+const spikeRows = [];
+for (const f of ax3[0].values) for (const s of ax3[1].values) spikeRows.push(mk({ fast: f, slow: s }, f === 9 && s === 21 ? 500 : 50));
+const spike = api.labNeighbourCheck(spikeRows, ax3, "net");
+ok("an isolated best is flagged", !!spike && spike.isolated === true, JSON.stringify(spike));
+ok("...with its four neighbours", !!spike && spike.neighbours === 4, String(spike && spike.neighbours));
+
+const mkd = (v, dd) => api.labRow(v, { ok: true, hasStrategy: true, stats: { maxDrawdown: dd, initialCapital: 1000 }, trades: [] });
+const ddRows = [];
+for (const f of ax3[0].values) for (const s of ax3[1].values) ddRows.push(mkd({ fast: f, slow: s }, f === 9 && s === 21 ? 5 : 30));
+api.setMetric("ddPct");
+const ddSpike = api.labNeighbourCheck(ddRows, ax3, "ddPct");
+ok("a lone low drawdown is a spike too (direction-aware)", !!ddSpike && ddSpike.isolated === true, JSON.stringify(ddSpike));
+api.setMetric("net");
+
+// One neighbour is not enough evidence to call a corner a plateau.
+const cornerRows = [mk({ fast: 5, slow: 17 }, 500), mk({ fast: 9, slow: 17 }, 50)];
+const corner = api.labNeighbourCheck(cornerRows, [{ name: "fast", values: [5, 9] }, { name: "slow", values: [17] }], "net");
+ok("a corner with one neighbour is not called a spike", !!corner && corner.isolated === false && corner.neighbours === 1,
+  JSON.stringify(corner));
+
+// The footer says what the grid was, and calls it a bounded search.
+const footRun = { rows: spikeRows, axes: ax3, ms: 42000, srcName: "Sweep me" };
+api.setRun(footRun); api.setBusy(false); api.setMetric("net");
+const foot = api.labFootHtml(footRun);
+ok("the footer calls it a bounded search, not an optimum", /bounded search/.test(foot) && /not a global optimum/.test(foot), foot.slice(0, 200));
+ok("the footer names the axes and the run count", foot.includes("fast × slow") && foot.includes("9 runs"), foot.slice(0, 200));
+ok("the footer states the Top-1 inputs", /Top-1: fast=9 slow=21/.test(foot), foot.slice(0, 300));
+ok("the footer warns about the spike", /looks like a spike/.test(foot), foot.slice(-200));
 
 console.log(`${fails.length ? "FAIL " + fails.length + "/" + checks : "PASS " + checks + " checks"}  lab grid`);
 if (fails.length) { fails.forEach((f) => console.log("  x " + f)); process.exit(1); }
