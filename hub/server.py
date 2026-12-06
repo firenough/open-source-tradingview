@@ -45,6 +45,38 @@ import feeds  # chart-source plugins (hub/feeds/)
 
 HTTP_PORT = int(os.environ.get("HUB_HTTP_PORT", "8770"))
 WS_PORT = int(os.environ.get("HUB_WS_PORT", "8765"))
+
+# ---------------- local-only guard ----------------
+# Both ports listen on 127.0.0.1, but "loopback only" is not enough: any web page you have open can reach
+# 127.0.0.1, and DNS rebinding lets a public domain resolve to it. A browser always sends the page's own
+# Host/Origin, so a foreign value there means the request is not from a TradeX page -> refuse it.
+# Empty Origin is a script (curl, tests, a bot), not a browser page -> allowed, Host is still checked.
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
+EXTRA_HOSTS = {h.strip().lower() for h in os.environ.get("HUB_ALLOWED_HOSTS", "").split(",") if h.strip()}
+EXTRA_ORIGINS = {o.strip().lower().rstrip("/") for o in os.environ.get("HUB_ALLOWED_ORIGINS", "").split(",") if o.strip()}
+
+def hostname_of(value):
+    """'localhost:8770' -> 'localhost'; '[::1]:8770' -> '::1'; 'Example.COM' -> 'example.com'."""
+    v = (value or "").strip().lower()
+    if v.startswith("["):
+        return v[1:v.index("]")] if "]" in v else v
+    head, sep, tail = v.rpartition(":")
+    return head if sep and head and tail.isdigit() and ":" not in head else v
+
+def host_allowed(host_header):
+    h = hostname_of(host_header)
+    return bool(h) and (h in LOCAL_HOSTS or h in EXTRA_HOSTS)
+
+def origin_allowed(origin):
+    """A browser page must be served from this machine (any local port); scripts send no Origin."""
+    o = (origin or "").strip().lower().rstrip("/")
+    if not o:
+        return True
+    if o in EXTRA_ORIGINS:
+        return True
+    m = re.fullmatch(r"https?://([^/]+)", o)
+    return bool(m) and host_allowed(m.group(1))
+
 LOCAL_MT5 = os.environ.get("LOCAL_MT5", "0") == "1"
 BYBIT_ON = os.environ.get("BYBIT", "1") != "0"   # BYBIT=0: no symbols load, no retry loop, no broker/status light
 BINANCE_ON = os.environ.get("BINANCE", "1") != "0"   # BINANCE=0: no market list, no crypto symbols, no binance stream/history
@@ -649,7 +681,9 @@ def measure_clock_offset(server="time.windows.com"):
         srv = secs - 2208988800 + frac / 2**32
         CLOCK_OFFSET_MS = (srv - (t1 + t4) / 2) * 1000
     except Exception as e:
-        print("clock offset failed:", e, flush=True)
+        # Not an error: the offset only sharpens the lag numbers, and every value still works without it. Saying
+        # "failed" here used to surface as a red error on every start on a network that blocks NTP.
+        print(f"Clock offset unavailable ({server}: {e}); lag numbers use local time", flush=True)
     return CLOCK_OFFSET_MS
 
 def true_now_ms():
@@ -811,6 +845,21 @@ async def stream_deriv(ws, symbol, tf):
         await asyncio.sleep(60)
 
 # ---------------- WebSocket hub ----------------
+def ws_guard(*args):
+    """process_request for websockets.serve: refuse the handshake unless Host and Origin are this machine's.
+    Without this any site you have open could open ws://127.0.0.1:8765 and read your live feed.
+    Works with both APIs the requirements allow: 14+ passes (connection, request), 12-13 (path, headers)."""
+    conn = args[0] if hasattr(args[0], "respond") else None
+    headers = args[1].headers if conn is not None else args[1]
+    host, origin = headers.get("Host", ""), headers.get("Origin", "")
+    if host_allowed(host) and origin_allowed(origin):
+        return None
+    logbus.ev("server", "warn", f"blocked a WebSocket for Host {host!r} Origin {origin!r}", every=10)
+    if conn is not None:
+        return conn.respond(403, "forbidden")
+    from http import HTTPStatus
+    return HTTPStatus.FORBIDDEN, [], b"forbidden"
+
 async def handler(ws):
     task = None
     try:
@@ -1206,6 +1255,20 @@ def static_allowed(path):
     return bool(_STATIC_RE.match(p)) and ".bak" not in p and ".." not in p and "\\" not in p
 
 class LabHandler(SimpleHTTPRequestHandler):
+    def parse_request(self):
+        """Both ports answer on loopback, so the Host header is the only thing telling a TradeX page apart
+        from a random site that resolved its own domain to 127.0.0.1 (DNS rebinding). Refuse those here;
+        every method (GET/POST/HEAD) passes through parse_request."""
+        if not super().parse_request():
+            return False
+        host = self.headers.get("Host", "")
+        if host_allowed(host):
+            return True
+        logbus.ev("server", "warn", f"blocked an HTTP request for Host {host!r}, not this machine", every=10)
+        self.close_connection = True
+        self._json({"error": "forbidden host"}, 403)
+        return False
+
     def do_HEAD(self):
         if not static_allowed(self.path):
             self.send_response(404); self.end_headers(); return
@@ -1356,20 +1419,51 @@ class LabHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _drain_body(self):
+        """Read (and drop) a POST body we are refusing. Windows turns 'close a socket with unread bytes' into a
+        TCP reset, and that reset can reach the client before our 403/415 does, so the answer looks like a dropped
+        connection (the security_guard test caught it as WinError 10053). Two limits keep a hostile client from
+        parking this thread: at most 2.1 MB is read, and a silent sender is given up on after 2 s."""
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = 0
+        n = min(max(n, 0), 2_100_000)
+        previous = self.connection.gettimeout()
+        try:
+            self.connection.settimeout(2.0)
+            while n > 0:
+                chunk = self.rfile.read(min(n, 65536))
+                if not chunk:
+                    break
+                n -= len(chunk)
+        except OSError:   # timed out or the client walked away: answer anyway, and let close handle the rest
+            pass
+        finally:
+            try:
+                self.connection.settimeout(previous)
+            except OSError:
+                pass
+
+    def _refuse(self, obj, code):
+        self._drain_body()
+        return self._json(obj, code)
+
     def do_POST(self):
         """Only /api/restart (Restart button), /api/layouts/* (saved layouts) and the private extension's routes.
         Same-origin JSON only, so another web page open in the browser cannot act through this local server."""
         allowed = ("/api/restart", "/api/layouts/") + (tuple(PRIV.post_prefixes()) if PRIV and hasattr(PRIV, "post_prefixes") else ())
-        if not self.path.startswith(allowed):
-            return self._json({"error": "not found"}, 404)
-        origin = self.headers.get("Origin", "")
-        if origin and origin not in (f"http://localhost:{HTTP_PORT}", f"http://127.0.0.1:{HTTP_PORT}"):
-            return self._json({"error": "forbidden origin"}, 403)
-        if "application/json" not in self.headers.get("Content-Type", ""):
-            return self._json({"error": "JSON only"}, 415)
         n = int(self.headers.get("Content-Length") or 0)
+        if not self.path.startswith(allowed):
+            return self._refuse({"error": "not found"}, 404)
+        origin = self.headers.get("Origin", "")
+        if not origin_allowed(origin):
+            logbus.ev("server", "warn", f"blocked POST {self.path} from Origin {origin!r}", every=10)
+            return self._refuse({"error": "forbidden origin"}, 403)
+        if "application/json" not in self.headers.get("Content-Type", ""):
+            return self._refuse({"error": "JSON only"}, 415)
         if n > (2_100_000 if self.path.startswith("/api/layouts/") else 300000):
-            return self._json({"error": "too large"}, 413)
+            return self._refuse({"error": "too large"}, 413)
         body = self.rfile.read(n)
         if self.path.startswith("/api/layouts/"):
             code, obj = layouts_store.handle_post(self.path, body)
@@ -1418,6 +1512,12 @@ class LabHandler(SimpleHTTPRequestHandler):
         pass
 
 class HubHTTPServer(ThreadingHTTPServer):
+    # One page load opens a dozen connections at once (scripts, icons, /api/*). socketserver's stock queue of 5
+    # makes Windows refuse the overflow, and the browser then reports a failed script load against a healthy
+    # server ("renderPine is not defined" was the visible symptom). Give the accept queue room for a burst.
+    request_queue_size = 128
+    daemon_threads = True
+
     def handle_error(self, request, client_address):
         """A closed browser tab is not an error; anything else keeps its traceback."""
         import traceback
@@ -1458,7 +1558,12 @@ async def main():
         threading.Thread(target=arm_symbols_loop, daemon=True).start()
         if REMOTE_TUNNEL:
             threading.Thread(target=arm_tunnel_loop, daemon=True).start()
-    print(f"Clock offset vs time.windows.com: {measure_clock_offset():+.0f} ms (corrected in lag numbers)", flush=True)
+    # The clock probe can sit on a timeout for seconds (blocked NTP port, offline DNS). Run it off the start-up
+    # path: everything below is a thread start, so the WebSocket port gets bound right away and a page opened
+    # just after launch finds a live feed instead of a refused connection.
+    threading.Thread(target=lambda: print(
+        f"Clock offset vs time.windows.com: {measure_clock_offset():+.0f} ms (corrected in lag numbers)",
+        flush=True), daemon=True).start()
     threading.Thread(target=deriv_symbols_loop, daemon=True).start()
     if BYBIT_ON:   # BYBIT=0 in .env: skip the retries that spam the log when the feed is unreachable
         threading.Thread(target=bybit_symbols_loop, daemon=True).start()
@@ -1471,7 +1576,7 @@ async def main():
     if PRIV and hasattr(PRIV, "start"):
         PRIV.start(globals())
     print(f"TradeX: open http://localhost:{HTTP_PORT}/  (data on ws://localhost:{WS_PORT})", flush=True)
-    async with websockets.serve(handler, "127.0.0.1", WS_PORT, max_size=None):
+    async with websockets.serve(handler, "127.0.0.1", WS_PORT, max_size=None, process_request=ws_guard):
         await asyncio.Future()
 
 if __name__ == "__main__":
