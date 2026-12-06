@@ -176,6 +176,16 @@ Baostock 与新浪同为不复权口径（同一根 15 分钟线 OHLC/成交量�
   Windows 下带着未读字节关 socket 会发 TCP reset，可能抢在 403 前面到客户端，看起来像"连接被中断"
   （测试里表现为 WinError 10053）。测试：`.venv/Scripts/python.exe hub/tests/security_guard.py`
   （41 项，自己起一个 8870/8865 的临时实例，不动正在运行的 8770）。
+- **运行数据在代码树之外**（2026-12-06）：`bars.db`（深历史库）、`layouts.json`、`sources.json`、`sina_cn_symbols.json`
+  都写到 `TRADEX_DATA` 指的目录，本机是 `D:\ccproject\tradex\runtime-data`（`.env` 里那一行）。原因是
+  `git clean -xdf` 会连被忽略的文件一起删——`data/`、`hub/user_data/` 里的东西一删就是几个月攒下来的历史。
+  `bars_store` / `layouts_store` / `hub/feeds` 都只认这一个变量，所以搬家不用改代码，删掉代码目录重克隆也不丢数据。
+  `.env` 仍留在代码目录里（被 `.gitignore` 忽略、不进版本库，里面可能有密钥），是唯一需要自己另存一份的东西。
+- **两个小脚本**：`scripts/dev_restart.cmd` 改完 `hub/server.py` 后一键重启（按端口找 PID → kill → 等 2 秒让
+  SQLite 收 WAL → 重新起；页面不用管，自己重连）。`scripts/dev_sandbox.cmd` 起第二份实例跑实验：
+  8870/8865 + `runtime-data-sandbox`，跟真盘（8770 + `runtime-data`）各自一套数据和日志，互不污染；
+  新东西改好了再 `dev_restart` 嫁回真盘。页面上的 WS 端口是从 `/api/symbols` 的 `ws_port` 拿的，所以两份
+  同时跑也不会串端口。
 
 ---
 
