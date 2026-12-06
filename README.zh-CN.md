@@ -99,6 +99,10 @@ Baostock 与新浪同为不复权口径（同一根 15 分钟线 OHLC/成交量�
   面板顶部会写清楚这次用的是多少根、以及 `prices: raw`（原始价，不做拆股/分红/换月复权）。
 - **样本诚实性**：报告除了「K 线太少（< 500 根）」之外，还会在**已平仓交易 < 30 笔**时提示
   「too few to tell an edge from luck」——样本量真正取决于交易笔数，不是 K 线根数。
+- **重绘 / 未来函数检查**：报告顶部按源码逐行列出风险项——`lookahead_on`、负 `offset`、
+  `calc_on_every_tick`、`barstate.isrealtime`、`ta.pivot*` 的确认延迟、`request.security` 的 HTF 对齐
+  ——带行号和 high / medium / info 三级（high 用错误色）。注释里提到这些词不会误报。
+  规则表是 `hub.html` 的 `BT_REPAINT_RULES`（正则），`Check` 按钮也会在结果里带上条数。
 - 测试：`node hub/tests/strategy_report.mjs`（props 映射、报告数学、四页内容、告警、深度文案、CSV）+
   `.venv/Scripts/python.exe hub/tests/headless_strategy.py`（真浏览器里点面板跑一次回测，
   并验证 2% 佣金确实让净利下降、坏脚本不留图例）。

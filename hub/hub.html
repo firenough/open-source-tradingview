@@ -622,6 +622,51 @@ function btScriptProblem(src) {
   const code = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("//"));
   return code.length ? "" : "The script has no statements (it is only comments). Add a plot() or strategy() line.";
 }
+// Repaint / look-ahead check, run on the script before its numbers are trusted. Adapted from the audit list in the
+// tv-indicator-to-strategy skill (MIT): these are the ways a Pine script can look right on the chart and still be
+// untradeable. The panel names them in the report instead of leaving the reader to spot them. Each rule is a plain
+// regex over code lines (a `//` comment that merely mentions lookahead is not a lookahead), so it can be read,
+// argued about and unit-tested.
+const BT_REPAINT_RULES = [
+  { level: "high", rule: "lookahead",
+    re: /\blookahead_on\b|\blookahead\s*=\s*barmerge\.lookahead_on\b/,
+    msg: "lookahead on: the script reads values that did not exist yet on that bar, so its history is optimistic" },
+  { level: "high", rule: "negative-offset",
+    re: /\boffset\s*=\s*-\s*\d/,
+    msg: "negative offset: a plot or fill is shifted into the past, and anything read from it decides with future bars" },
+  { level: "medium", rule: "calc-on-every-tick",
+    re: /\bcalc_on_every_tick\s*=\s*true\b/,
+    msg: "calc_on_every_tick: the script is evaluated intrabar, so its fills and its repaint differ from a bar-close run" },
+  { level: "medium", rule: "barstate-realtime",
+    re: /\bbarstate\.(isrealtime|isnew|islastconfirmedhistory)\b/,
+    msg: "barstate in the logic: the branch is taken on the live bar only, so the chart and a backtest disagree" },
+  { level: "medium", rule: "pivot-confirmation",
+    re: /\bta\.pivot(high|low)\s*\(/,
+    msg: "ta.pivot* confirms several bars after the pivot: an already-closed signal is fine, drawing or trading it on the pivot bar repaints" },
+  { level: "info", rule: "request-security",
+    re: /\brequest\.security\s*\(/,
+    msg: "request.security: the higher timeframe value must be read with lookahead off; check the HTF bar is complete when the lower timeframe decides" },
+];
+// -> [{ line, level: high|medium|info, rule, msg }]. One finding per rule per line, so a loop over the rules and a
+// line report reads the same way as the source.
+function btRepaintFindings(src) {
+  const out = [];
+  const lines = String(src == null ? "" : src).split(/\r?\n/);
+  lines.forEach((line, i) => {
+    const code = line.replace(/\/\/.*$/, "");       // drop the comment, keep the code
+    if (!code.trim()) return;
+    BT_REPAINT_RULES.forEach((r) => {
+      if (r.re.test(code)) out.push({ line: i + 1, level: r.level, rule: r.rule, msg: r.msg });
+    });
+  });
+  return out;
+}
+// Renders those findings for the report: the high ones in the error colour, the rest dimmed, each with its line so a
+// reader can jump to the rule that made a number look too good.
+function repaintNotes() {
+  return btRepaintFindings(btSrcNow()).map((f) => `<div class="st-note${f.level === "high" ? "" : " soft"}">`
+    + `repaint check (line ${f.line}, ${f.level}): ${esc(f.msg)}</div>`).join("");
+}
 async function btRun() {
   if (BT_BUSY) return;
   const src = btSrcNow();
@@ -711,8 +756,8 @@ function btReport() {
   // A long series with few trades is the same problem from the other side: the sample size that matters here is
   // the number of closed trades, not the number of candles around them.
   if (f.closed.length && f.closed.length < 30) warn.push(`Only ${btInt(f.closed.length)} closed trade${f.closed.length === 1 ? "" : "s"}: too few to tell an edge from luck.`);
-  const notes = warn.map((x) => `<div class="st-note soft">${esc(x)}</div>`).join("");
-
+  const notes = warn.map((x) => `<div class="st-note soft">${esc(x)}</div>`).join("")
+    + repaintNotes();
   const tabs = [["overview", "Overview"], ["performance", "Performance"], ["trades", `Trades (${f.closed.length})`], ["risk", "Risk"]];
   const bar = `<div class="st-tabbar"><div class="tabs" style="flex:1">${tabs.map(([k, n]) => `<button data-tab="${k}" class="${BT_TAB === k ? "on" : ""}">${n}</button>`).join("")}</div>`
     + (BT_TAB === "trades" ? `<button class="btn" id="btCsv" style="margin:0 8px 0 0">CSV</button>` : "") + `</div>`;
@@ -794,8 +839,9 @@ function renderStrategy() {
     const r = await ask("bt:validate", { source: btSrcNow(), opts: BT.override ? { props: btProps() } : {} }, 120000);
     BT_BUSY = false;
     // A successful check is a note, not a red failure: same box, neutral colour.
+    const rp = btRepaintFindings(btSrcNow());
     BTR = r && r.ok
-      ? { ok: false, notice: true, error: `Compiles clean: ${r.kind || "script"} "${r.title || btSrcName()}" in ${r.ms || 0} ms${(r.warnings || []).length ? ", " + r.warnings.length + " warning(s)" : ""}` }
+      ? { ok: false, notice: true, error: `Compiles clean: ${r.kind || "script"} "${r.title || btSrcName()}" in ${r.ms || 0} ms${(r.warnings || []).length ? ", " + r.warnings.length + " warning(s)" : ""}${rp.length ? `, ${rp.length} repaint finding(s)` : ""}` }
       : { ok: false, error: (r && r.error) || "no answer" };
     renderStrategy();
   };

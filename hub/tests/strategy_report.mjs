@@ -30,9 +30,10 @@ const api = new Function(
   "localStorage", "document", "Blob", "URL", "ED", "MINE", "$", "st", "ask", "esc", "setTimeout",
   code + `
   return {
-    btProps, btFacts, btKv, btReport, btMetaHtml, btCsv, BT, btDepthText, btScriptProblem,
+    btProps, btFacts, btKv, btReport, btMetaHtml, btCsv, BT, btDepthText, btScriptProblem, btRepaintFindings, BT_REPAINT_RULES,
     setBTR: (x) => { BTR = x; }, getBTR: () => BTR,
     setBT: (o) => Object.assign(BT, o), setSRC: (s) => { BT_SRC = s; }, setTAB: (t) => { BT_TAB = t; },
+    setEDSource: (s) => { ED.source = s; },
     srcNow: btSrcNow, srcName: btSrcName,
   };`,
 )(
@@ -195,5 +196,69 @@ ok("a real script passes", api.btScriptProblem('//@version=5\n// a note\nstrateg
 ok("CRLF scripts pass too", api.btScriptProblem('//@version=5\r\nplot(close)\r\n') === "");
 ok("a line with code before a comment passes", api.btScriptProblem("plot(close) // trailing note") === "");
 
-console.log(fails.length ? "FAIL:\n  " + fails.join("\n  ") : "PASS (props, report maths, tabs, warnings, depth, script guard, CSV)");
+// --- 11. Repaint / look-ahead check ----------------------------------------------------------------------
+// These are the ways a Pine script looks fine on a chart and is still untradeable. The rules are plain regexes so
+// the test can be exact: a rule fires on code, not on a comment that happens to mention it.
+const cleanScript = [
+  "//@version=6",
+  'strategy("Clean", overlay=true, initial_capital=100000, pyramiding=0)',
+  "fast = ta.sma(close, 9)",
+  "slow = ta.sma(close, 21)",
+  "if ta.crossover(fast, slow)",
+  '    strategy.entry("L", strategy.long, 1)',
+  "if ta.crossunder(fast, slow)",
+  '    strategy.close("L")',
+].join("\n");
+ok("a clean strategy has no findings", api.btRepaintFindings(cleanScript).length === 0,
+  JSON.stringify(api.btRepaintFindings(cleanScript)));
+
+const lookahead = '//@version=6\nhtf = request.security(syminfo.tickerid, "D", close, lookahead=barmerge.lookahead_on)\nplot(htf)';
+const rpLook = api.btRepaintFindings(lookahead).filter((f) => f.level === "high");
+ok("lookahead_on is a high finding", rpLook.length === 1 && rpLook[0].rule === "lookahead",
+  JSON.stringify(api.btRepaintFindings(lookahead)));
+ok("...and it reports the line it is on", rpLook[0] && rpLook[0].line === 2, String(rpLook[0] && rpLook[0].line));
+
+const off = api.btRepaintFindings('//@version=6\nplot(close, offset = -3)');
+ok("a negative offset is high", off.length === 1 && off[0].rule === "negative-offset" && off[0].level === "high",
+  JSON.stringify(off));
+ok("a positive offset is not a finding", api.btRepaintFindings("plot(close, offset=3)").length === 0);
+
+const tick = api.btRepaintFindings('strategy("x", calc_on_every_tick = true)\nplot(close)');
+ok("calc_on_every_tick is medium", tick.length === 1 && tick[0].rule === "calc-on-every-tick" && tick[0].level === "medium",
+  JSON.stringify(tick));
+
+const real = api.btRepaintFindings("x = barstate.isrealtime ? close : open\nplot(x)");
+ok("barstate.isrealtime is medium", real.some((f) => f.rule === "barstate-realtime"), JSON.stringify(real));
+ok("barstate.islast is deliberately not flagged",
+  api.btRepaintFindings("x = barstate.islast ? 1 : 0\nplot(x)").length === 0);
+
+const piv = api.btRepaintFindings("p = ta.pivothigh(high, 5, 5)\nplot(p)");
+ok("ta.pivothigh is medium (confirmation delay)", piv.length === 1 && piv[0].rule === "pivot-confirmation",
+  JSON.stringify(piv));
+
+const sec = api.btRepaintFindings('d = request.security(syminfo.tickerid, "D", close)\nplot(d)');
+ok("request.security is info, not high", sec.length === 1 && sec[0].level === "info" && sec[0].rule === "request-security",
+  JSON.stringify(sec));
+
+// A comment that talks about lookahead must not fire the rule.
+const commented = '//@version=6\n// we do NOT use lookahead_on here, and offset = -1 was removed\nplot(close)';
+ok("a comment mentioning the risk is not a finding", api.btRepaintFindings(commented).length === 0,
+  JSON.stringify(api.btRepaintFindings(commented)));
+
+// Several findings on one line are all kept, and every rule is reachable.
+ok("every rule can fire", api.BT_REPAINT_RULES.every((r) => typeof r.re === "object" && r.re.source && r.msg && r.level));
+const multi = api.btRepaintFindings('x = request.security(syminfo.tickerid, "D", close, lookahead=barmerge.lookahead_on)');
+ok("two findings on one line are both kept", multi.length === 2, JSON.stringify(multi));
+
+// The report shows them: one st-note per finding, with its line and severity, and nothing when the script is clean.
+api.setBTR({ ok: true, hasStrategy: true, strategy, stats: { ...strategy, netPnl: 10 }, trades: manyTrades,
+  equity: { base: 10000, points: [] }, warnings: [], range: { symbol: "SINA_MA0", tf: "M15", bars: 5000, days: 900 } });
+api.setSRC("__editor");
+api.setEDSource(lookahead);
+const rpReport = api.btReport();
+ok("report carries the repaint note", /repaint check \(line 2, high\)/.test(rpReport), rpReport.slice(0, 220));
+api.setEDSource(cleanScript);
+ok("a clean script adds no repaint note", !/repaint check/.test(api.btReport()));
+
+console.log(fails.length ? "FAIL:\n  " + fails.join("\n  ") : "PASS (props, report maths, tabs, warnings, depth, script guard, repaint, CSV)");
 process.exit(fails.length ? 1 : 0);
