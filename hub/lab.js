@@ -162,10 +162,18 @@ window.addEventListener("message", (e) => {
     if (!fn) answer({ ok: false, error: "Backtests need the Vela engine (switch the engine above)" });
     else fn(e.data.source, e.data.opts).then(answer, (err) => answer({ ok: false, error: String((err && err.message) || err) }));
   }
+  // Deep-history backtest: ask the chart to page in up to N bars (local store ∪ feed) before the run.
+  if (e.data.cmd === "bt:depth") {
+    if (!labChart.setDepth) answer({ ok: false, error: "Data depth needs the Vela engine (switch the engine above)" });
+    else labChart.setDepth(e.data.bars).then(answer, (err) => answer({ ok: false, error: String((err && err.message) || err) }));
+  }
   if (e.data.cmd === "bt:range") answer({ ok: true, range: labChart.dataRange ? labChart.dataRange() : null });
   // Bar Replay (2026-12-05): Vela's own reveal queue (chart.replay) is the engine for this panel. One command per
   // control, because the panel is driven by hand and every step has to be acknowledged with the new cursor.
   if (e.data.cmd === "replay:bounds") answer(labChart.replayBounds ? { ok: true, bounds: labChart.replayBounds() }
+    : { ok: false, error: "Bar Replay needs the Vela engine (switch the engine above)" });
+  // Bar times, so the panel can turn "last 200 bars" into a real bar instead of 200 x the timeframe of wall clock.
+  if (e.data.cmd === "replay:times") answer(labChart.replayTimes ? { ok: true, times: labChart.replayTimes() }
     : { ok: false, error: "Bar Replay needs the Vela engine (switch the engine above)" });
   if (e.data.cmd === "replay:state") answer(labChart.replayState ? labChart.replayState() : { ok: false, error: "Replay needs the Vela engine (switch the engine above)" });
   if (e.data.cmd === "replay:load") {

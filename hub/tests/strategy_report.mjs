@@ -30,7 +30,7 @@ const api = new Function(
   "localStorage", "document", "Blob", "URL", "ED", "MINE", "$", "st", "ask", "esc", "setTimeout",
   code + `
   return {
-    btProps, btFacts, btKv, btReport, btMetaHtml, btCsv, BT,
+    btProps, btFacts, btKv, btReport, btMetaHtml, btCsv, BT, btDepthText, btScriptProblem,
     setBTR: (x) => { BTR = x; }, getBTR: () => BTR,
     setBT: (o) => Object.assign(BT, o), setSRC: (s) => { BT_SRC = s; }, setTAB: (t) => { BT_TAB = t; },
     srcNow: btSrcNow, srcName: btSrcName,
@@ -156,5 +156,44 @@ ok("CSV times are ISO", (lines[1] || "").includes("1970-01-01T00:00:00.000Z"), l
 ok("CSV keeps the open trade blank", /^short,1,1970-01-01T02:00:00\.000Z,110,,,,,$/.test(lines[2] || ""), lines[2]);
 ok("CSV never writes undefined/NaN", !/undefined|NaN/.test(csv || ""), (csv || "").slice(0, 80));
 
-console.log(fails.length ? "FAIL:\n  " + fails.join("\n  ") : "PASS (props, report maths, tabs, warnings, CSV)");
+// --- 9. Data depth + the two honesty notes ---------------------------------------------------------------
+// The depth control asks the chart to page in more history before the run; the meta line has to say how much it
+// asked for and that the prices are raw, or a five-year result reads like it came from adjusted data.
+api.setBT({ depth: 0 });
+ok("no depth note for the chart's own history", api.btDepthText() === "", api.btDepthText());
+ok("meta names the raw price basis", /prices: raw/.test(api.btMetaHtml()), api.btMetaHtml().slice(-120));
+api.setBT({ depth: 25000 });
+ok("depth note names the bar count", api.btDepthText() === "up to 25,000 bars", api.btDepthText());
+api.setBT({ depth: 200000 });
+ok("the local-DB depth says so", /local DB/.test(api.btDepthText()), api.btDepthText());
+ok("meta carries the depth too", /depth: up to 200,000 bars/.test(api.btMetaHtml()), api.btMetaHtml().slice(-90));
+api.setBT({ depth: 0 });
+
+// Sample size that matters is the number of closed trades, not the number of candles around them.
+api.setTAB("overview");
+ok("few trades warns even on a five-year series", /too few to tell an edge from luck/.test(api.btReport()));
+const manyTrades = Array.from({ length: 40 }, (_, i) => ({
+  side: "long", qty: 1, open: false,
+  entry: { time: i * H, price: 100 }, exit: { time: (i + 1) * H, price: 101 },
+  pnl: i % 2 ? 10 : -8, commission: 1,
+}));
+api.setBTR({ ok: true, hasStrategy: true, strategy, stats: { ...strategy, netPnl: 40 }, trades: manyTrades,
+  equity: { base: 10000, points: [] }, warnings: [], range: { symbol: "SINA_MA0", tf: "M15", bars: 22944, days: 2165 } });
+ok("no few-trades warning at 40 trades", !/too few to tell an edge from luck/.test(api.btReport()));
+
+// --- 10. A script with no statements is refused before the engine sees it --------------------------------
+// The engine starts on a comments-only script and never reports a run, so the panel used to sit on "Running …"
+// until the timeout. The check is cheap and deliberately literal: any line that is not a `//` comment counts.
+ok("empty source is refused", /is empty/.test(api.btScriptProblem("")), api.btScriptProblem(""));
+ok("whitespace is refused", /is empty/.test(api.btScriptProblem("  \n\t\n")), api.btScriptProblem("  \n\t"));
+ok("comments only is refused", /no statements/.test(api.btScriptProblem("// just a note\n\n// and another")),
+  api.btScriptProblem("// just a note\n\n// and another"));
+ok("the version pragma alone is not code", /no statements/.test(api.btScriptProblem("//@version=5")),
+  api.btScriptProblem("//@version=5"));
+ok("a real script passes", api.btScriptProblem('//@version=5\n// a note\nstrategy("S")\nplot(close)') === "",
+  api.btScriptProblem('//@version=5\n// a note\nstrategy("S")\nplot(close)'));
+ok("CRLF scripts pass too", api.btScriptProblem('//@version=5\r\nplot(close)\r\n') === "");
+ok("a line with code before a comment passes", api.btScriptProblem("plot(close) // trailing note") === "");
+
+console.log(fails.length ? "FAIL:\n  " + fails.join("\n  ") : "PASS (props, report maths, tabs, warnings, depth, script guard, CSV)");
 process.exit(fails.length ? 1 : 0);

@@ -33,6 +33,7 @@ const api = new Function(
     rpSrcNow, rpSrcName, btProps, btTime, btNum, btInt,
     setState: (s) => { RPX.state = s; }, setRun: (r) => { RPX.run = r; }, setActive: (a) => { RPX.active = a; },
     setBounds: (b) => { RPX.bounds = b; }, setRange: (r) => { RPX.range = r; }, setTotal: (n) => { RPX.total = n; },
+    setTimes: (t) => { RPX.times = t; }, getTimes: () => RPX.times, setFrom: (v) => { RPX.from = v; },
     setErr: (e) => { RPX.err = e; }, setEnded: (e) => { RPX.ended = e; },
     setBT: (o) => Object.assign(BT, o), setRP: (o) => Object.assign(RP, o),
     getRange: () => BT_RANGE,
@@ -70,6 +71,37 @@ ok("never starts before the first bar", api.rpFromFor(bounds, 900000, 100000) ==
 ok("always leaves one bar to reveal", api.rpFromFor(bounds, 900000, 0) === bounds.last - 900000);
 ok("no bounds -> 0", api.rpFromFor(null, 900000, 200) === 0);
 
+// --- 2b. Session markets: "N bars" must mean N BARS, not N x the period on a wall clock ------------------
+// An A-share day is four trading hours, so 200 M15 bars span ~9 calendar days and nights and weekends are not
+// bars. The old (wall-clock) maths picked a start only ~40 bars before the end while the panel printed "200 bars
+// to reveal". The fix maps the count onto the real bar times; without them it still falls back to the old maths,
+// which is why the fallback cases above keep working unchanged.
+const sessionTimes = [];
+{
+  const DAY = Date.UTC(2025, 0, 6, 1, 30);            // 09:30 +08:00, a Monday
+  for (let d = 0; d < 400; d++) {                      // 26 trading minutes a day is not realistic,
+    const day = DAY + d * 86400000;                    // but 16 x 15 min = one A-share session is
+    for (let b = 0; b < 16; b++) sessionTimes.push(day + b * 900000);
+  }
+}
+const sBounds = { first: sessionTimes[0], last: sessionTimes[sessionTimes.length - 1] };
+const exact200 = sessionTimes[sessionTimes.length - 201];
+ok("Last 200 on a session market lands on the 200th bar (not 50 wall-clock hours)",
+  api.rpFromFor(sBounds, 900000, 200, sessionTimes) === exact200,
+  new Date(api.rpFromFor(sBounds, 900000, 200, sessionTimes)).toISOString() + " vs " + new Date(exact200).toISOString());
+ok("counting that start back gives exactly 200",
+  api.rpBackBars(sBounds, 900000, exact200, sessionTimes) === 200, String(api.rpBackBars(sBounds, 900000, exact200, sessionTimes)));
+ok("the wall-clock fallback is still available and still approximate",
+  api.rpFromFor(sBounds, 900000, 200) === sBounds.last - 200 * 900000 && api.rpBackBars(sBounds, 900000, exact200) !== 200);
+ok("times never start before the first bar", api.rpFromFor(sBounds, 900000, 100000, sessionTimes) === sessionTimes[0]);
+ok("times always leave one bar to reveal", api.rpFromFor(sBounds, 900000, 0, sessionTimes) === sessionTimes[sessionTimes.length - 2]);
+api.setTimes(sessionTimes);
+api.setBounds(sBounds); api.setRP({ back: 200 }); api.setActive(false); api.setState(null);
+const sPick = api.rpStartHtml();
+ok("picker says 200 bars to reveal on a session market", sPick.includes("200 bars to reveal"), sPick.match(/\d+ bars to reveal/)?.[0]);
+ok("slider ends at the second-to-last BAR", sPick.includes(`max="${sessionTimes[sessionTimes.length - 2]}"`), sPick.match(/max="\d+"/)?.[0]);
+api.setTimes(null);
+
 // --- 3. Header / meta -----------------------------------------------------------------------------------
 api.setRange({ symbol: "SINA_MA0", tf: "M15", bars: 10000, from: bounds.first, to: bounds.last, days: 41 });
 api.setBT({ override: true, capital: 100000 });
@@ -81,7 +113,7 @@ ok("script's own fills when override is off", /the script's own strategy\(\)/.te
 api.setBT({ override: true });
 
 // --- 4. Start picker ------------------------------------------------------------------------------------
-api.setBounds(bounds); api.setRP({ back: 200 }); api.setState(null); api.setActive(false);
+api.setBounds(bounds); api.setRP({ back: 200 }); api.setState(null); api.setActive(false); api.setFrom(0);
 const pick = api.rpStartHtml();
 ok("picker shows the chosen start", pick.includes("2023-11-14") || /rpFrom/.test(pick), pick.slice(0, 160));
 ok("picker has a slider over the series", /type="range"/.test(pick) && pick.includes(`step="900000"`));

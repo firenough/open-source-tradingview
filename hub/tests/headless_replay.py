@@ -148,13 +148,30 @@ async def main():
         await s.eval("document.querySelector('[data-panel=replay]').click()")
         check("panel has a start point on the series", await s.until("!!document.querySelector('#rpSlider')", True, tries=25))
         meta = (await s.eval("document.querySelector('#rpMeta').textContent")) or ""
-        check("header names the market", "bars" in meta and "M15" in meta, meta[:80])
+        # Which market the shell opens on depends on its saved state, so read it instead of assuming one: the
+        # checks below are about the panel following the chart, not about a particular default.
+        # `ws` is a page-level binding inside the frame, not a window property: ask that frame to evaluate.
+        market = json.loads(await s.eval(
+            "document.getElementById('frame').contentWindow.eval('JSON.stringify(ws.chart.market)')"))
+        symbol = str(market.get("symbol", "")).replace("lab:", "").split(";")[0]
+        tf_ms = {"1": 60000, "5": 300000, "15": 900000, "30": 1800000, "60": 3600000, "240": 14400000, "1D": 86400000}
+        expected_ms = tf_ms.get(str(market.get("timeframe")), 60000)
+        check("header names the market", symbol in meta and "bars" in meta, meta[:80])
         step_ms = await s.eval("+document.querySelector('#rpSlider').step")
-        check("slider steps one bar of this timeframe", step_ms == 900000, str(step_ms))
+        check("slider steps one bar of this timeframe", step_ms == expected_ms, f"{step_ms} vs {expected_ms}")
         check("the saved script is preselected", await s.eval("document.querySelector('#dock .st-bar select').value") == "rp1")
 
         bars_before = await s.eval("document.getElementById('frame').contentWindow.labChart.barCount()")
-        check("full history before the replay", bars_before == 10000, str(bars_before))
+        # How many bars a market has depends on its own depth (and on the local store), so assert that there is a
+        # real series and that Stop gives exactly this one back — not a particular number.
+        check("a real series before the replay", bars_before >= 1000, str(bars_before))
+
+        # --- Presets mean BARS, not "N x the timeframe" (2026-12-05) ------------------------------------
+        # This market trades in sessions, so a wall-clock window of 200 x 15 min covered far fewer bars than it
+        # claimed. The panel now maps the count onto real bar times; the engine's `remaining` is the proof.
+        await s.eval("document.querySelector('[data-back=\"200\"]').click()")
+        picked = (await s.eval("document.querySelector('#rpBack').textContent")) or ""
+        check("Last 200 says 200 bars to reveal", "200 bars to reveal" in picked, picked)
 
         # --- Start ---------------------------------------------------------------------------------------
         await s.eval("document.querySelector('#dock .st-bar button.primary').click()")
@@ -166,6 +183,7 @@ async def main():
             "document.getElementById('frame').contentWindow.labChart.onChart().some((x) => /^rp:/.test(x.id))") is True)
         total_left = left_of(st["read"])
         check("a queue of bars to reveal", total_left > 20, str(total_left))
+        check("the queue is exactly the 200 bars the preset promised", total_left == 200, str(total_left))
 
         # --- One step ------------------------------------------------------------------------------------
         await s.until("'Strategy at' in document.querySelector('#rpRead').textContent", True, tries=20)
@@ -198,7 +216,7 @@ async def main():
         check("the picker is back after Stop", await s.until("!!document.querySelector('#rpSlider')", True, tries=25) is True)
         await asyncio.sleep(4)
         bars_after = await s.eval("document.getElementById('frame').contentWindow.labChart.barCount()")
-        check("the full history is back", bars_after == 10000, str(bars_after))
+        check("the full history is back", bars_after == bars_before, f"{bars_before} -> {bars_after}")
         check("the script left the chart", await s.eval(
             "document.getElementById('frame').contentWindow.labChart.onChart().some((x) => /^rp:/.test(x.id))") is False)
         ended = (await s.eval("document.querySelector('#rpRead').textContent")) or ""

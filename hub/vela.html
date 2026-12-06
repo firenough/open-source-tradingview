@@ -1,5 +1,5 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><title>TradeX - Vela engine</title>
+<html><head><meta charset="utf-8"><title>TradeX - Vela engine</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e8a33d'/%3E%3Cpath d='M9 9l14 14M23 9L9 23' stroke='%23161b21' stroke-width='4.5' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
   html,body{margin:0;height:100%;background:#0f161d;color:#d6dee5;font:13px system-ui,Segoe UI,sans-serif}
   #top{display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid #26333f;height:31px;box-sizing:border-box}
@@ -441,8 +441,24 @@ document.getElementById("auto").onclick = addCodeTrendline;
 // Plan 4.1: a backtest script must never stay on the chart, and a failing script must only report the error.
 // `opts` follows AddIndicatorOptions ({ inputs, props, title, id }).
 const bareSymbol = (s) => String(s || "").replace(/^lab:/, "").replace(/;.*$/, "");
+// The chart's own series is the truth: `orchestrator.rawBars` holds every page the chart paged in, and it is what
+// the engine backtests on. `lastBars` only mirrors the FIRST deep load (a paged-in `to` request does not replace
+// it), so reading the mirror reported "10 000 bars · 10 days" for a 22 960-bar five-year run. Replay truncates
+// rawBars, so inside a replay this range is the revealed prefix — which is what a report there should say.
+function seriesBars() {
+  try {
+    const o = ws.chart.orchestrator;
+    if (o && Array.isArray(o.rawBars) && o.rawBars.length) return o.rawBars;
+  } catch (_) {}
+  return lastBars || [];
+}
+// A run needs candles. `runScript` on a chart that has none never reports back (there is no first bar to compute),
+// so the panel sat on "Running …" until its timeout. Refuse it up front with something the panel can show.
+function barsGuardError() {
+  return seriesBars().length ? "" : "The chart has no candles yet: load a symbol first, then run the script.";
+}
 function dataRangeOf() {
-  const b = lastBars || [];
+  const b = seriesBars();
   const m = (() => { try { return ws.chart.market || {}; } catch (_) { return {}; } })();
   const from = b.length ? b[0].time : null, to = b.length ? b[b.length - 1].time : null;
   return {
@@ -504,6 +520,8 @@ function equityOf(strategy, trades) {
 let runSeq = 0;
 async function runOnce(source, opts, mode) {
   if (!source || !String(source).trim()) return { ok: false, error: "empty script" };
+  const noBars = barsGuardError();
+  if (noBars) return { ok: false, error: noBars };
   const o = Object.assign({}, opts || {});
   o.id = o.id || (mode === "backtest" ? "bt:" : "val:") + (runSeq++).toString(36) + ":" + Date.now().toString(36);
   const t0 = performance.now();
@@ -546,6 +564,32 @@ window.labChart = {
     catch (e) { return { ok: false, error: String(e && e.message || e) }; }
   },
   getSyncCrosshair: () => { try { return !!(ws.sync && ws.sync.get("crosshair")); } catch (_) { return false; } },
+  // Data depth for a backtest / replay. The chart pages history in from /api/bars (local store ∪ feed) up to this
+  // many bars, exactly like its own "Bars to fetch" setting, and keeps its indicators. Resolves with the count it
+  // actually ended up with, which is what the run will use — asking for 200 000 only gets what exists.
+  setDepth: async (bars) => {
+    const asked = Math.max(100, Math.min(500000, Math.round(+bars) || 0));
+    try {
+      ws.chart.setMarket(Object.assign({}, ws.chart.market, { bars: asked }));
+      // Do NOT await orchestrator.historyCompletePromise: it can stay pending for ever when no new history cycle
+      // starts, which left the Tester "Running …" with the depth loaded but the run never issued. Settle on the
+      // bar count instead: it stops moving when the paging is done.
+      const t0 = Date.now();
+      const start = seriesBars().length;
+      let last = start, stable = 0;
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 250));
+        const count = seriesBars().length;
+        if (count !== last) { last = count; stable = 0; continue; }
+        stable++;
+        const moved = count !== start;
+        if (stable >= 3 && moved) break;                            // it grew, then stopped: done
+        if (!moved && Date.now() - t0 > 25000) break;               // nothing arrived: run on what exists
+        if (Date.now() - t0 > 180000) break;                        // hard cap
+      }
+      return { ok: true, asked, bars: seriesBars().length };
+    } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+  },
   applyTheme,
   // Add a Pine Script indicator to the active chart. Resolves {ok, id, error}.
   removePine: (id) => {
@@ -595,6 +639,12 @@ window.labChart = {
   // The script is left on the chart on purpose: the replay queue re-runs it on every revealed bar, so its strategy
   // state IS the readout. replayUnload() takes it off again (Stop does that for the panel).
   replayBounds: () => { try { return ws.chart.replay.bounds; } catch (_) { return null; } },
+  // Bar times of the series the replay queue walks. The panel needs them because "200 bars" is not
+  // "200 x the timeframe" on a session market: an A-share day is four trading hours, so a wall-clock window
+  // covers a fraction of the bars it claims. One array per panel open; 23 000 numbers is a few hundred KB locally.
+  replayTimes: () => {
+    try { return seriesBars().map((b) => b.time); } catch (_) { return []; }
+  },
   replayState: () => replaySnap(),
   replayLoad: async (source, opts) => {
     if (!source || !String(source).trim()) return { ok: false, error: "empty script" };
@@ -650,7 +700,7 @@ window.labChart = {
   drawingCount: () => { try { return ws.chart.drawings.all().length; } catch (_) { return -1; } },
   getDoc, applyDoc,
   drawingsNow: () => { try { return ws.chart.drawings.toJSON().drawings.map((x) => ({ id: x.id, type: x.type, anchors: (x.anchors || []).map((a) => ({ time: a.time, price: a.price })) })); } catch (_) { return []; } },
-  barCount: () => lastBars.length,
+  barCount: () => seriesBars().length,   // the engine's series, not the mirror (see seriesBars, and the replay queue)
 };
 </script>
 </body></html>

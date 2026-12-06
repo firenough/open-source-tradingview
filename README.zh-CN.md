@@ -93,7 +93,13 @@ Baostock 与新浪同为不复权口径（同一根 15 分钟线 OHLC/成交量�
   方便丢进 Excel 或 pandas。
 - **不留在图上**：回测脚本跑完即 `remove()`，失败只在面板报错，不会留一个死图例。单次回测；
   多品种批量 / 参数扫描仍未做（见 `docs/PINE_STRATEGY_PLAN.md` §7）。
-- 测试：`node hub/tests/strategy_report.mjs`（props 映射、报告数学、四页内容、告警、CSV）+
+- **数据深度（Data depth）**：`Chart's loaded history`（默认，用图上现有 K 线）/ 5,000 / 10,000 / 25,000 /
+  `Local DB (all it has)`。选后者会先把 `/api/bars` 能给的**本地库 ∪ 线上**历史全部装进图表（实测
+  `SINAC_sh600519 M15` 一次拿到 **22,960 根 / 2021-01 至 2026-12**，5.9 年），再跑回测；指标不会被冲掉。
+  面板顶部会写清楚这次用的是多少根、以及 `prices: raw`（原始价，不做拆股/分红/换月复权）。
+- **样本诚实性**：报告除了「K 线太少（< 500 根）」之外，还会在**已平仓交易 < 30 笔**时提示
+  「too few to tell an edge from luck」——样本量真正取决于交易笔数，不是 K 线根数。
+- 测试：`node hub/tests/strategy_report.mjs`（props 映射、报告数学、四页内容、告警、深度文案、CSV）+
   `.venv/Scripts/python.exe hub/tests/headless_strategy.py`（真浏览器里点面板跑一次回测，
   并验证 2% 佣金确实让净利下降、坏脚本不留图例）。
 
@@ -137,16 +143,18 @@ Baostock 与新浪同为不复权口径（同一根 15 分钟线 OHLC/成交量�
   图上不留东西，历史恢复到 10 000 根。
 - **起点**：滑块按当前周期的**一根 K 线**步进（`M1/M5/M15/M30/H1/H4/D1` 直接查表，不用序列平均间隔——
   A 股/期货有午休和夜盘空档，用平均间隔会把一小时压成几个月），另有 `Last 50 / 200 / 500 / Middle / Whole history`
-  快捷键；至少留一根可揭示。
+  快捷键；至少留一根可揭示。**预设按真实根数取起点**（图表的 bar times，而不是「N × 周期」的墙钟外推）：
+  A 股 M15 上 `Last 200` 就是 200 根，早先按墙钟算只会揭示约 40 根。
 - **读数**：光标时间、已揭示/剩余根数、进度条；下方是引擎在该光标处的策略状态（持仓、权益、净利与百分比、
   浮动盈亏、最大回撤、已平仓笔数、胜/负）。播放时每 400 ms 向引擎要一次状态，因为“自动播放”不会回消息。
 - **播放/暂停/单步/停止 + 速度**（0.2 / 0.5 / 1 / 2 秒一根）。队列走完、切品种或按 Stop 时引擎会自己发
   `replay:end`，面板跟着收尾并把脚本撤下。
 - 成交假设沿用 Tester 面板（勾了 override 就作为 `props` 传进去）；非策略脚本（纯指标）也能回放，
   读数会说明它没有 `strategy()` 所以没有持仓可报。
-- 测试：`node hub/tests/replay_panel.mjs`（起止窗口夹取、周期步长、各状态下的读数与控件、脚本回退，45 项）+
+- 测试：`node hub/tests/replay_panel.mjs`（起止窗口夹取、周期步长、**时段市场下 Last N = N 根**、各状态下的
+  读数与控件、脚本回退，52 项）+ `node hub/tests/data_range.mjs`（报告/回放标题读引擎真实序列而不是 10k 镜像，10 项）+
   `.venv/Scripts/python.exe hub/tests/headless_replay.py`（真浏览器：起止、单步一根、光标前进、播放自动推进、
-  暂停不动、Stop 后 10 000 根回来且脚本不在图上）。
+  暂停不动、Last 200 的队列确实是 200 根、Stop 后历史回来且脚本不在图上）。
 
 > 无头测试的坑：`headless_replay.py` / `headless_lab_grid.py` 每次**新开一个标签页**、跑完自己关掉。
 > 同一个标签页被反复 `Page.navigate` 之后，Pine worker 会卡住——之后新加的脚本第一次 run 永远不来
@@ -159,6 +167,15 @@ Baostock 与新浪同为不复权口径（同一根 15 分钟线 OHLC/成交量�
   **bundle 本来就支持拖动**（写入 `transform: translate()`），所以这一层不要再叠加第二套拖拽，否则位移会翻倍。
 - `build/package.json`：`pinets` / `@luxalgo/vela-pinets` 依赖指向本地 fork（`file:` 协议）
 - `docs/PINE_STRATEGY_PLAN.md`：后续 Pine 诊断/测试器的规划笔记
+- **只准本机页面访问**（`hub/server.py`）：两个端口只监听 `127.0.0.1`，但“只有回环”不挡浏览器——你随手开着的
+  任何网页都能连 `127.0.0.1`，DNS rebinding 还能让公网域名解析到回环。所以 HTTP 在 `parse_request` 里校验
+  `Host`（`localhost` / `127.0.0.1` / `[::1]`，端口不限），WS 握手时同时校验 `Host` 和 `Origin`。
+  非本机页面/域名一律 403；**没有 `Origin` 的请求仍然放行**（curl、测试脚本、bridge 这类非浏览器客户端），
+  Host 照样查。POST 的 Origin 白名单与 GET/WS 共用同一套判断。别的主机名要放行就设
+  `HUB_ALLOWED_HOSTS`、`HUB_ALLOWED_ORIGINS`（逗号分隔）。被拒的 POST 会先把请求体读完再回 403——
+  Windows 下带着未读字节关 socket 会发 TCP reset，可能抢在 403 前面到客户端，看起来像"连接被中断"
+  （测试里表现为 WinError 10053）。测试：`.venv/Scripts/python.exe hub/tests/security_guard.py`
+  （41 项，自己起一个 8870/8865 的临时实例，不动正在运行的 8770）。
 
 ---
 
@@ -172,6 +189,12 @@ cd open-source-tradingview
 Windows 下双击 `start.bat`（自动创建 Python venv 并装依赖），浏览器打开 `http://localhost:8770/hub.html` 即可。
 
 - **只需 Python**，不需要 Node.js / npm——引擎在 `hub/vela.bundle.js` 里自包含
+- 启动脚本（`start.bat` / `start.sh` / 安装器生成的快捷方式）都通过 `scripts/open_when_ready.py`
+  等**两个端口都监听后**才开浏览器：冷启动时 HTTP 先起、WS 要晚几秒（时钟探测可能先超时），
+  先开页面会得到一个连不上行情的空图
+- 部署自检（对正在运行的实例，只读）：`.venv/Scripts/python.exe hub/tests/smoke_deploy.py`
+  ——两个端口、`/api/status` 各数据源、静态文件白名单（`.env`、源码、`.bak` 必须 404）、
+  `/api/bars` 返回蜡烛、WS 能收到历史、外部页面被拒，共 13 项
 - MT5 桥、数据源配置等按上游 README.md 的说明操作
 
 ## 三、重建引擎（改了引擎源码才需要）

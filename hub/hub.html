@@ -1,5 +1,5 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><title>TradeX</title>
+<html><head><meta charset="utf-8"><title>TradeX</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e8a33d'/%3E%3Cpath d='M9 9l14 14M23 9L9 23' stroke='%23161b21' stroke-width='4.5' stroke-linecap='round'/%3E%3C/svg%3E">
 <script src="theme.js"></script>
 <style>
   * { box-sizing: border-box }
@@ -546,7 +546,11 @@ function renderFeeds() {
 // mutable props (engine/pinets/src/Indicator/propsSchema.ts), so the fill assumptions travel as props through
 // labChart.backtest(source, {props}) instead of being baked into the script. A backtest is one-shot: the script
 // is removed from the chart by vela.html, so nothing is left behind.
-const BT_DEF = { capital: 100000, commType: "percent", commValue: 0.05, slippage: 1, pyramiding: 0, margin: 100, closeRule: "FIFO", onClose: false, override: true };
+const BT_DEF = { capital: 100000, commType: "percent", commValue: 0.05, slippage: 1, pyramiding: 0, margin: 100, closeRule: "FIFO", onClose: false, override: true, depth: 0 };
+// Data depth for a run. 0 = leave the chart alone; anything else pages that many bars in from /api/bars
+// (local store ∪ feed) first, so a backtest is not limited to the candles the screen happened to load.
+const BT_DEPTHS = [[0, "Chart's loaded history"], [5000, "5,000 bars"], [10000, "10,000 bars"],
+  [25000, "25,000 bars"], [200000, "Local DB (all it has)"]];
 let BT = Object.assign({}, BT_DEF);
 try { BT = Object.assign(BT, JSON.parse(localStorage.getItem("chartHubBT") || "{}")); } catch (_) {}
 const btSave = () => { try { localStorage.setItem("chartHubBT", JSON.stringify(BT)); } catch (_) {} };
@@ -584,7 +588,21 @@ function btMetaHtml() {
     ? `Fills: next bar open${BT.onClose ? " (or at bar close)" : ""} · commission ${BT.commType === "percent" ? btNum(+BT.commValue, 3) + "%" : btNum(+BT.commValue, 2) + " per " + (BT.commType === "cash_per_contract" ? "contract" : "order")}`
       + ` · slippage ${btInt(+BT.slippage)} tick${+BT.slippage === 1 ? "" : "s"} · margin ${btInt(+BT.margin)}% · pyramiding ${btInt(+BT.pyramiding)}`
     : `Fills: the script's own strategy() settings (commission, slippage and margin are not overridden)`;
-  return `<div class="st-meta">${line}<br>${a}</div>`;
+  // Prices are whatever the feed sent: /api/bars merges the local store with the feed and neither is adjusted, so a
+  // split, a dividend or a futures roll shows up as a jump in the series and the report has to say so.
+  return `<div class="st-meta">${line}<br>${a} · prices: raw (no split/dividend/roll adjustment)`
+    + (btDepthText() ? ` · depth: ${esc(btDepthText())}` : "") + `</div>`;
+}
+// The depth control's label, also shown in the meta line so a run says how much history it could see.
+function btDepthText() {
+  return +BT.depth > 0 ? (`up to ${btInt(+BT.depth)} bars` + (+BT.depth >= 200000 ? " (local DB)" : "")) : "";
+}
+// Page in the requested depth before a run. Returns an error string, or "" when there is nothing to do / it worked.
+async function btApplyDepth() {
+  if (!(+BT.depth > 0)) return "";
+  const d = await ask("bt:depth", { bars: +BT.depth }, 240000);
+  if (!d || !d.ok) return "Could not load the requested data depth: " + ((d && d.error) || "no answer from the chart");
+  return "";
 }
 function btPaintMeta() {
   const el = document.querySelector("#dock .st-meta");
@@ -595,15 +613,44 @@ async function btRange() {
   if (r && r.ok && r.range) { BT_RANGE = r.range; return r.range; }
   return null;
 }
+// A script that is only comments or blank lines has no statements: the engine starts and never reports a run, which
+// looked like a hang until the ask timeout. Catch it before the run, with a message that says what to do. Cheap
+// check on purpose — it only looks for a line that is not a `//` comment, which is all Pine uses.
+function btScriptProblem(src) {
+  const text = String(src == null ? "" : src);
+  if (!text.trim()) return "The script is empty.";
+  const code = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("//"));
+  return code.length ? "" : "The script has no statements (it is only comments). Add a plot() or strategy() line.";
+}
 async function btRun() {
   if (BT_BUSY) return;
   const src = btSrcNow();
-  if (!src || !String(src).trim()) { BTR = { ok: false, error: "The script is empty." }; renderStrategy(); return; }
+  const problem = btScriptProblem(src);
+  if (problem) { BTR = { ok: false, error: problem }; renderStrategy(); return; }
   BT_BUSY = true; renderStrategy();
+  const depthErr = await btApplyDepth();
+  if (depthErr) { BT_BUSY = false; BTR = { ok: false, error: depthErr }; renderStrategy(); return; }
+  // The chart now holds more candles than the range fetched when the panel opened; re-read it so the meta line is
+  // right even if the run itself is slow.
+  if (+BT.depth > 0) { await btRange(); btPaintMeta(); }
   const opts = BT.override ? { props: btProps() } : {};
-  const r = await ask("bt:run", { source: src, opts }, 180000);
+  // A run is normally a second or two (22 960 bars of a two-SMA strategy measured at 0.8 s), but the depth load
+  // in front of it can take a while and an unlucky script can hang the worker. Show elapsed time so the panel does
+  // not look frozen, and give a deep run a far longer rope than the stock 3 minutes.
+  const runMs = +BT.depth > 0 ? 900000 : 180000;
+  const t0 = Date.now();
+  const tick = setInterval(() => {
+    const b = document.querySelector("#dock .st-bar button.primary");
+    if (b && BT_BUSY) b.textContent = `Running … ${Math.round((Date.now() - t0) / 1000)} s`;
+  }, 1000);
+  const r = await ask("bt:run", { source: src, opts }, runMs);
+  clearInterval(tick);
   BT_BUSY = false;
   BTR = r && typeof r === "object" ? r : { ok: false, error: "no answer from the chart" };
+  if (r && r.ok === false && /did not answer/.test(r.error || "")) {
+    BTR = { ok: false, error: `The engine did not finish within ${Math.round(runMs / 1000)} s on ${btInt((BT_RANGE && BT_RANGE.bars) || 0)} bars. `
+      + "It is still computing in its worker: wait for it to settle, then run again with a smaller Data depth (or a lighter script)." };
+  }
   if (r && r.ok && r.range) BT_RANGE = r.range;
   BT_TAB = "overview"; renderStrategy();
 }
@@ -661,6 +708,9 @@ function btReport() {
   if (BT.override && +BT.commValue === 0) warn.push("Zero commission: the result is optimistic.");
   if (BT.override && +BT.slippage === 0) warn.push("Zero slippage: fills are at the exact price.");
   if (BTR.range && BTR.range.bars && BTR.range.bars < 500) warn.push(`Only ${btInt(BTR.range.bars)} bars: a sample this small cannot separate skill from luck.`);
+  // A long series with few trades is the same problem from the other side: the sample size that matters here is
+  // the number of closed trades, not the number of candles around them.
+  if (f.closed.length && f.closed.length < 30) warn.push(`Only ${btInt(f.closed.length)} closed trade${f.closed.length === 1 ? "" : "s"}: too few to tell an edge from luck.`);
   const notes = warn.map((x) => `<div class="st-note soft">${esc(x)}</div>`).join("");
 
   const tabs = [["overview", "Overview"], ["performance", "Performance"], ["trades", `Trades (${f.closed.length})`], ["risk", "Risk"]];
@@ -738,6 +788,8 @@ function renderStrategy() {
   val.title = "Compile and run once without a report: shows conversion notes and errors";
   val.disabled = BT_BUSY;
   val.onclick = async () => {
+    const problem = btScriptProblem(btSrcNow());
+    if (problem) { BTR = { ok: false, error: problem }; renderStrategy(); return; }
     BT_BUSY = true; renderStrategy();
     const r = await ask("bt:validate", { source: btSrcNow(), opts: BT.override ? { props: btProps() } : {} }, 120000);
     BT_BUSY = false;
@@ -772,6 +824,12 @@ function renderStrategy() {
   crule.value = BT.closeRule; crule.onchange = () => { BT.closeRule = crule.value; btSave(); };
   field("Close entries rule", crule);
   sec.appendChild(grid);
+  const dsel = document.createElement("select");
+  BT_DEPTHS.forEach(([v, l]) => dsel.add(new Option(l, String(v))));
+  dsel.value = String(+BT.depth || 0);
+  dsel.onchange = () => { BT.depth = +dsel.value; btSave(); btPaintMeta(); };
+  dsel.title = "How many candles the run gets: the chart's own load, a fixed depth, or everything the local bar DB has";
+  const drow = document.createElement("label"); drow.append("Data depth", dsel); sec.appendChild(drow);
   const chk = document.createElement("label"); chk.className = "st-chk";
   const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = BT.override;
   cb.onchange = () => { BT.override = cb.checked; btSave(); renderStrategy(); };
@@ -1310,7 +1368,8 @@ const rpSave = () => { try { localStorage.setItem("chartHubReplay", JSON.stringi
 // id     the replay script's handle on the chart: only that handle's runs feed the readout
 // state  the engine's last reply (cursorTime / remaining / playing), run = its last script:run
 // total  queue length at Start, so the progress bar has a denominator
-const RPX = { id: null, busy: false, err: "", state: null, run: null, bounds: null, range: null, total: 0, ended: "" };
+const RPX = { id: null, busy: false, err: "", state: null, run: null, bounds: null, range: null, total: 0, ended: "",
+  times: null, fromAuto: true };   // times = the series' bar times; fromAuto = the start was not picked by hand
 
 const rpSrcNow = () => (RP.src && RP.src !== "__editor" ? ((MINE.find((m) => m.id === RP.src) || {}).source || ED.source) : ED.source);
 const rpSrcName = () => (RP.src && RP.src !== "__editor" ? ((MINE.find((m) => m.id === RP.src) || {}).name || "Saved script") : (ED.name || "Untitled"));
@@ -1325,13 +1384,27 @@ function rpBarMs(range) {
   return Math.max(1000, (r.to - r.from) / (r.bars - 1));
 }
 // Start time for a window: always at least one bar inside the series, or the engine has nothing to reveal.
-function rpFromFor(bounds, barMs, backBars) {
+// With `times` (the chart's real bar times) the count means BARS: the Nth-from-last bar's time. Without them
+// (an engine too old to answer replay:times) it falls back to N x the timeframe, which is only right on a
+// 24-hour market — an A-share day is four trading hours, so that fallback lands ~5x too close to the end.
+const rpBarCount = (bounds, barMs, times) => (times && times.length) ? times.length
+  : (bounds ? Math.max(0, Math.round((bounds.last - bounds.first) / barMs) + 1) : 0);
+function rpFromFor(bounds, barMs, backBars, times) {
   if (!bounds) return 0;
   const n = Math.max(1, Math.round(backBars) || 1);
+  if (times && times.length) return times[Math.max(0, times.length - 1 - n)];
   return Math.min(bounds.last - barMs, Math.max(bounds.first, bounds.last - n * barMs));
 }
-function rpBackBars(bounds, barMs, from) {
+function rpBackBars(bounds, barMs, from, times) {
   if (!bounds || !from) return 0;
+  if (times && times.length) {              // binary search: how many bars sit after `from`
+    let lo = 0, hi = times.length - 1, idx = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (times[mid] <= from) { idx = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    return Math.max(0, times.length - 1 - Math.max(0, idx));
+  }
   return Math.max(0, Math.round((bounds.last - from) / barMs));
 }
 function rpMetaHtml() {
@@ -1346,11 +1419,13 @@ function rpStartHtml() {
   const b = RPX.bounds;
   if (!b) return `<div class="rp-hint">Waiting for the chart's bars. Bar Replay drives the Vela engine's own reveal queue, so it needs a loaded chart.</div>`;
   const ms = rpBarMs(RPX.range || BT_RANGE);
-  if (!RPX.from) RPX.from = rpFromFor(b, ms, RP.back);
-  const back = rpBackBars(b, ms, RPX.from);
+  if (!RPX.from) { RPX.from = rpFromFor(b, ms, RP.back, RPX.times); RPX.fromAuto = true; }
+  const back = rpBackBars(b, ms, RPX.from, RPX.times);
+  // The slider may not land past the second-to-last bar: a replay always has one bar left to reveal.
+  const maxT = RPX.times && RPX.times.length > 1 ? RPX.times[RPX.times.length - 2] : b.last - ms;
   return `<div class="st-sec"><h4>Start point</h4>
       <div class="rp-when"><b id="rpFrom">${btTime(RPX.from)} UTC</b><span id="rpBack">${btInt(back)} bars to reveal</span></div>
-      <input class="rp-slider" type="range" id="rpSlider" min="${b.first}" max="${b.last - ms}" step="${ms}" value="${RPX.from}">
+      <input class="rp-slider" type="range" id="rpSlider" min="${b.first}" max="${maxT}" step="${ms}" value="${RPX.from}">
       <div class="rp-presets">
         <button data-back="50">Last 50</button><button data-back="200">Last 200</button><button data-back="500">Last 500</button>
         <button data-back="mid">Middle</button><button data-back="all">Whole history</button>
@@ -1423,14 +1498,16 @@ function rpBind(root) {
   const slider = root.querySelector("#rpSlider");
   if (slider) {
     slider.oninput = () => {
-      RPX.from = +slider.value;
+      RPX.from = +slider.value; RPX.fromAuto = false;
       const a = root.querySelector("#rpFrom"), b = root.querySelector("#rpBack");
       if (a) a.textContent = btTime(RPX.from) + " UTC";
-      if (b) b.textContent = btInt(rpBackBars(RPX.bounds, ms, RPX.from)) + " bars to reveal";
+      if (b) b.textContent = btInt(rpBackBars(RPX.bounds, ms, RPX.from, RPX.times)) + " bars to reveal";
     };
     root.querySelectorAll("[data-back]").forEach((el) => (el.onclick = () => {
       const k = el.dataset.back, bd = RPX.bounds; if (!bd) return;
-      RPX.from = k === "all" ? bd.first : k === "mid" ? rpFromFor(bd, ms, Math.round((bd.last - bd.first) / ms / 2)) : rpFromFor(bd, ms, +k);
+      const count = rpBarCount(bd, ms, RPX.times);
+      RPX.from = k === "all" ? bd.first : k === "mid" ? rpFromFor(bd, ms, Math.round(count / 2), RPX.times) : rpFromFor(bd, ms, +k, RPX.times);
+      RPX.fromAuto = false;
       rpPaint();
     }));
   }
@@ -1454,15 +1531,26 @@ function rpTake(r, started) {
 async function rpStart() {
   if (RPX.busy || RPX.active) return;
   const src = rpSrcNow();
-  if (!src || !String(src).trim()) { RPX.err = "The script is empty."; rpPaint(); return; }
+  const problem = btScriptProblem(src);
+  if (problem) { RPX.err = problem; rpPaint(); return; }
   if (!RPX.bounds) { RPX.err = "The chart has no bars yet."; rpPaint(); return; }
   RPX.busy = true; RPX.err = ""; RPX.ended = ""; renderReplay();
+  // Same depth control as the Tester: page the history in first, then re-read bounds/times, because the start
+  // point is chosen from the series and the series just got longer.
+  if (+BT.depth > 0) {
+    const depthErr = await btApplyDepth();
+    if (depthErr) { RPX.busy = false; RPX.err = depthErr; rpPaint(); return; }
+    const [bd, tm] = await Promise.all([ask("replay:bounds", {}, 10000), ask("replay:times", {}, 10000)]);
+    if (bd && bd.ok && bd.bounds) RPX.bounds = bd.bounds;
+    if (tm && tm.ok && Array.isArray(tm.times) && tm.times.length) RPX.times = tm.times;
+    if (RPX.bounds) { RPX.from = rpFromFor(RPX.bounds, rpBarMs(RPX.range || BT_RANGE), RP.back, RPX.times); RPX.fromAuto = true; }
+  }
   const opts = BT.override ? { props: btProps() } : {};
   const load = await ask("replay:load", { source: src, opts }, 60000);
   if (!load || !load.ok) { RPX.busy = false; RPX.err = (load && load.error) || "the chart did not load the script"; rpPaint(); return; }
   RPX.id = load.id || null;
   if (load.state && load.state.run) RPX.run = load.state.run;
-  const from = RPX.from || rpFromFor(RPX.bounds, rpBarMs(RPX.range || BT_RANGE), RP.back);
+  const from = RPX.from || rpFromFor(RPX.bounds, rpBarMs(RPX.range || BT_RANGE), RP.back, RPX.times);
   const r = await ask("replay:start", { from }, 60000);
   RPX.busy = false;
   if (!r || !r.ok) {
@@ -1523,15 +1611,22 @@ async function rpStop() {
 let rpTries = 0;
 function rpRefresh(attempt) {
   const n = attempt || 0;
-  Promise.all([ask("bt:range", {}, 3000), ask("replay:bounds", {}, 3000)]).then(([rg, bd]) => {
+  Promise.all([ask("bt:range", {}, 3000), ask("replay:bounds", {}, 3000), ask("replay:times", {}, 5000)])
+    .then(([rg, bd, tm]) => {
     if (rg && rg.ok && rg.range) RPX.range = rg.range;
     if (bd && bd.ok && bd.bounds) RPX.bounds = bd.bounds;
+    // The bar times make "last N bars" exact on session markets; a stale/default start is recomputed as soon as
+    // they arrive, a start the user picked is kept.
+    if (tm && tm.ok && Array.isArray(tm.times) && tm.times.length) RPX.times = tm.times;
     // Another engine: say so once instead of retrying a command it will never answer.
     const unsupported = !!(bd && bd.ok === false && /Vela/.test(bd.error || ""));
     if (unsupported) { RPX.err = bd.error; } else if (RPX.err && /Vela/.test(RPX.err)) RPX.err = "";
     if (RPX.bounds) {
       const ms = rpBarMs(RPX.range || BT_RANGE);
-      if (!RPX.from || RPX.from < RPX.bounds.first || RPX.from > RPX.bounds.last) RPX.from = rpFromFor(RPX.bounds, ms, RP.back);
+      if (RPX.fromAuto || !RPX.from || RPX.from < RPX.bounds.first || RPX.from > RPX.bounds.last) {
+        RPX.from = rpFromFor(RPX.bounds, ms, RP.back, RPX.times);
+        RPX.fromAuto = true;
+      }
     }
     if (openPanel !== "replay") return;
     const meta = document.querySelector("#dock #rpMeta");
