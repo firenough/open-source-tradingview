@@ -469,26 +469,25 @@ def do_launcher():
         if os.environ.get(k) and saved.get(k) != os.environ[k]:
             keep = [l for l in keep if l.split("=")[0].strip() != k] + [f"{k}={os.environ[k]}\n"]
     open(env_path, "w", encoding="utf-8").writelines(keep)
-    port = saved.get("HUB_HTTP_PORT") or "8770"
-    port = os.environ.get("HUB_HTTP_PORT", port)
+    # The launcher opens the page through scripts/open_when_ready.py, which reads the ports from .env and waits
+    # until both answer: opened first, a cold start shows a page that cannot connect (the WebSocket port comes up
+    # a few seconds in, behind a clock probe that can time out).
+    win_launch = ("@echo off\r\ncd /d \"%~dp0\"\r\n"
+                  "start \"\" /b \".venv\\Scripts\\python.exe\" scripts\\open_when_ready.py\r\n"
+                  "\".venv\\Scripts\\python.exe\" hub\\server.py\r\n")
     if IS_WIN and os.environ.get("TRADEX_NO_SHORTCUT") == "1":   # nothing outside the TradeX folder (no Start-menu entry)
-        open(LAUNCH, "w").write(
-            "@echo off\r\ncd /d \"%~dp0\"\r\n"
-            f"start \"\" http://localhost:{port}/hub.html\r\n"
-            "\".venv\\Scripts\\python.exe\" hub\\server.py\r\n")
+        open(LAUNCH, "w").write(win_launch)
         return True, f"start TradeX with {LAUNCH}"
     if IS_WIN:
-        open(LAUNCH, "w").write(
-            "@echo off\r\ncd /d \"%~dp0\"\r\n"
-            f"start \"\" http://localhost:{port}/hub.html\r\n"
-            "\".venv\\Scripts\\python.exe\" hub\\server.py\r\n")
+        open(LAUNCH, "w").write(win_launch)
         lnk = os.path.join(os.environ.get("APPDATA", ""), "Microsoft", "Windows", "Start Menu", "Programs", "TradeX.lnk")
         run(["powershell", "-NoProfile", "-Command",
              f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{lnk}');$s.TargetPath='{LAUNCH}';"
              f"$s.WorkingDirectory='{APP}';$s.Save()"], timeout=60)
     else:
-        open(LAUNCH, "w").write(f"#!/bin/sh\ncd \"$(dirname \"$0\")\"\n(sleep 3; open http://localhost:{port}/hub.html 2>/dev/null || "
-                                f"xdg-open http://localhost:{port}/hub.html) &\nexec .venv/bin/python hub/server.py\n")
+        open(LAUNCH, "w").write("#!/bin/sh\ncd \"$(dirname \"$0\")\"\n"
+                                ".venv/bin/python scripts/open_when_ready.py &\n"
+                                "exec .venv/bin/python hub/server.py\n")
         os.chmod(LAUNCH, 0o755)
     return True, f"start TradeX with {LAUNCH}" + (" (Start menu: TradeX)" if IS_WIN else "")
 
