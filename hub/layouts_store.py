@@ -5,7 +5,7 @@ A LAYOUT is everything on screen (market, timeframe, grid, theme and candle colo
 per symbol, Vela chart settings). A TEMPLATE is only an indicator set, dropped onto any chart (TradingView style).
 Single local user for now; when TradeX goes public this becomes per-user storage behind a login (CHART_HUB.md).
 """
-import json, os, re, threading, time, uuid
+import json, os, re, shutil, threading, time, uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Installed TradeX keeps user files in the data folder (setup sets TRADEX_DATA; updates never touch it).
@@ -29,6 +29,11 @@ def _write(d):
     tmp = PATH + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(d, f)
+    try:
+        if os.path.isfile(PATH):
+            shutil.copyfile(PATH, PATH + ".bak")   # one step back: the autosave that emptied a layout is undoable
+    except OSError:
+        pass
     os.replace(tmp, PATH)       # atomic: a crash never leaves half a file
 
 

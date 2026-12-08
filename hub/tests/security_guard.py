@@ -80,13 +80,13 @@ async def main():
         await asyncio.sleep(0.2)
 
         print("helpers")
-        for value, want in (("localhost:8770", True), ("127.0.0.1:8770", True), ("[::1]:8770", True),
-                            ("::1", True), ("localhost:8770:extra", False),
+        for value, want in (("localhost:8770", True), ("127.0.0.1:8770", True), ("[::1]:8770", False),
+                            ("::1", False), ("0.0.0.0:8770", False), ("localhost:8770:extra", False),
                             ("LOCALHOST:8770", True), ("evil.example", False), ("localhost.evil.example", False),
                             ("", False)):
             check(f"host_allowed({value!r}) is {want}", SV.host_allowed(value) is want, value)
         for value, want in (("", True), ("http://localhost:8770", True), ("http://127.0.0.1:8770", True),
-                            ("http://[::1]:3000", True), ("https://evil.example", False), ("null", False),
+                            ("http://[::1]:3000", False), ("https://evil.example", False), ("null", False),
                             ("http://evil.example:8770", False), ("http://localhost.evil.example", False)):
             check(f"origin_allowed({value!r}) is {want}", SV.origin_allowed(value) is want, value)
 
@@ -101,7 +101,7 @@ async def main():
         code, _ = http_req("GET", "/api/health", host=f"127.0.0.1:{HTTP_PORT}")
         check("GET Host 127.0.0.1 -> 200", code == 200, code)
         code, _ = http_req("GET", "/api/health", host=f"[::1]:{HTTP_PORT}")
-        check("GET Host [::1] -> 200", code == 200, code)
+        check("GET Host [::1] -> 403 (only IPv4 loopback is bound)", code == 403, code)
         code, _ = http_req("GET", "/hub.html", host="evil.example")
         check("GET /hub.html with Host evil.example -> 403", code == 403, code)
         code, body = http_req("GET", "/hub.html", host=f"127.0.0.1:{HTTP_PORT}")
