@@ -302,7 +302,7 @@
 </nav>
 <footer id="status"><span id="lights"></span><button id="restart" title="Restart this chart. For Remote MT5: reconnects the SSH link and, if configured, restarts the bridge. Drawings and indicators come back by themselves.">Restart chart</button><span id="restartMsg"></span><span id="volBasis" hidden></span><span id="hud"></span><span id="clock"></span></footer>
 </div>
-<script src="pine_convert.js"></script><script src="pine_style.js"></script><script src="ind_core.js"></script><script src="pine_library.js"></script><script src="ind_dialog.js"></script><script src="pine_editor.js"></script><script src="cost_model.js"></script>
+<script src="pine_convert.js"></script><script src="pine_style.js"></script><script src="ind_core.js"></script><script src="pine_library.js"></script><script src="ind_dialog.js"></script><script src="pine_editor.js"></script><script src="cost_model.js"></script><script src="random_baseline.js"></script>
 <script>
 // TradeX: one shell over every broker and every chart engine.
 // Broker switch keeps the instrument (gold stays gold); engine switch keeps instrument, broker and timeframe.
@@ -892,6 +892,9 @@ async function btRun() {
       + "It is still computing in its worker: wait for it to settle, then run again with a smaller Data depth (or a lighter script)." };
   }
   if (r && r.ok && r.range) BT_RANGE = r.range;
+  // A new run invalidates the random baseline: its quantiles were built for the previous run's window, trade count
+  // and net, and leaving them next to the new report would compare two different things.
+  if (RB.sum || RB.verdict) { RB.sum = null; RB.verdict = null; RB.note = "回测已更新：随机基线要按新的窗口、笔数和净利重跑。"; }
   BT_TAB = "overview"; renderStrategy();
 }
 // What the cost model does and does not cover, in the report itself — a number whose basis is only in a tooltip
@@ -1230,6 +1233,24 @@ function renderStrategy() {
   d.appendChild(csec);
   d.appendChild(sec);
 
+  // ---- random baseline (建议 3) ----
+  const rsec = document.createElement("div"); rsec.className = "st-sec";
+  rsec.innerHTML = `<h4>随机基线 Random baseline</h4>`;
+  const rgrid = document.createElement("div"); rgrid.className = "st-grid";
+  const rlab = document.createElement("label");
+  const rin = document.createElement("input"); rin.type = "number"; rin.min = "10"; rin.step = "10"; rin.value = String(RB.n);
+  rin.oninput = () => { RB.n = Math.max(10, Math.round(+rin.value || 200)); };
+  rlab.append("Runs (N)", rin); rgrid.appendChild(rlab);
+  const rbtn = document.createElement("button"); rbtn.className = "btn rb-btn";
+  rbtn.textContent = RB.busy ? `Running … ${RB.done}/${RB.n}` : "Run random baseline";
+  rbtn.disabled = RB.busy;
+  rbtn.title = "同一窗口、同一成本、同样笔数、同样方向与仓位，只把入场时点和持仓时长换成随机";
+  rbtn.onclick = rbRun;
+  rgrid.appendChild(rbtn);
+  rsec.appendChild(rgrid);
+  const rres = document.createElement("div"); rres.innerHTML = rbResultHtml(); rsec.appendChild(rres);
+  d.appendChild(rsec);
+
   const wrap = document.createElement("div"); wrap.className = "st-wrap";
   wrap.innerHTML = btReport();
   d.appendChild(wrap);
@@ -1247,6 +1268,106 @@ function renderStrategy() {
 function btCostSig() {
   const cm = btCostModel();
   return cm.spec ? cm.spec.id + "|" + JSON.stringify(cm.spec.rates) : cm.why;
+}
+
+// ---- random baseline (建议 3, 2026-12-08) ----
+// "Is this strategy better than entering at random?" The baseline is NOT a simulation written here: it is a
+// generated Pine strategy that the SAME engine runs on the SAME window with the SAME props and the SAME cost model.
+// Only the timing is random — the entry bar and the holding time. hub/random_baseline.js builds the schedules,
+// writes the Pine and does the distribution maths; hub/tests/random_baseline.mjs checks all of it offline.
+const RB = { n: 200, seed0: 1000, busy: false, done: 0, nets: [], sum: null, secs: 0, note: "", plan: null, verdict: null, strategyNet: null };
+const rbApi = () => (typeof window !== "undefined" && window.TradeXRandomBaseline) || null;
+// The report's own net for ANY run: the model's net when a model applies, otherwise the engine's. The baseline
+// and the strategy must be measured the same way or the comparison is meaningless.
+function rbNetOf(r) {
+  if (!r || !r.ok) return NaN;
+  const spec = btCostModel().spec;
+  if (spec) {
+    const pv = (r.range && r.range.contract && r.range.contract.pointvalue) || 1;
+    const c = btCostApi().reprice(spec, r.trades || [], pv);
+    return c.sum.modelNet - c.sum.openCost;
+  }
+  const s = r.stats || {};
+  if (s.netPnl != null) return s.netPnl;
+  return (r.trades || []).filter((t) => !t.open && t.pnl != null).reduce((n, t) => n + t.pnl, 0);
+}
+// What the baseline copies from the strategy under test.
+function rbPlan() {
+  const api = rbApi();
+  const closed = btClosedRows();
+  const rg = (BTR && BTR.range) || BT_RANGE || {};
+  const tf = rg.tf || st.tf;
+  const barMs = (typeof RP_TF !== "undefined" && RP_TF[tf]) || 0;
+  const holds = api.holdBars(closed, barMs);
+  const qtys = closed.map((t) => +t.qty).filter((q) => q > 0).sort((a, b) => a - b);
+  return {
+    bars: rg.bars || 0, trades: closed.length,
+    sides: closed.map((t) => (t.side === "short" ? "short" : "long")),
+    minHold: 1,
+    // The baseline's longest hold is the strategy's own 90th-percentile holding time: a null model of THIS
+    // strategy, not of some other one.
+    maxHold: Math.max(2, Math.round(holds.length ? api.quantile(holds, 0.9) : 1)),
+    qty: qtys.length ? qtys[Math.floor(qtys.length / 2)] : 1,
+    capital: (BTR && BTR.stats && BTR.stats.initialCapital) || +BT.capital || 1000000,
+    tf, barMs,
+    holdMedian: holds.length ? api.quantile(holds, 0.5) : null,
+  };
+}
+async function rbRun() {
+  const api = rbApi();
+  if (RB.busy) return;
+  RB.sum = null; RB.verdict = null; RB.note = "";
+  if (!api) { RB.note = "未做随机基线：hub/random_baseline.js 没有加载。"; renderStrategy(); return; }
+  if (!(BTR && BTR.ok)) { RB.note = "未做随机基线：先跑一次回测，基线要用它的窗口、笔数、方向和仓位。"; renderStrategy(); return; }
+  const plan = rbPlan();
+  if (!(plan.bars > 0) || !(plan.trades > 0)) {
+    RB.note = "未做随机基线：这次回测没有已平仓交易，没有可对照的笔数。"; renderStrategy(); return;
+  }
+  RB.busy = true; RB.done = 0; RB.nets = []; RB.plan = plan; RB.strategyNet = rbNetOf(BTR);
+  renderStrategy();
+  const opts = BT.override ? { props: btProps() } : {};
+  const t0 = Date.now();
+  for (let i = 0; i < RB.n; i++) {
+    const seed = RB.seed0 + i;
+    const sched = api.schedule({ bars: plan.bars, trades: plan.trades, minHold: plan.minHold, maxHold: plan.maxHold, sides: plan.sides, seed });
+    const src = api.pine(sched, { seed, capital: plan.capital, qty: plan.qty });
+    const r = await ask("bt:run", { source: src, opts }, 180000);
+    const net = rbNetOf(r);
+    if (!Number.isFinite(net)) {
+      // A missing sample is not a zero: stop and say so rather than reporting quantiles of a shorter run.
+      RB.note = `第 ${i + 1} 次随机运行没有返回结果（${(r && r.error) || "no answer from the chart"}）：基线中止，未报分位。`;
+      RB.nets = [];
+      break;
+    }
+    RB.nets.push(net); RB.done = i + 1;
+    const b = document.querySelector("#dock .rb-btn");
+    if (b) b.textContent = `Running … ${RB.done}/${RB.n}`;
+  }
+  RB.secs = (Date.now() - t0) / 1000;
+  RB.busy = false;
+  if (RB.nets.length === RB.n) {
+    RB.sum = api.summarise(RB.nets);
+    RB.verdict = api.verdict(RB.strategyNet, RB.sum);
+  } else {
+    RB.sum = null;
+    if (!RB.note) RB.note = `未做随机基线：只完成 ${RB.nets.length}/${RB.n} 次，不报分位。`;
+  }
+  renderStrategy();
+}
+function rbResultHtml() {
+  const api = rbApi();
+  const f = (x) => (x == null || !isFinite(x) ? "–" : btNum(x, 2));
+  if (!api) return `<div class="st-note">未做随机基线：hub/random_baseline.js 没有加载。</div>`;
+  if (RB.busy) return `<div class="st-more">随机基线运行中 … ${RB.done}/${RB.n}</div>`;
+  if (RB.note) return `<div class="st-note">${esc(RB.note)}</div>`;
+  if (!RB.sum) return `<div class="st-more">尚未运行。基线 = 同一窗口、同一成交假设、同一成本模型、同样笔数、同样方向与仓位，只有入场时点和持仓时长随机。</div>`;
+  const s = RB.sum, p = RB.plan || {};
+  const small = s.n < 200 ? `<div class="st-note">样本 N = ${s.n}，小于 200：分位不稳，判据不可靠。</div>` : "";
+  return `<div class="st-more">N = ${s.n} 次随机入场 · ${btNum(RB.secs, 1)} s · 每次 ${btInt(p.trades)} 笔 · 窗口 ${btInt(p.bars)} 根 ${esc(p.tf || "")}</div>`
+    + `<div class="st-grid"><label>5% 分位<b>${f(s.p5)}</b></label><label>50% 分位<b>${f(s.p50)}</b></label><label>95% 分位<b>${f(s.p95)}</b></label></div>`
+    + `<div class="st-note${RB.verdict && RB.verdict.state === "above" ? " soft" : ""}">${esc(RB.verdict ? RB.verdict.text : "")}</div>`
+    + `<div class="st-note soft">${esc(api.CRITERION)}</div>${small}`
+    + `<div class="st-note soft">基线与策略同窗口、同成交假设、同成本模型、同笔数、同方向、同仓位；只有入场 bar 与持仓时长随机（1 … ${btInt(p.maxHold)} 根，取策略自身持仓时长的 90% 分位）。</div>`;
 }
 
 // ---- Strategy Lab (2026-12-05): parameter grid + heatmap ----
