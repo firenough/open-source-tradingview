@@ -57,7 +57,10 @@ def main():
     args = ap.parse_args()
 
     http_port, ws_port = env_ports()
-    url = f"http://localhost:{http_port}/hub.html"
+    # 127.0.0.1, not "localhost": Windows resolves localhost to ::1 first while the hub binds IPv4 only, so the
+    # browser wastes a round trip on the dead address before falling back. It is also a different origin, and
+    # localStorage (theme, own Pine scripts) does not travel between the two.
+    url = f"http://127.0.0.1:{http_port}/hub.html"
     started = time.time()
     while True:
         if answers(http_port) and answers(ws_port):
