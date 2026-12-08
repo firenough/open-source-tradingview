@@ -14,7 +14,7 @@
   const DESKTOP = REPO + "/blob/main/docs/WALKTHROUGH.md";
   const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json" } });
   const DEPTH = { okx: 1500, coinbase: 3000 };   // candles per chart on paged feeds (Kraken itself stops at 720)
-  const DESKTOP_ONLY = { error: "This part needs the free desktop version of TradeX (it runs a small server on your PC)." };
+  const DESKTOP_ONLY = { error: "This part needs the free desktop version of TradeH (it runs a small server on your PC)." };
 
   // ---- market lists: made at build time (hub/web/data/), same shape as the desktop server's answers ----
   let instP = null;
@@ -186,7 +186,7 @@
       v.style.cssText = "color:var(--dim);text-decoration:none;margin-right:12px;white-space:nowrap"; stat.insertBefore(v, a); a.style.marginLeft = "0"; v.style.marginLeft = "auto"; }
     if (closed || !document.getElementById("app")) return;
     const b = document.createElement("div"); b.id = "txweb";
-    b.innerHTML = `<span class="m"><b>TradeX web beta</b><span class="long"> &middot; free charts straight from the exchanges, in your browser</span></span>` +
+    b.innerHTML = `<span class="m"><b>TradeH web beta</b><span class="long"> &middot; free charts straight from the exchanges, in your browser</span></span>` +
       `<a class="wl" href="${WAITLIST}" target="_blank" rel="noopener">Join the waitlist</a>` +
       `<a href="${DESKTOP}" target="_blank" rel="noopener" title="MT5, alerts, order flow and more">Desktop version<span class="long"> (MT5, alerts)</span></a>` +
       `<a href="${REPO}" target="_blank" rel="noopener" title="Open source (AGPL-3.0)">Source</a>` +

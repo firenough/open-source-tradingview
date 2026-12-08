@@ -94,7 +94,7 @@
   function plan(p) {
     const cur = (me && me.plan) || "free", owner = me && me.role === "owner";
     p.innerHTML = `<h4>Your plan</h4><div class="card"><div class="nm">${owner ? "Owner: every feature, free" : PLAN[cur]}</div>
-      <div class="dim">${owner ? "You can give any plan to anyone from the Owner section." : cur === "free" ? "TradeX is free while in beta." : "Thank you for supporting TradeX."}</div></div>
+      <div class="dim">${owner ? "You can give any plan to anyone from the Owner section." : cur === "free" ? "TradeH is free while in beta." : "Thank you for supporting TradeH."}</div></div>
       <div class="plans"><div class="card ${cur === "free" && !owner ? "cur" : ""}"><div class="nm">Free</div><div class="dim">Now, for everyone</div><ul>${FREE.map((x) => `<li>${x}</li>`).join("")}</ul></div>
       <div class="card ${cur !== "free" || owner ? "cur" : ""}"><div class="nm">Pro</div><div class="dim">Coming soon</div><ul>${PRO.map((x) => `<li>${x}</li>`).join("")}</ul>
       <div class="dim" style="margin-top:8px">Lifetime = Pro, forever.</div></div></div>`;
@@ -107,7 +107,7 @@
     const guest = A.localCount ? A.localCount() : 0, c = p.querySelector("#txaccd"); if (!c) return;
     c.innerHTML = `<dl><dt>Layouts</dt><dd>${n.layouts} of 30</dd><dt>Indicator templates</dt><dd>${n.templates}</dd></dl>
       ${guest ? `<div class="row"><button class="b" id="txaccimp">Copy ${guest} item${guest === 1 ? "" : "s"} saved in this browser as a guest</button></div>` : ""}
-      <div class="msg" id="txaccm"></div><div class="dim" style="margin-top:6px">TradeX keeps only your account id, email, name, photo and what you save. Deleting your account removes all of it.</div>`;
+      <div class="msg" id="txaccm"></div><div class="dim" style="margin-top:6px">TradeH keeps only your account id, email, name, photo and what you save. Deleting your account removes all of it.</div>`;
     const b = c.querySelector("#txaccimp");
     if (b) b.onclick = async () => { b.disabled = true; const m = c.querySelector("#txaccm");
       try { const k = await A.importLocal(); m.className = "msg ok"; m.textContent = `Copied ${k}. Open the Layouts menu to see them.`; if (window.layoutsRefresh) window.layoutsRefresh(); }
@@ -164,7 +164,7 @@
   function del(p) {
     const owner = me && me.role === "owner";
     p.innerHTML = `<h4>Delete account</h4><div class="card">${owner ? "The owner account cannot be deleted from here." :
-      `This deletes your TradeX account, your saved layouts and indicator templates. It cannot be undone.
+      `This deletes your TradeH account, your saved layouts and indicator templates. It cannot be undone.
       Your GitHub or Google account is not touched.<div class="row"><input id="dc" placeholder="Type DELETE" autocomplete="off" style="width:160px">
       <button class="b red" id="db" disabled>Delete my account</button></div><div class="msg" id="dm"></div>`}</div>`;
     if (owner) return;

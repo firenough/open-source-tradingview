@@ -1,7 +1,7 @@
 // TradeX theme: presets + the user's own overrides (Settings panel), shared by the wrapper and all engines.
 // Saved in localStorage "chartHubTheme" (same origin, so every engine iframe reads the same settings).
 const HubPresets = window.HubPresets = {
-  tradex: { label: "TradeX brand (logo)", mode: "dark",   // Saifullah's brand CORE 2026-11-25: chrome silver on black, bull green / bear red
+  tradex: { label: "TradeH brand (logo)", mode: "dark",   // Saifullah's brand CORE 2026-11-25: chrome silver on black, bull green / bear red
     bg: "#0a0a0b", panel: "#131416", raised: "#1c1e21", line: "#2a2d31", grid: "#1c1e21",
     text: "#e8ecee", dim: "#b4bcbf", faint: "#797e86", accent: "#e8ecee", accentInk: "#0a0a0b",
     up: "#46a76f", down: "#d65b4b", ok: "#46a76f", bad: "#d65b4b" },
@@ -118,12 +118,29 @@ Object.keys(HubPresets).forEach((k) => {
 });
 
 // Font choices: the default system font plus smoother, rounder faces (loaded from Google Fonts when picked).
+// `local: true` faces are already installed on this machine: the browser uses them by family name and downloads
+// nothing. A page cannot enumerate installed fonts by itself (that needs queryLocalFonts(), which asks the user),
+// so the names are listed here; "Any installed font…" accepts any other family name typed by hand.
 const HubFonts = window.HubFonts = {
   system: { label: "Segoe UI (default)", css: '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif' },
   nunito: { label: "Nunito (rounded)", css: '"Nunito", "Segoe UI", sans-serif', gf: "Nunito:wght@400;600;700" },
   manrope: { label: "Manrope (soft)", css: '"Manrope", "Segoe UI", sans-serif', gf: "Manrope:wght@400;600;700" },
   quicksand: { label: "Quicksand (very round)", css: '"Quicksand", "Segoe UI", sans-serif', gf: "Quicksand:wght@400;600;700" },
   inter: { label: "Inter (neutral)", css: '"Inter", "Segoe UI", sans-serif', gf: "Inter:wght@400;600;700" },
+  openmono: { label: "OpenMono (local)", css: '"OpenMono", "Cascadia Mono", Consolas, monospace', local: true, mono: true },
+  openmonoNerd: { label: "OpenMono Nerd (local)", css: '"OpenMono Nerd", "OpenMono", "Cascadia Mono", Consolas, monospace', local: true, mono: true },
+  berkeley: { label: "Berkeley Mono Trial (local)", css: '"Berkeley Mono Trial", "Berkeley Mono", "Cascadia Mono", Consolas, monospace', local: true, mono: true },
+  f3270: { label: "3270 Nerd Font Mono (local)", css: '"3270 Nerd Font Mono", "3270 Nerd Font", "Cascadia Mono", Consolas, monospace', local: true, mono: true },
+  custom: { label: "Any installed font…", css: '"Cascadia Mono", Consolas, monospace', local: true },
+};
+// A family name goes straight into a CSS variable, so keep it to characters real font names use: no quotes,
+// commas, braces or semicolons that could break out of the declaration.
+window.HubFontSafeName = (raw) => String(raw == null ? "" : raw).replace(/[^\w \-.@]/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
+// The one place that turns a font key (+ the typed family name) into a CSS stack, so the preview in Settings and
+// the chart can never disagree.
+window.HubFontCss = (key, custom) => {
+  const f = window.HubFonts[key] || window.HubFonts.system, n = window.HubFontSafeName(custom);
+  return key === "custom" && n ? `"${n}", ${f.css}` : f.css;
 };
 const HubThemeKeys = window.HubThemeKeys = ["bg", "panel", "raised", "line", "grid", "text", "dim", "faint", "accent", "accentInk", "up", "down", "ok", "bad"];
 
@@ -136,7 +153,7 @@ window.HubSettingsLoad = () => {
   try { s = JSON.parse(localStorage.getItem("chartHubTheme") || "{}"); } catch (_) {}
   // watermark = strength of the symbol name behind the candles, 0-40 (%); Vela's own default is 5.
   const wm = Number.isFinite(+s.watermark) && s.watermark !== null && s.watermark !== "" ? Math.max(0, Math.min(40, +s.watermark)) : 5;
-  return { preset: window.HubPresets[s.preset] ? s.preset : (window.TX_DEFAULT_PRESET || "graphite"), font: window.HubFonts[s.font] ? s.font : "system", overrides: s.overrides || {}, indicatorBars: !!s.indicatorBars, watermark: wm, candleLook: ["flat", "lift", "matte", "matte_lift"].includes(s.candleLook) ? s.candleLook : "matte_lift", mode: ["auto", "light", "dark"].includes(s.mode) ? s.mode : "auto" };
+  return { preset: window.HubPresets[s.preset] ? s.preset : (window.TX_DEFAULT_PRESET || "graphite"), font: window.HubFonts[s.font] ? s.font : "system", fontCustom: window.HubFontSafeName(s.fontCustom), fontNums: s.fontNums !== false, overrides: s.overrides || {}, indicatorBars: !!s.indicatorBars, watermark: wm, candleLook: ["flat", "lift", "matte", "matte_lift"].includes(s.candleLook) ? s.candleLook : "matte_lift", mode: ["auto", "light", "dark"].includes(s.mode) ? s.mode : "auto" };
 };
 window.HubSettingsSave = (s) => { try { localStorage.setItem("chartHubTheme", JSON.stringify(s)); } catch (_) {} if (window.layoutsDirty) window.layoutsDirty(); };  // layouts.js autosave
 
@@ -146,8 +163,10 @@ window.HubThemeApply = () => {
   const want = s.mode === "auto" ? base.mode : s.mode;   // one preset, both modes: derived palette in the other one
   const variant = window.HubVariant(base, want);
   const t = Object.assign({}, base, variant || {}, s.overrides);
-  t.preset = s.preset; t.fontKey = s.font; t.font = f.css; t.modePref = s.mode; t.mode = want;
-  t.mono = '"Cascadia Mono", Consolas, "SFMono-Regular", monospace';
+  t.preset = s.preset; t.fontKey = s.font; t.fontCustom = s.fontCustom; t.font = window.HubFontCss(s.font, s.fontCustom); t.modePref = s.mode; t.mode = want;
+  // A local face takes over the numbers too (ticker, OHLC, prices) unless the user turns that off; the bundled
+  // Google faces are proportional, so they only cover the interface text and Cascadia keeps the numerals.
+  t.mono = (f.mono || s.font === "custom") && s.fontNums ? t.font : '"Cascadia Mono", Consolas, "SFMono-Regular", monospace';
   t.upVol = hexA(t.up, 0.42); t.downVol = hexA(t.down, 0.42);
   t.lines = t.mode === "light" ? ["#1d1b18", t.accent, "#8a7f6e", "#c0442b"] : [t.text, t.accent, "#9c8f7a", "#c97a4a"];
   window.HubTheme = t;

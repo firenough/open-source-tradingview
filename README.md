@@ -108,7 +108,7 @@ cp .env.example .env        # optional: only needed for MT5
 python hub/server.py
 ```
 
-Then open <http://localhost:8770/hub.html>. On Windows you can double-click `start.bat` instead.
+Then open <http://127.0.0.1:8770/hub.html>. On Windows you can double-click `start.bat` instead.
 
 ## Connect MetaTrader 5 (optional)
 

@@ -140,8 +140,8 @@
           border:0;font:600 14px inherit;font-family:inherit;letter-spacing:.02em;box-shadow:0 0 0 1px #e8ecee,0 0 24px rgba(232,236,238,.18)}
         #txenter button:hover{background:#fff}#txenter small{color:#797e86;font-size:12px}
         </style><div class="in"><img class="logo" src="web/brand/icon-256.png" alt="">
-        <h2>${w.name ? "Welcome back, " + esc(w.name) : "Welcome to TradeX"}</h2>
-        <button type="button" autofocus>Enter TradeX</button><small>Click or press Enter</small></div>`;
+        <h2>${w.name ? "Welcome back, " + esc(w.name) : "Welcome to TradeH"}</h2>
+        <button type="button" autofocus>Enter TradeH</button><small>Click or press Enter</small></div>`;
       document.body.appendChild(g);
       const b = g.querySelector("button"); try { b.focus(); } catch (_) {}
       const go = (e) => {

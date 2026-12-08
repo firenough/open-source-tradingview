@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sign in to TradeX</title>
-<link rel="icon" type="image/png" sizes="32x32" href="brand/icon-32.png"><link rel="apple-touch-icon" href="brand/icon-256.png">
+<title>Sign in to TradeH</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e8a33d'/%3E%3Cpath d='M11,8v16M21,8v16M11,16h10' fill='none' stroke='%23161b21' stroke-width='4.5' stroke-linecap='round'/%3E%3C/svg%3E"><link rel="apple-touch-icon" href="brand/icon-256.png">
 <style>
   :root { --bg:#0a0a0b; --surface:#131416; --surface2:#1c1e21; --line:#2a2d31; --dim:#797e86; --mid:#b4bcbf; --hi:#e8ecee; --bull:#46a76f; --bear:#d65b4b;
           --font:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif; color-scheme:dark }
@@ -52,10 +52,10 @@
 </style></head>
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
-<div class="portrait" id="portrait" role="img" aria-label="Saifullah Shafin, creator of TradeX, holding the TradeX logo"></div>
-<a class="brand" href="../hub.html"><img src="brand/icon-64.png" alt="">TradeX</a>
+<div class="portrait" id="portrait" role="img" aria-label="Saifullah Shafin, creator of the original TradeX, holding the TradeX logo"></div>
+<a class="brand" href="../hub.html"><img src="brand/icon-64.png" alt="">TradeH</a>
 <div class="ticker" aria-hidden="true">TDX/USD <span class="px" id="px">100.00</span><span id="chg" class="up">+0.00%</span></div>
-<div class="quote"><b>Stop paying to see your own charts.</b><span>Unlimited indicators. Multi-chart layouts. Alerts. All open source, all free.</span><i>Saifullah Shafin, creator of TradeX</i></div>
+<div class="quote"><b>Stop paying to see your own charts.</b><span>Unlimited indicators. Multi-chart layouts. Alerts. All open source, all free.</span><i>Saifullah Shafin, creator of the original TradeX</i></div>
 <main><div class="card" id="card">
   <h1>Sign in</h1>
   <p class="sub">Keep your layouts, indicators and templates on every device.</p>
@@ -63,7 +63,7 @@
   <p class="err" id="err"></p>
   <div class="or">or</div>
   <a class="guest" href="../hub.html">Continue without an account</a>
-  <p class="fine">New here? The same button creates your free account.<br>No passwords. TradeX stores only your account id, email and saved layouts.</p>
+  <p class="fine">New here? The same button creates your free account.<br>No passwords. TradeH stores only your account id, email and saved layouts.</p>
 </div></main>
 <script src="glitch.js"></script>
 <script>
@@ -147,7 +147,7 @@ if (location.hash === "#fx") addEventListener("click", (e) => { if (!e.target.cl
   box.innerHTML = order.map((p) => on.includes(p)
     ? `<button class="pv" data-p="${p}"><img src="https://cdn.simpleicons.org/${p}/e8ecee" alt="">Continue with ${NAMES[p]}</button>`
     : `<button class="pv soon" disabled><img src="https://cdn.simpleicons.org/${p}/797e86" alt="">${NAMES[p]} <em>soon</em></button>`).join("");
-  if (!on.length) { err.textContent = "Sign-in is not available right now. You can still use TradeX without an account."; return; }
+  if (!on.length) { err.textContent = "Sign-in is not available right now. You can still use TradeH without an account."; return; }
   await new Promise((res, rej) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
   const sb = supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, detectSessionInUrl: true, flowType: "pkce" } });
   const { data } = await sb.auth.getSession();
