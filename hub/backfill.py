@@ -5,7 +5,7 @@ back; Eastmoney's minute feed keeps only ~500 bars. So a /api/bars request can n
 few weeks of M15 — which is far too little for a backtest.
 
 Baostock serves the same raw (unadjusted) prices as Sina, minute bars back to 2015, and pages by date range.
-This script pulls a date range once and writes it into the same store the server reads, so afterwards
+This script pulls a date range once and writes it into the same store the server reads (the folder .env points at), so afterwards
 /api/bars answers from "Baostock history + Sina live tail" without the chart knowing the difference.
 
 Adjusted prices (2026-12-08): --adjust stores Baostock's FORWARD-adjusted series (adjustflag="2") under its own
@@ -23,9 +23,31 @@ Symbols follow the feed's ticker format (SINAC_sh600519, SINAC_sz000001, SINAC_s
 Requires: pip install baostock
 """
 import argparse
+import os
 import sys
 import time
 from datetime import datetime, timedelta, timezone
+
+# The server reads its data folder from .env (TRADEX_DATA); without this the backfill wrote to the repository's
+# data/bars.db while the server read runtime-data/bars.db, and the bars never showed up. Same reader as server.py,
+# applied before bars_store is imported (it resolves the path at import time).
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _load_env(path):
+    """.env reader (KEY=VALUE). Real environment variables win, so TRADEX_DATA=... on the command line still wins."""
+    try:
+        for line in open(path, encoding="utf-8"):
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+    except OSError:
+        pass
+
+
+_load_env(os.path.join(HERE, "..", ".env"))
+_load_env(os.path.join(HERE, ".env"))
 
 TZ8 = timezone(timedelta(hours=8))
 FREQ = {"M5": "5", "M15": "15", "M30": "30", "H1": "60", "D1": "d"}
@@ -100,7 +122,9 @@ def main():
         raise SystemExit("baostock is not installed: .venv/Scripts/python.exe -m pip install baostock")
     sys.path.insert(0, __file__.rsplit("\\", 1)[0].rsplit("/", 1)[0])
     import bars_store
-
+    # Say which store this run writes to: the one the server reads is decided by .env, and a silent mismatch is
+    # exactly what made a backfill invisible to the chart.
+    print(f"bars.db: {bars_store.DB}   (TRADEX_DATA={os.environ.get('TRADEX_DATA') or 'not set, default'})", flush=True)
     lg = bs.login()
     if lg.error_code != "0":
         raise SystemExit(f"baostock login failed: {lg.error_msg}")
