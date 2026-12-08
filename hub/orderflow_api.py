@@ -24,6 +24,12 @@ INTRABAR = {"M1": "M1", "M5": "M1", "M15": "M1", "M30": "M5", "H1": "M5", "H4": 
 BINANCE_TF = {"M1": "1m", "M5": "5m", "M15": "15m", "M30": "30m", "H1": "1h", "H4": "4h", "D1": "1d"}
 MAX_ROWS = 20000                      # lower bars per request; older chart bars beyond this get no delta
 FAPI = "https://fapi.binance.com/fapi/v1"
+# The public daily trade archive. On this network fapi is unreachable but data.binance.vision answers, so a symbol
+# counts as "real" when its daily file exists, and its trades come from that archive (the same loader the footprint
+# uses: orderflow_trades -> orderflow.fetch_day, cached as parquet).
+VISION = "https://data.binance.vision/data/futures/um/daily"
+VISION_TTL = 6 * 3600                 # how long a "does the archive have this symbol" answer is trusted
+_vision = {}                          # symbol -> (checked_at, available)
 RENAME = {"XCU": "COPPER", "XNG": "NATGAS"}  # MT5 name -> Binance futures base
 
 _futures = {"set": set(), "at": 0.0}
@@ -44,6 +50,40 @@ def futures_symbols():
         except Exception:
             _futures["at"] = time.time() - 6 * 3600 + 300  # retry in 5 min
     return _futures["set"]
+
+
+def _fapi_up():
+    """Whether the futures REST API answers at all. Its symbol list is the authority when it does; when it is blocked
+    (this network), the public archive decides which symbols have real trades."""
+    return bool(futures_symbols())
+
+
+def _vision_available(sym):
+    """Is `sym` in the public daily trade archive? HEAD on yesterday's / the day-before's aggTrades file, cached 6 h.
+    This is the only market check that works when fapi is unreachable."""
+    now = time.time()
+    hit = _vision.get(sym)
+    if hit and now - hit[0] < VISION_TTL:
+        return hit[1]
+    ok = False
+    try:
+        import datetime as _dt
+        day = _dt.datetime.now(_dt.timezone.utc).date()
+        for back in (1, 2):
+            d = (day - _dt.timedelta(days=back)).isoformat()
+            url = f"{VISION}/aggTrades/{sym}/{sym}-aggTrades-{d}.zip"
+            try:
+                req = urllib.request.Request(url, method="HEAD")
+                with urllib.request.urlopen(req, timeout=8) as r:
+                    if r.status in (200, 206):
+                        ok = True
+                        break
+            except Exception:
+                continue
+    except Exception:
+        ok = False
+    _vision[sym] = (now, ok)
+    return ok
 
 
 def real_symbol(ticker):
@@ -68,7 +108,11 @@ def real_symbol(ticker):
         return None
     base = RENAME.get(base, base)
     s = base + "USDT"
-    return s if s in futures_symbols() else None
+    if _fapi_up():
+        return s if s in futures_symbols() else None
+    # fapi is blocked: a symbol the archive actually has counts as real, instead of everything silently falling back
+    # to the candle-direction estimate (the 2026-12-08 review's A3).
+    return s if _vision_available(s) else None
 
 
 def _binance_rows(sym, itf, a, b):
@@ -120,6 +164,37 @@ def _estimated_rows(history, ticker, itf, a, b):
     return out
 
 
+def _vision_rows(sym, itf, a, b):
+    """Lower bars [a, b] aggregated from the public daily trade archive: {t: (buy, sell, sign, high, low, close)}.
+
+    Reuses the loader the footprint chart already runs (orderflow_trades -> orderflow.fetch_day, parquet cache), so a
+    symbol downloaded for one of them is not downloaded twice. `side` there is +1 for a taker buy (is_buyer_maker
+    false), which is exactly the buy/sell split this module needs. Days the archive does not cover yet (today) are
+    filled by the REST path inside orderflow_trades when it is reachable; when it is not, those minutes are absent
+    rather than guessed.
+    """
+    try:
+        import numpy as np
+        import orderflow_trades as _ot
+    except Exception:
+        return {}
+    try:
+        (t, p, q, s), _cov, _pending = _ot.store(sym).trades(a * 1000, (b + 1) * 1000)
+    except Exception:
+        return {}
+    if not len(t):
+        return {}
+    sec = TF_SEC[itf]
+    bt = (t // (sec * 1000)) * sec            # bucket start, seconds
+    out = {}
+    for bucket in np.unique(bt):
+        k = bt == bucket
+        qq, pp, ss = q[k], p[k], s[k]
+        out[int(bucket)] = (float(qq[ss > 0].sum()), float(qq[ss < 0].sum()), 0,
+                            float(pp.max()), float(pp.min()), float(pp[-1]))
+    return out
+
+
 def _rows(source, ticker, itf, a, b, history):
     """Cached lower bars. Closed lower bars are kept; the last one is always re-read (it may still be forming)."""
     key = (source, ticker, itf)
@@ -135,8 +210,12 @@ def _rows(source, ticker, itf, a, b, history):
     for lo, hi in need:
         if hi < lo:
             continue
-        sym = real_symbol(ticker) if source == "real" else None
-        got = _binance_rows(sym, itf, lo, hi) if source == "real" else _estimated_rows(history, ticker, itf, lo, hi)
+        if source == "real":
+            sym = real_symbol(ticker)
+            # fapi first (1-minute klines with taker-buy volume); when it is blocked, the public daily archive.
+            got = _binance_rows(sym, itf, lo, hi) if _fapi_up() else _vision_rows(sym, itf, lo, hi)
+        else:
+            got = _estimated_rows(history, ticker, itf, lo, hi)
         with _lock:
             have.update(got)
             if len(have) > _CACHE_ROWS:                 # keep the newest window; the tail is not coming back
@@ -217,8 +296,12 @@ def delta(ticker, tf, start_s, end_s, source="auto", history=None):
         for k in ("buy", "sell", "delta", "hi", "lo"):
             r[k] = round(r[k], 6)
     unit = "base volume (coin / oz)" if src == "real" else "feed volume (MT5 = ticks)"
+    fapi = _fapi_up()
+    method = ("Binance taker buy volume (futures 1m klines)" if src == "real" and fapi else
+              "Binance taker buy volume (public daily trade archive, data.binance.vision)" if src == "real" else
+              "lower-bar direction (TradingView default)")
     info = {"source": src, "real_symbol": real_symbol(ticker), "intrabar": itf, "unit": unit,
-            "method": "Binance taker buy volume" if src == "real" else "lower-bar direction (TradingView default)"}
+            "method": method, "archive": bool(src == "real" and not fapi)}
     return out, info
 
 

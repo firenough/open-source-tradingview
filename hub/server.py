@@ -1280,7 +1280,24 @@ class LabHandler(SimpleHTTPRequestHandler):
         self._json({"error": "forbidden host"}, 403)
         return False
 
+    def _cross_site(self):
+        """A page on another site cannot read our answer (no CORS), but it can still make this server work: an <img>
+        or a fetch pointed at 127.0.0.1 runs the query, writes bars.db and spends the exchange quota. Browsers mark
+        those requests themselves (Sec-Fetch-Site: cross-site) and send a Referer from that site, so refuse them.
+        Scripts (curl, tests, agents) send neither header and are unaffected."""
+        site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+        if site == "cross-site":
+            return True
+        ref = (self.headers.get("Referer") or "").strip()
+        if ref:
+            m = re.match(r"https?://([^/]+)", ref, re.I)
+            if m and not host_allowed(m.group(1)):
+                return True
+        return False
     def do_HEAD(self):
+        if self._cross_site():
+            self.close_connection = True
+            return self._json({"error": "cross-site request"}, 403)
         if not static_allowed(self.path):
             self.send_response(404); self.end_headers(); return
         return super().do_HEAD()
@@ -1288,6 +1305,9 @@ class LabHandler(SimpleHTTPRequestHandler):
     """Static files plus GET /api/bars?symbol=&tf=&limit=&to=<ms>&source=binance|mt5 and GET /api/symbols."""
     def do_GET(self):
         from urllib.parse import urlparse, parse_qs
+        if self._cross_site():
+            self.close_connection = True
+            return self._json({"error": "cross-site request"}, 403)
         if self.path.startswith("/api/layouts"):   # saved layouts + indicator templates (layouts_store.py)
             q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
             if q.get("id"):
