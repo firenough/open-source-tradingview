@@ -135,9 +135,10 @@ async def main():
         await s.call("Page.navigate", {"url": PAGE})   # a reused tab may sit on about:blank, where localStorage is denied
         await s.until("!!document.getElementById('symKey')", True, tries=40)
 
-        # Seed a saved strategy and preselect it, then reload so the shell builds its menus from it.
-        await s.eval("localStorage.setItem('chartHubScripts', JSON.stringify([{id:'rp1', name:'Replay strat', source: %s}]));"
-                     "localStorage.setItem('chartHubReplay', JSON.stringify({src:'rp1', back:120, speed:200}));" % json.dumps(STRATEGY))
+        # The scripts now live in a folder on the server (own_scripts.py, /api/own-scripts), not in localStorage, so the
+        # test must not pretend otherwise. It replays the EDITOR script instead: nothing is written into the user's
+        # script folder, and the panel's default pick is already the editor.
+        await s.eval("localStorage.setItem('chartHubReplay', JSON.stringify({back:120, speed:200}))")
         await s.call("Page.reload")
         await asyncio.sleep(3)
 
@@ -145,6 +146,7 @@ async def main():
                               " && document.getElementById('frame').contentWindow.labChart.barCount() > 1000)", True, tries=60)
         check("chart has a deep series", ready is True)
 
+        await s.eval("(ED.name = 'Replay strat', ED.source = %s, RP.src = '__editor');" % json.dumps(STRATEGY))
         await s.eval("document.querySelector('[data-panel=replay]').click()")
         check("panel has a start point on the series", await s.until("!!document.querySelector('#rpSlider')", True, tries=25))
         meta = (await s.eval("document.querySelector('#rpMeta').textContent")) or ""
@@ -159,7 +161,7 @@ async def main():
         check("header names the market", symbol in meta and "bars" in meta, meta[:80])
         step_ms = await s.eval("+document.querySelector('#rpSlider').step")
         check("slider steps one bar of this timeframe", step_ms == expected_ms, f"{step_ms} vs {expected_ms}")
-        check("the saved script is preselected", await s.eval("document.querySelector('#dock .st-bar select').value") == "rp1")
+        check("the editor script is the one replayed", await s.eval("document.querySelector('#dock .st-bar select').value") == "__editor")
 
         bars_before = await s.eval("document.getElementById('frame').contentWindow.labChart.barCount()")
         # How many bars a market has depends on its own depth (and on the local store), so assert that there is a
