@@ -1,5 +1,5 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><title>TradeX</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e8a33d'/%3E%3Cpath d='M9 9l14 14M23 9L9 23' stroke='%23161b21' stroke-width='4.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<html><head><meta charset="utf-8"><title>TradeH</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e8a33d'/%3E%3Cpath d='M11,8v16M21,8v16M11,16h10' stroke='%23161b21' stroke-width='4.5' stroke-linecap='round'/%3E%3C/svg%3E">
 <script src="theme.js"></script>
 <style>
   * { box-sizing: border-box }
@@ -116,6 +116,16 @@
   .dlg-row.chart .sub { grid-column:2 / 4; max-width:none; white-space:normal }
   .dlg-row .acts { grid-column:3; grid-row:1; display:flex; gap:6px }
   .dlg-empty { padding:14px 12px; color:var(--dim); font-size:12px; line-height:1.5 }
+  /* My scripts: the folder on disk these rows are read from, plus a "read it again" button (2026-12-08) */
+  .dlg-mine { display:flex; align-items:center; gap:8px; padding:7px 10px; border-bottom:1px solid var(--grid); font-size:11px; color:var(--faint); font-family:var(--mono,monospace) }
+  .dlg-mine .p { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .dlg-mine button { flex:none; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:4px; padding:1px 7px; cursor:pointer; font:inherit }
+  .dlg-mine button:hover { border-color:var(--dim) }
+  .dlg-s2 { padding:8px 10px 6px } .dlg-s2[hidden] { display:none }
+  .dlg-s2 input { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:4px; padding:6px 9px; font:inherit; font-size:12px }
+  .dlg-s2 input:focus { outline:none; border-color:var(--accent) }
+  .dlg-grp { padding:9px 10px 3px; font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:var(--faint); font-family:var(--mono,monospace) }
+  .dlg-grp.first { padding-top:4px }
   /* Symbol Search (TradingView layout: search, category tabs, source filter, ranked rows) */
   #symDlg { position:fixed; inset:0; z-index:50; background:#0008; display:flex; align-items:flex-start; justify-content:center; padding-top:min(9vh, 80px) }
   #symDlg[hidden] { display:none }
@@ -262,7 +272,7 @@
 </style></head><body>
 <div id="app">
 <div id="bar">
-  <span id="brand">TradeX</span><span class="sep"></span>
+  <span id="brand">TradeH</span><span class="sep"></span>
   <button id="symBtn" title="Symbol Search (or just start typing on the chart)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="5"/><path d="M11 11l4 4"/></svg><span id="symKey"></span><span id="symName"></span></button><button id="cmpBtn" title="Compare or add symbol" aria-label="Compare or add symbol"><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M7 2v10M2 7h10"/></svg></button>
   <div class="seg" id="brokers" title="Broker: same instrument, different price source"></div>
   <select id="variant" title="Market type at this broker" hidden></select>
@@ -505,6 +515,51 @@ function renderSettings() {
   const fs = sec("Font"), sel = document.createElement("select"); fs.appendChild(sel);
   Object.entries(HubFonts).forEach(([k, f]) => sel.add(new Option(f.label, k))); sel.value = s.font;
   sel.onchange = () => { HubSettingsSave({ ...s, font: sel.value }); themeChanged(); };
+  // Fonts only change what is drawn, not the layout, so they apply without re-rendering the panel (which would
+  // steal focus from the name field below).
+  const applyFont = () => { window.HubThemeApply(); const w = $("frame").contentWindow; if (w) w.postMessage({ cmd: "theme" }, location.origin); paintPreview(); };
+  const pv = document.createElement("div");
+  pv.style.cssText = "margin-top:7px;padding:7px 9px;border:1px solid var(--line);border-radius:3px;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+  pv.textContent = "Ag 0123.45";
+  function paintPreview() { const cur = HubSettingsLoad(); pv.style.fontFamily = window.HubFontCss(cur.font, cur.fontCustom); }
+  fs.appendChild(pv); paintPreview();
+  if (s.font === "custom") {
+    // A page cannot read the font list on its own: queryLocalFonts() asks the user once per browser profile.
+    const wrap = document.createElement("div"); wrap.style.cssText = "margin-top:7px;display:flex;gap:5px";
+    const fam = document.createElement("input"); fam.type = "text"; fam.spellcheck = false; fam.value = s.fontCustom || "";
+    fam.placeholder = "Family name, e.g. OpenMono"; fam.title = "Exactly as the font calls itself, not the file name";
+    fam.style.cssText = "flex:1;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:5px 7px;font:inherit;font-size:12px";
+    const list = document.createElement("datalist"); list.id = "fontFamList"; fam.setAttribute("list", list.id);
+    const det = document.createElement("button"); det.className = "btn"; det.textContent = "Detect\u2026";
+    det.title = "List the fonts installed on this machine (Chrome and Edge only, asks permission once)";
+    const note = document.createElement("div"); note.className = "note"; note.style.padding = "6px 0 0";
+    const fill = (arr) => { list.textContent = ""; arr.forEach((n) => { const o = document.createElement("option"); o.value = n; list.appendChild(o); }); };
+    const cached = (() => { try { return JSON.parse(localStorage.getItem("chartHubFontList") || "[]"); } catch (_) { return []; } })();
+    if (cached.length) fill(cached);
+    note.textContent = cached.length ? `${cached.length} font names remembered from last time.` : "Names come from the machine running this browser; capitalisation and spaces matter.";
+    let tmr = 0;
+    fam.oninput = () => { clearTimeout(tmr); tmr = setTimeout(() => { HubSettingsSave({ ...HubSettingsLoad(), fontCustom: fam.value }); applyFont(); }, 250); };
+    det.onclick = async () => {
+      if (!window.queryLocalFonts) { det.textContent = "Unsupported"; det.disabled = true; note.textContent = "This browser cannot list installed fonts (Chrome/Edge can). Type the family name exactly as Windows Settings \u203a Fonts shows it."; return; }
+      det.textContent = "Detecting\u2026";
+      try {
+        const fonts = await window.queryLocalFonts();
+        const fams = [...new Set(fonts.map((f) => f.family))].sort((a, b) => a.localeCompare(b));
+        fill(fams); try { localStorage.setItem("chartHubFontList", JSON.stringify(fams)); } catch (_) {}
+        det.textContent = fams.length + " found"; note.textContent = "Click the field to pick a family; it applies as soon as you choose.";
+      } catch (e) {
+        det.textContent = "Blocked"; note.textContent = "Permission denied. Allow local fonts for this site in the address bar, then press Detect again.";
+      }
+    };
+    wrap.append(fam, det); fs.appendChild(wrap); fs.appendChild(list); fs.appendChild(note);
+  }
+  if ((HubFonts[s.font] || {}).local) {
+    const nc = document.createElement("label"), ncb = document.createElement("input"); ncb.type = "checkbox"; ncb.checked = s.fontNums;
+    nc.append("Use it for numbers too", ncb);
+    nc.title = "Off: prices, OHLC and the ticker stay in Cascadia Mono. On: this face covers them as well.";
+    fs.appendChild(nc);
+    ncb.onchange = () => { HubSettingsSave({ ...HubSettingsLoad(), fontNums: ncb.checked }); applyFont(); };
+  }
   const colors = (title, items) => { const x = sec(title);
     items.forEach(([key, label]) => { const l = document.createElement("label"), i = document.createElement("input");
       i.type = "color"; i.value = t[key]; l.append(label, i); x.appendChild(l);
@@ -590,8 +645,12 @@ function btMetaHtml() {
     : `Fills: the script's own strategy() settings (commission, slippage and margin are not overridden)`;
   // Prices are whatever the feed sent: /api/bars merges the local store with the feed and neither is adjusted, so a
   // split, a dividend or a futures roll shows up as a jump in the series and the report has to say so.
+  // Contract size too: qty is in lots, so 2 gold lots need qty × price × 100 of capital, and a run that cannot
+  // afford them reports 0 trades — say the lot size instead of leaving that unexplained.
+  const c = rg && rg.contract;
+  const lots = c && c.pointvalue > 1 ? ` · contract: 1 lot = ${btInt(c.pointvalue)} units (qty is in lots)` : "";
   return `<div class="st-meta">${line}<br>${a} · prices: raw (no split/dividend/roll adjustment)`
-    + (btDepthText() ? ` · depth: ${esc(btDepthText())}` : "") + `</div>`;
+    + (btDepthText() ? ` · depth: ${esc(btDepthText())}` : "") + lots + `</div>`;
 }
 // The depth control's label, also shown in the meta line so a run says how much history it could see.
 function btDepthText() {
@@ -628,9 +687,15 @@ function btScriptProblem(src) {
 // regex over code lines (a `//` comment that merely mentions lookahead is not a lookahead), so it can be read,
 // argued about and unit-tested.
 const BT_REPAINT_RULES = [
-  { level: "high", rule: "lookahead",
-    re: /\blookahead_on\b|\blookahead\s*=\s*barmerge\.lookahead_on\b/,
-    msg: "lookahead on: the script reads values that did not exist yet on that bar, so its history is optimistic" },
+  // lookahead_on is only a repaint when it reads the CURRENT higher-timeframe bar: `[1]`/`[2]` is the documented
+  // non-repainting idiom (on the first bar of a new period it returns the candle that just closed), so it is a
+  // note, not a red flag. Grading it is the difference between 4 true findings and 4 false alarms on a real script.
+  { rule: "lookahead",
+    re: /\blookahead_on\b/,
+    levelFor: (code) => (/\[\s*0\s*\]/.test(code) || !/\[\s*\d+\s*\]/.test(code) ? "high" : "info"),
+    msgFor: (code, level) => level === "high"
+      ? "lookahead on with a current-bar value ([0] or no offset): the script reads the bar that is still forming, so the chart repaints and a backtest is optimistic"
+      : "lookahead on with a confirmed bar ([1]+): the standard non-repainting pattern — only check the offset is the one you meant" },
   { level: "high", rule: "negative-offset",
     re: /\boffset\s*=\s*-\s*\d/,
     msg: "negative offset: a plot or fill is shifted into the past, and anything read from it decides with future bars" },
@@ -645,7 +710,8 @@ const BT_REPAINT_RULES = [
     msg: "ta.pivot* confirms several bars after the pivot: an already-closed signal is fine, drawing or trading it on the pivot bar repaints" },
   { level: "info", rule: "request-security",
     re: /\brequest\.security\s*\(/,
-    msg: "request.security: the higher timeframe value must be read with lookahead off; check the HTF bar is complete when the lower timeframe decides" },
+    msg: "request.security: the higher timeframe value must be read with lookahead off; check the HTF bar is complete when the lower timeframe decides",
+    skipIf: (code) => /\blookahead_on\b/.test(code) },   // the lookahead rule already spoke about this line
 ];
 // -> [{ line, level: high|medium|info, rule, msg }]. One finding per rule per line, so a loop over the rules and a
 // line report reads the same way as the source.
@@ -656,7 +722,10 @@ function btRepaintFindings(src) {
     const code = line.replace(/\/\/.*$/, "");       // drop the comment, keep the code
     if (!code.trim()) return;
     BT_REPAINT_RULES.forEach((r) => {
-      if (r.re.test(code)) out.push({ line: i + 1, level: r.level, rule: r.rule, msg: r.msg });
+      if (r.skipIf && r.skipIf(code)) return;
+      if (!r.re.test(code)) return;
+      const level = r.levelFor ? r.levelFor(code) : r.level;
+      out.push({ line: i + 1, level, rule: r.rule, msg: r.msgFor ? r.msgFor(code, level) : r.msg });
     });
   });
   return out;
@@ -667,17 +736,32 @@ function repaintNotes() {
   return btRepaintFindings(btSrcNow()).map((f) => `<div class="st-note${f.level === "high" ? "" : " soft"}">`
     + `repaint check (line ${f.line}, ${f.level}): ${esc(f.msg)}</div>`).join("");
 }
-// Buy & hold and outperformance only mean something next to the window they were computed on. The engine computes
-// them in the same run as everything else, so the window is BTR.range; when a run comes back without one, say the
-// basis cannot be checked instead of printing a number that looks comparable but isn't.
+// A run shorter than `days` cannot support the metric built on it: Sharpe/Sortino need two monthly returns, CAGR
+// is annualised from the window. The engine returns 0 / a huge number in those cases; neither is a measurement.
+function btTooShort(days) {
+  const d = BTR && BTR.range ? BTR.range.days : null;
+  return d != null && d <= days;
+}
+// Says why a ratio is a dash, so an empty cell is not read as "the engine failed".
+function btRatioNotes() {
+  const out = [];
+  if (btTooShort(62)) out.push(`Sharpe / Sortino need at least two monthly returns; this run is ${btInt((BTR.range || {}).days)} days, so they are shown as – (the engine reports 0 there, which is not a measured value).`);
+  if (btTooShort(30)) out.push(`CAGR is annualised from a ${btInt((BTR.range || {}).days)}-day window — too short to be meaningful, so it is shown as –.`);
+  return out.map((x) => `<div class="st-note soft">${esc(x)}</div>`).join("");
+}
+// Buy & hold and outperformance only mean something next to the window they were computed on. The engine's
+// benchmark is anchored at the FIRST FILL's price (utils.ts computeBuyAndHold: _first_entry_price), held to the last
+// bar's close — not at the window's first bar, which is what "from → to" alone would suggest. Say both.
 function btBenchmarkNote() {
   const s = (BTR && BTR.stats) || {};
   if (s.buyHoldPct == null) return "";
   const rg = (BTR && BTR.range) || {};
+  const first = ((BTR && BTR.trades) || []).find((t) => t.entry && t.entry.time != null) || null;
+  const anchor = first ? `the first fill (${btTime(first.entry.time)} UTC${first.entry.price != null ? ", " + btNum(first.entry.price, 4) : ""})` : "the first fill";
   if (!rg.from || !rg.to) {
     return `<div class="st-note">Buy &amp; hold has no recorded window for this run: its basis cannot be checked against the trades.</div>`;
   }
-  return `<div class="st-more">Buy &amp; hold / outperformance: same run, ${btDay(rg.from)} → ${btDay(rg.to)} (${btInt(rg.bars)} bars) — not a different sample.</div>`;
+  return `<div class="st-more">Buy &amp; hold / outperformance: bought at ${esc(anchor)}, held to the last bar's close (${btDay(rg.to)}) — the engine's own definition, not the window's first bar.</div>`;
 }
 async function btRun() {
   if (BT_BUSY) return;
@@ -799,9 +883,12 @@ function btReport() {
     ["Expectancy", f.closed.length ? btSign(f.net / f.closed.length) : "–", btCls(f.net)],
     ["Commission paid", s.commission == null ? "–" : btNum(s.commission), ""],
     ["End equity", s.equity == null ? "–" : btNum(s.equity), ""],
-    ["CAGR", s.cagr == null ? "–" : btSign(s.cagr) + "%", btCls(s.cagr)],
-    ["Sharpe", s.sharpe == null ? "–" : btNum(s.sharpe), ""],
-    ["Sortino", s.sortino == null ? "–" : btNum(s.sortino), ""],
+    ["CAGR", btTooShort(30) || s.cagr == null ? "–" : btSign(s.cagr) + "%", btCls(s.cagr)],
+    // The engine's ratios are MONTHLY and not annualised (engine utils.ts: "No annualization"), and it returns 0
+    // when there are fewer than two monthly returns — which is not the same thing as a real zero. Name the unit and
+    // show a dash when the window cannot produce a monthly pair, instead of printing 0.00 that looks measured.
+    ["Sharpe (monthly)", btTooShort(62) || s.sharpe == null ? "–" : btNum(s.sharpe), ""],
+    ["Sortino (monthly)", btTooShort(62) || s.sortino == null ? "–" : btNum(s.sortino), ""],
     ["Open position", s.position ? btNum(s.position, 4) : "flat", ""],
   ]);
   if (BT_TAB === "risk") body = btKv([
@@ -829,7 +916,7 @@ function btReport() {
       + (all.length > lim ? `<div class="st-more">Showing the first ${lim} of ${all.length} rows. CSV exports all of them.</div>` : "")
       + (all.length ? `<div class="st-more">Fills are at the next bar open${BT.onClose ? " (or at bar close when process_orders_on_close is on)" : ""}; slippage and commission are already inside PnL.</div>` : "");
   }
-  return bar + notes + body + btBenchmarkNote();
+  return bar + notes + btRatioNotes() + body + btBenchmarkNote();
 }
 function renderStrategy() {
   const d = $("dock"); d.classList.add("strategy"); d.innerHTML = "<h3>Strategy Tester</h3>";

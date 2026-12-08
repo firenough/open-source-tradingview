@@ -197,13 +197,18 @@ window.LabTF = {
   list: ["M1", "M5", "M15", "M30", "H1", "H4", "D1"],
   sec: { M1: 60, M5: 300, M15: 900, M30: 1800, H1: 3600, H4: 14400, D1: 86400 },
   // Turn anything like "1", "60", "240", "1D", "1h", "15m" into our code.
-  fromAny(v) {
-    const s = String(v).trim();
-    const m = s.match(/^(\d*)\s*([smhdwSMHDW]?)$/);
-    if (!m) return "M1";
-    const n = parseInt(m[1] || "1", 10), u = m[2].toLowerCase();
-    const minutes = u === "h" ? n * 60 : u === "d" ? n * 1440 : u === "w" ? n * 10080 : u === "s" ? 1 : n;
+  // strict=true (the data path) returns null for a timeframe this app has no series for, instead of silently
+  // answering M1: `request.security(sym, "W", close)` used to be handed 1-minute candles and the chart looked fine.
+  fromAny(v, strict) {
+    const s = String(v == null ? "" : v).trim().toUpperCase();
+    const direct = { M1: "M1", M5: "M5", M15: "M15", M30: "M30", H1: "H1", H4: "H4", D1: "D1" };
+    if (direct[s]) return direct[s];                    // our own codes ("M15", "H4") round-trip too
+    if (!s) return strict ? null : "M1";                // nothing asked for
     const map = { 1: "M1", 5: "M5", 15: "M15", 30: "M30", 60: "H1", 240: "H4", 1440: "D1" };
-    return map[minutes] || "M1";
+    const m = s.match(/^(\d*)\s*([SMHDW]?)$/);
+    if (!m) return strict ? null : "M1";
+    const n = parseInt(m[1] || "1", 10), u = (m[2] || "").toLowerCase();
+    const minutes = u === "h" ? n * 60 : u === "d" ? n * 1440 : u === "w" ? n * 10080 : u === "s" ? 1 : n;
+    return map[minutes] || (strict ? null : "M1");
   },
 };

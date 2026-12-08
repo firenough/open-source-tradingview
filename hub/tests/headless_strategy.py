@@ -24,7 +24,7 @@ CDP = "http://127.0.0.1:9222"
 PAGE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8770/hub.html"
 
 STRATEGY = """//@version=5
-strategy("Panel strat", overlay=true, initial_capital=100000)
+strategy("Panel strat", overlay=true, initial_capital=1000000)
 fast = ta.sma(close, 5)
 slow = ta.sma(close, 10)
 if ta.crossover(fast, slow)

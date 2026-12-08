@@ -14,6 +14,7 @@ Writes go through a single connection behind a lock (plus a small queue for stre
 never waits on disk); reads use per-thread connections in WAL mode.
 """
 import json
+import math
 import os
 import queue
 import sqlite3
@@ -28,6 +29,7 @@ KEEP_PER_KEY = 300_000        # rows kept per (source, symbol, tf) ≈ 15 years 
 PRUNE_EVERY_S = 3600
 BATCH_MAX = 4000              # queued items drained per write
 QUEUE_MAX = 100_000
+MAX_WINDOW = 500_000          # rows one read may return; a report never needs the whole table (1e7 could exhaust memory)
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS bars (
@@ -42,7 +44,11 @@ CREATE TABLE IF NOT EXISTS bars (
 
 _UPSERT = ("INSERT INTO bars(source,symbol,tf,time,open,high,low,close,volume) "
            "VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(source,symbol,tf,time) DO UPDATE SET "
-           "open=excluded.open, high=excluded.high, low=excluded.low, close=excluded.close, volume=excluded.volume")
+           "open=excluded.open, high=excluded.high, low=excluded.low, close=excluded.close, "
+           # A feed that omits volume (Deriv sends none) must not wipe the volume already stored for that bar: a live
+           # "0" would make VWAP/OBV wrong from then on. A positive incoming value still wins, so a real correction
+           # (or a later real trade) is written as usual.
+           "volume=CASE WHEN excluded.volume > 0 THEN excluded.volume ELSE bars.volume END")
 
 _lock = threading.Lock()          # serialises writes (HTTP merge + writer thread)
 _wconn = None
@@ -85,17 +91,27 @@ def _read_conn():
 
 # ---------------------------------------------------------------- row helpers
 def _rows(source, symbol, tf, bars):
-    """Dict bars -> upsert tuples, newest value wins for a repeated time in the same batch."""
+    """Dict bars -> upsert tuples, newest value wins for a repeated time in the same batch.
+
+    Validation happens here because this is the only door into the table: a bar with a non-finite or non-positive
+    price, or high < low, is dropped instead of overwriting a good row, and a negative volume becomes 0.
+    """
     if not bars:
         return []
     seen = {}
     for b in bars:
         try:
             t = int(b["time"])
-            seen[t] = (source, symbol, tf, t, float(b["open"]), float(b["high"]),
-                       float(b["low"]), float(b["close"]), float(b.get("volume") or 0.0))
+            o, h, l, c = float(b["open"]), float(b["high"]), float(b["low"]), float(b["close"])
         except (KeyError, TypeError, ValueError):
             continue
+        if not all(math.isfinite(x) for x in (o, h, l, c)) or min(o, h, l, c) <= 0 or h < l:
+            continue
+        try:
+            v = float(b.get("volume") or 0.0)
+        except (TypeError, ValueError):
+            v = 0.0
+        seen[t] = (source, symbol, tf, t, o, h, l, c, v if math.isfinite(v) and v > 0 else 0.0)
     return list(seen.values())
 
 
@@ -220,6 +236,7 @@ def window(source, symbol, tf, limit, to_ms=None, before=None):
         limit = max(1, int(limit))
     except (TypeError, ValueError):
         limit = 1000
+    limit = min(limit, MAX_WINDOW)     # a caller asking for 10**7 must not pull the table into memory
     sql = "SELECT time, open, high, low, close, volume FROM bars WHERE source=? AND symbol=? AND tf=?"
     args = [source or "binance", symbol, tf]
     if to_ms:
@@ -249,6 +266,17 @@ def count(source, symbol, tf):
         return r[0] if r else 0
     except Exception:
         return 0
+
+
+def key_stats(source, symbol, tf):
+    """(rows, first_time, last_time) for one key, without loading the rows (backfill's summary uses this)."""
+    try:
+        r = _read_conn().execute(
+            "SELECT COUNT(*), MIN(time), MAX(time) FROM bars WHERE source=? AND symbol=? AND tf=?",
+            (source or "binance", symbol, tf)).fetchone()
+        return (int(r[0] or 0), r[1], r[2]) if r else (0, None, None)
+    except Exception:
+        return (0, None, None)
 
 
 def stats(limit=40):

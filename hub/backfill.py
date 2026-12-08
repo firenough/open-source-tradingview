@@ -107,11 +107,12 @@ def main():
 
     span = ""
     if not a.dry_run:
-        w = bars_store.window("sina_cn", a.symbol, a.tf, 10 ** 7)
-        if w:
-            span = (f"; store now holds {len(w)} bars "
-                    f"({datetime.fromtimestamp(w[0]['time'], TZ8):%Y-%m-%d} .. "
-                    f"{datetime.fromtimestamp(w[-1]['time'], TZ8):%Y-%m-%d %H:%M})")
+        # Count and span from SQL: loading the whole key (10**7 rows) just to print a summary could exhaust memory.
+        n, first, last = bars_store.key_stats("sina_cn", a.symbol, a.tf)
+        if n:
+            span = (f"; store now holds {n} bars "
+                    f"({datetime.fromtimestamp(first, TZ8):%Y-%m-%d} .. "
+                    f"{datetime.fromtimestamp(last, TZ8):%Y-%m-%d %H:%M})")
     print(f"done: {total} bars in {time.time() - t0:.1f}s{span}")
 
 

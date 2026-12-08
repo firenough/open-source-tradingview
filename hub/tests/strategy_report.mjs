@@ -245,9 +245,24 @@ const commented = '//@version=6\n// we do NOT use lookahead_on here, and offset 
 ok("a comment mentioning the risk is not a finding", api.btRepaintFindings(commented).length === 0,
   JSON.stringify(api.btRepaintFindings(commented)));
 
+// lookahead_on is graded by what it reads: [1]+ is the documented non-repainting idiom, [0] (or no offset) repaints.
+const safeLook = 'htf = request.security(syminfo.tickerid, "D", close[1], lookahead = barmerge.lookahead_on)';
+const safeF = api.btRepaintFindings(safeLook);
+ok("lookahead [1] is only a note", safeF.length === 1 && safeF[0].level === "info" && safeF[0].rule === "lookahead",
+  JSON.stringify(safeF));
+const curLook = 'htf = request.security(syminfo.tickerid, "D", close[0], lookahead = barmerge.lookahead_on)';
+ok("lookahead [0] is high", api.btRepaintFindings(curLook).filter((f) => f.level === "high").length === 1,
+  JSON.stringify(api.btRepaintFindings(curLook)));
+const noOff = 'htf = request.security(syminfo.tickerid, "D", close, lookahead = barmerge.lookahead_on)';
+ok("lookahead with no offset at all is high", api.btRepaintFindings(noOff).filter((f) => f.level === "high").length === 1,
+  JSON.stringify(api.btRepaintFindings(noOff)));
+ok("the security note does not repeat a lookahead line", api.btRepaintFindings(safeLook).length === 1,
+  JSON.stringify(api.btRepaintFindings(safeLook)));
+
 // Several findings on one line are all kept, and every rule is reachable.
-ok("every rule can fire", api.BT_REPAINT_RULES.every((r) => typeof r.re === "object" && r.re.source && r.msg && r.level));
-const multi = api.btRepaintFindings('x = request.security(syminfo.tickerid, "D", close, lookahead=barmerge.lookahead_on)');
+ok("every rule can fire", api.BT_REPAINT_RULES.every((r) => typeof r.re === "object" && r.re.source &&
+  (r.msg || r.msgFor) && (r.level || r.levelFor)));
+const multi = api.btRepaintFindings("plot(barstate.isrealtime ? close : open, offset = -1)");
 ok("two findings on one line are both kept", multi.length === 2, JSON.stringify(multi));
 
 // The report shows them: one st-note per finding, with its line and severity, and nothing when the script is clean.
@@ -260,21 +275,35 @@ ok("report carries the repaint note", /repaint check \(line 2, high\)/.test(rpRe
 api.setEDSource(cleanScript);
 ok("a clean script adds no repaint note", !/repaint check/.test(api.btReport()));
 
-// --- 12. Benchmark basis: B&H must say which window it was computed on --------------------------------
+// --- 12. Ratios: unit, short windows, and the B&H anchor ----------------------------------------------
+// The engine's Sharpe/Sortino are monthly and not annualised; a run under two months cannot produce them (it returns
+// 0, which is not a measurement), and CAGR annualised from a few weeks is noise. The report must say so.
 api.setSRC("__editor");
 api.setEDSource(cleanScript);
-api.setBTR({ ok: true, hasStrategy: true, stats: { ...strategy, netPnl: 10, buyHoldPct: 3.5 }, trades: manyTrades,
-  equity: { base: 10000, points: [] }, warnings: [], range: { symbol: "SINA_MA0", tf: "M15", bars: 5000, from: 1609459200000, to: 1796281200000, days: 2165 } });
+const longRun = { ok: true, hasStrategy: true, stats: { ...strategy, netPnl: 10, sharpe: 1.234, sortino: 1.567, cagr: 12.5, buyHoldPct: 3.5 },
+  trades: manyTrades, equity: { base: 10000, points: [] }, warnings: [],
+  range: { symbol: "SINA_MA0", tf: "M15", bars: 5000, from: 1609459200000, to: 1796281200000, days: 2165 } };
+api.setBTR(longRun); api.setTAB("performance");
+const longPerf = api.btReport();
+ok("Sharpe says it is monthly", /Sharpe \(monthly\)/.test(longPerf) && /Sortino \(monthly\)/.test(longPerf), longPerf.slice(0, 200));
+ok("a long run shows the ratios", longPerf.includes("1.23") && longPerf.includes("1.57"), longPerf.slice(0, 300));
+
+api.setBTR({ ...longRun, range: { ...longRun.range, days: 30 } });
+const shortRun = api.btReport();
+ok("a 30-day run shows a dash for Sharpe/Sortino", /Sharpe \(monthly\)<\/span><b class="">–</.test(shortRun) || /Sharpe \(monthly\)[^]*?–/.test(shortRun),
+  shortRun.slice(0, 300));
+ok("...and says why", /at least two monthly returns/.test(shortRun));
+ok("...and hides the annualised CAGR", /CAGR is annualised from a 30-day window/.test(shortRun), shortRun.slice(0, 400));
+
+api.setBTR(longRun);
 const bench = api.btReport();
-ok("B&H names the window and the run",
-  /Buy &amp; hold \/ outperformance: same run, \d{4}-\d\d-\d\d → \d{4}-\d\d-\d\d \(5,000 bars\)/.test(bench),
-  bench.slice(-260));
-api.setBTR({ ok: true, hasStrategy: true, stats: { ...strategy, netPnl: 10, buyHoldPct: 3.5 }, trades: manyTrades,
-  equity: { base: 10000, points: [] }, warnings: [], range: { symbol: "SINA_MA0", tf: "M15", bars: 5000 } });
+ok("B&H names the anchor as the first fill",
+  /Buy &amp; hold \/ outperformance: bought at the first fill \([^)]*UTC, [\d.]+\)/.test(bench), bench.slice(-300));
+ok("...and says it is not the window's first bar", /not the window's first bar/.test(bench), bench.slice(-200));
+api.setBTR({ ...longRun, range: { symbol: "SINA_MA0", tf: "M15", bars: 5000 } });
 ok("a run with no window says the basis cannot be checked", /basis cannot be checked/.test(api.btReport()));
-api.setBTR({ ok: true, hasStrategy: true, stats: { ...strategy, netPnl: 10 }, trades: manyTrades,
-  equity: { base: 10000, points: [] }, warnings: [], range: { symbol: "SINA_MA0", tf: "M15", bars: 5000, from: 1, to: 2 } });
+api.setBTR({ ...longRun, stats: { ...strategy, netPnl: 10 } });
 ok("no B&H in the run -> no note at all", !/Buy & hold \/ outperformance/.test(api.btReport()));
 
-console.log(fails.length ? "FAIL:\n  " + fails.join("\n  ") : "PASS (props, report maths, tabs, warnings, depth, script guard, repaint, benchmark, CSV)");
+console.log(fails.length ? "FAIL:\n  " + fails.join("\n  ") : "PASS (props, report maths, tabs, warnings, depth, script guard, repaint, ratios, benchmark, CSV)");
 process.exit(fails.length ? 1 : 0);

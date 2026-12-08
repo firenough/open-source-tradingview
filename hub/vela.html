@@ -1,5 +1,5 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><title>TradeX - Vela engine</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e8a33d'/%3E%3Cpath d='M9 9l14 14M23 9L9 23' stroke='%23161b21' stroke-width='4.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<html><head><meta charset="utf-8"><title>TradeH - Vela engine</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e8a33d'/%3E%3Cpath d='M11,8v16M21,8v16M11,16h10' stroke='%23161b21' stroke-width='4.5' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
   html,body{margin:0;height:100%;background:#0f161d;color:#d6dee5;font:13px system-ui,Segoe UI,sans-serif}
   #top{display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid #26333f;height:31px;box-sizing:border-box}
@@ -11,7 +11,7 @@
   .vela-ui-layer { z-index: 30; pointer-events: none; }
   .vela-ui-layer > * { pointer-events: auto; }
 </style></head><body>
-<div id="top"><b>TradeX</b> <span style="color:#93a2af">Vela engine</span>
+<div id="top"><b>TradeH</b> <span style="color:#93a2af">Vela engine</span>
   <select id="layout"><option value="">1 chart</option><option value="2h">2 side by side</option><option value="2v">2 stacked</option><option value="4">4 charts</option><option value="8">8 charts</option></select>
   <span style="color:#93a2af">Tips: type a letter for symbol search, a digit for timeframe, ? for all shortcuts. Drag pane borders to resize.</span>
   <button id="auto">Code trendline</button></div>
@@ -93,20 +93,25 @@ const provider = {
     const s = LabSymbols.find((x) => x.ticker === t) || {};
     const src = s.source || srcOf(t), grp = s.group || "";
     const ny = /_us$/.test(src), tz = ny ? "America/New_York" : /deriv|okx|coinbase|kraken|bybit/.test(src) ? "Etc/UTC" : "Asia/Shanghai";
+    // Same contract facts the Pine engine gets (pine-host-extension.js): price precision from the symbol table and
+    // the metals' lot size, instead of a hardcoded 0.01 / pointvalue 1 for every instrument.
+    const spec = (window.HubInstrumentSpec || (() => ({ pricescale: 100, minmove: 1, mintick: 0.01, pointvalue: 1 })))(s);
     return {
       ticker: t, tickerid: t, description: s.name || t, type: /crypto/.test(grp) ? "crypto" : /forex/.test(grp) ? "forex" : /index/.test(grp) ? "index" : "commodity",
       timezone: tz,
       // Trading hours as HHMM-HHMM. 0000-2400 = all day: SINA futures/A-shares trade a night session too, and a
       // session that ends early would leave those candles without a close time.
       session: ny ? "0930-1600" : "0000-2400",
-      pricescale: 100, minmov: 1, mintick: 0.01, pointvalue: 1,
+      pricescale: spec.pricescale, minmov: spec.minmove, mintick: spec.mintick, pointvalue: spec.pointvalue,
       currency: ny ? "USD" : "CNY", basecurrency: (s.name || t).split(" ")[0],
       has_intraday: true, has_daily: true, has_weekly_and_monthly: true,
     };
   },
   async getBars(ticker, timeframe, range = {}) {
     ticker = String(ticker || "").replace(/^lab:/, "");   // the hub's feeds know bare tickers
-    const tf = LabTF.fromAny(timeframe);
+    // Strict: a timeframe this app has no series for must fail here, not silently become M1 (see LabTF.fromAny).
+    const tf = LabTF.fromAny(timeframe, true);
+    if (!tf) throw new Error(`no series for timeframe ${JSON.stringify(timeframe)} (M1/M5/M15/M30/H1/H4/D1 only)`);
     // + Compare (2026-11-24): Pine request.security asks for the compared symbol's history plus 30 extra days
     // (about 53,000 one-minute candles), paged over the feed. The line only needs the main chart's span, so a
     // compared symbol gets at most the main chart's candle count + 500.
@@ -187,8 +192,8 @@ function guardCandleColours(chart) {
   // Web: TradeX logo in the chart corner instead of Vela's mark (licence kept: "Charts: Vela" link in the status bar,
   // web/api_shim.js). Desktop keeps Vela's own mark.
   if (window.TRADEX_WEB) try { chart.renderer.set("attribution", '<span style="display:flex;align-items:center;gap:7px;opacity:.9;pointer-events:none">' +
-    '<img src="web/brand/icon-64.png" alt="" style="width:22px;height:22px;border-radius:5px;display:block">' +
-    '<span style="font:600 13px var(--font,system-ui,sans-serif);letter-spacing:.02em">TradeX</span></span>'); } catch (e) { console.warn("attribution", e); }
+    '<svg viewBox="0 0 32 32" aria-hidden="true" style="width:22px;height:22px;border-radius:5px;display:block"><rect width="32" height="32" rx="7" fill="#e8a33d"/><path d="M11,8v16M21,8v16M11,16h10" fill="none" stroke="#161b21" stroke-width="4.5" stroke-linecap="round"/></svg>' +
+    '<span style="font:600 13px var(--font,system-ui,sans-serif);letter-spacing:.02em">TradeH</span></span>'); } catch (e) { console.warn("attribution", e); }
   try { chart.renderer.setSettingsVisibility({ hidden: CANDLE_COLOUR_ROWS }); } catch (e) { console.warn("settings rows", e); }
   try { chart.renderer.onConfigChanged(() => {
     const cfg = chart.renderer.getConfig(), c = cfg.candles || {}, b = cfg.bars || {};
@@ -467,6 +472,13 @@ function dataRangeOf() {
     tf: m.timeframe ? LabTF.fromAny(m.timeframe) : (window.LabDefaultTF || ""),
     bars: b.length, from, to,
     days: from && to ? Math.round((to - from) / 86400000) : 0,
+    // Contract facts travel with the range so the report can say why a qty of 2 gold lots needs 100x the capital it
+    // used to: pointvalue 100 means one lot is 100 oz, and the risk numbers are computed from that.
+    contract: (function () {
+      const sym = (window.LabSymbols || []).find((x) => x.ticker === bareSymbol(m.symbol || window.LabDefaultSymbol)) || {};
+      const spec = (window.HubInstrumentSpec || (() => ({ pointvalue: 1, mintick: 0.01, digits: 2 })))(sym);
+      return { pointvalue: spec.pointvalue, mintick: spec.mintick, digits: spec.digits };
+    })(),
   };
 }
 function normTrade(t) {

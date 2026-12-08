@@ -13,7 +13,7 @@ Two sources, chosen per symbol (2026-11-12):
 Use from Python (agents):
     import orderflow_api as ofa
     rows = ofa.delta("RMT_XAUUSD", "M5", start_s, end_s, source="auto", history=<fn>)   # history only for estimated
-or over HTTP while the hub server runs:  GET http://localhost:8770/api/orderflow/delta?symbol=RMT_XAUUSD&tf=M5&from=<s>&to=<s>&source=auto
+or over HTTP while the hub server runs:  GET http://127.0.0.1:8770/api/orderflow/delta?symbol=RMT_XAUUSD&tf=M5&from=<s>&to=<s>&source=auto
 Each row: t (bar open, UTC seconds), buy, sell, delta, hi, lo (running delta extremes inside the bar, 0 = bar open), n (lower bars used).
 """
 import json, os, threading, time, urllib.request
@@ -28,6 +28,9 @@ RENAME = {"XCU": "COPPER", "XNG": "NATGAS"}  # MT5 name -> Binance futures base
 
 _futures = {"set": set(), "at": 0.0}
 _cache = {}          # (source, symbol, itf) -> {t: (buy, sell, close_sign)}
+_cache_at = {}       # key -> last use, so old windows can be evicted instead of growing for ever
+_CACHE_MAX = 64      # keys kept (a browser shows a handful of symbols; polling other symbols should not leak memory)
+_CACHE_ROWS = 100_000  # rows kept per key (≈ 70 days of M1), newest kept
 _lock = threading.Lock()
 
 
@@ -136,7 +139,15 @@ def _rows(source, ticker, itf, a, b, history):
         got = _binance_rows(sym, itf, lo, hi) if source == "real" else _estimated_rows(history, ticker, itf, lo, hi)
         with _lock:
             have.update(got)
+            if len(have) > _CACHE_ROWS:                 # keep the newest window; the tail is not coming back
+                for t in sorted(have)[:len(have) - _CACHE_ROWS]:
+                    have.pop(t, None)
     with _lock:
+        _cache_at[key] = time.time()
+        if len(_cache) > _CACHE_MAX:                    # evict the least recently used keys
+            for k in sorted(_cache_at, key=_cache_at.get)[:len(_cache) - _CACHE_MAX]:
+                _cache.pop(k, None)
+                _cache_at.pop(k, None)
         return {t: v for t, v in have.items() if a <= t <= b}
 
 

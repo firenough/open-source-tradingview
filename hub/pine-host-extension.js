@@ -58,12 +58,13 @@
     const s = (window.LabSymbols || []).find((x) => x.ticker === bare) || {};
     const src = s.source || "", grp = s.group || "";
     const ny = /_us$/.test(src), tz = ny ? "America/New_York" : /deriv|okx|coinbase|kraken|bybit/.test(src) ? "Etc/UTC" : "Asia/Shanghai";
+    const spec = instrumentSpec(s);
     return {
       ticker: bare, tickerid: bare, main_tickerid: bare, prefix: "", root: bare.replace(/[0-9_]+$/, ""),
       description: s.name || bare, type: /crypto/.test(grp) ? "crypto" : /forex/.test(grp) ? "forex" : /index/.test(grp) ? "index" : "commodity",
       basecurrency: (s.name || bare).split(" ")[0], currency: ny ? "USD" : "CNY",
       timezone: tz, session: ny ? "0930-1600" : "0000-2400",
-      mintick: 0.01, minmove: 1, pricescale: 100, pointvalue: 1,
+      mintick: spec.mintick, minmove: spec.minmove, pricescale: spec.pricescale, pointvalue: spec.pointvalue,
       has_intraday: true, has_daily: true, has_weekly_and_monthly: true,
     };
   }
@@ -154,6 +155,26 @@
       return out;
     }
   }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // Contract facts the Pine engine needs. The free feeds send raw prices and no contract size, so this only states
+  // what can be defended: price precision — `digits` from the symbol table when the feed sends it (Deriv does),
+  // otherwise 2 — and the contract size for the metals, where "1 lot = 100 oz gold / 5 000 oz silver" is the
+  // standard CFD contract. Everything else keeps pointvalue 1, i.e. "one unit": inventing a lot size would scale
+  // every backtest P&L by a factor nobody can verify. Before this, everything was mintick 0.01 / pointvalue 1, so
+  // gold P&L was 100x small and an FX tick of slippage cost 1 000x too much.
+  const METAL_CONTRACT = { XAUUSD: 100, XAGUSD: 5000 };
+  function instrumentSpec(sym) {
+    const s = sym || {};
+    const d = Number.isFinite(+s.digits) ? Math.max(0, Math.min(8, Math.round(+s.digits))) : 2;
+    const ticker = String(s.ticker || "").toUpperCase()
+      .replace(/^(SINAUS|SINAC|SINA|BINF|BYBIT_S_|BYBIT_I_|BYBIT_|OKX|KRK|CB|RMT|FRX|CRY)_?/, "");
+    const base = ticker.replace(/[0-9_]+$/, "");
+    return { digits: d, pricescale: 10 ** d, mintick: +(10 ** -d).toFixed(12), minmove: 1,
+             pointvalue: METAL_CONTRACT[base] || 1 };
+  }
+  // The page's own datafeed (vela.html getSymbolInfo) uses the same numbers instead of its own hardcoded 0.01/1.
+  window.HubInstrumentSpec = instrumentSpec;
 
   window.HubPineEngine = HubPineEngine;
 })();
