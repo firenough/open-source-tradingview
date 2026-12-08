@@ -54,6 +54,14 @@ _UPSERT = ("INSERT INTO bars(source,symbol,tf,time,open,high,low,close,volume) "
            # (or a later real trade) is written as usual.
            "volume=CASE WHEN excluded.volume > 0 THEN excluded.volume ELSE bars.volume END")
 
+# A settled bar is history: the first writer wins. A fetch that arrives later (a scroll-back, a second feed, a
+# re-run of backfill) used to rewrite it, so the series depended on the order of past requests: the same window
+# returned different candles in different sessions (found 2026-12-08, 46 M15 bars of sh600519). Insert-only for
+# settled bars makes the store append-only where it matters, and `force=True` is the explicit way to correct one.
+_INSERT_ONLY = ("INSERT INTO bars(source,symbol,tf,time,open,high,low,close,volume) "
+                "VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(source,symbol,tf,time) DO NOTHING")
+SETTLE_GRACE_S = 120          # a bar younger than this may still change (the feed revises the forming bar)
+
 _lock = threading.Lock()          # serialises writes (HTTP merge + writer thread)
 _wconn = None
 _local = threading.local()
@@ -94,6 +102,15 @@ def _read_conn():
 
 
 # ---------------------------------------------------------------- row helpers
+def _tf_sec(tf):
+    """Seconds in a timeframe code ("M15", "H4", "D1"); 0 when the code is unknown."""
+    try:
+        t = str(tf or "").upper()
+        return int(t[1:]) * {"M": 60, "H": 3600, "D": 86400}[t[0]]
+    except (KeyError, ValueError, IndexError):
+        return 0
+
+
 def _rows(source, symbol, tf, bars):
     """Dict bars -> upsert tuples, newest value wins for a repeated time in the same batch.
 
@@ -119,10 +136,16 @@ def _rows(source, symbol, tf, bars):
     return list(seen.values())
 
 
-def _write_groups(groups):
-    """groups: iterable of (source, symbol, tf, bars). One commit for the whole batch."""
+def _write_groups(groups, force=False):
+    """groups: iterable of (source, symbol, tf, bars). One commit for the whole batch.
+
+    force=False: a bar that is already stored and closed is left alone (insert-only), so history cannot be rewritten
+    by a later fetch. Bars younger than the settlement grace still update, which is what the forming candle needs.
+    force=True: everything updates (an explicit correction, e.g. hub/backfill.py re-reading a range).
+    """
     global _written
     rows_total = 0
+    now = time.time()
     with _lock:
         c = _write_conn()
         try:
@@ -130,7 +153,16 @@ def _write_groups(groups):
                 rows = _rows(source, symbol, tf, bars)
                 if not rows:
                     continue
-                c.executemany(_UPSERT, rows)
+                if force:
+                    c.executemany(_UPSERT, rows)
+                else:
+                    cutoff = now - max(SETTLE_GRACE_S, 2 * _tf_sec(tf))
+                    fresh = [r for r in rows if r[3] >= cutoff]
+                    old = [r for r in rows if r[3] < cutoff]
+                    if old:
+                        c.executemany(_INSERT_ONLY, old)
+                    if fresh:
+                        c.executemany(_UPSERT, fresh)
                 rows_total += len(rows)
             if rows_total:
                 c.commit()
@@ -142,9 +174,13 @@ def _write_groups(groups):
 
 
 # ---------------------------------------------------------------- write API
-def merge(source, symbol, tf, bars):
-    """Write bars now (used by the /api/bars path, which reads them back immediately)."""
-    return _write_groups([(source or "binance", symbol, tf, bars)])
+def merge(source, symbol, tf, bars, force=False):
+    """Write bars now (used by the /api/bars path, which reads them back immediately).
+
+    force=True rewrites bars that are already stored — only an explicit correction (backfill) should ask for that;
+    an ordinary fetch must not, or the series stops being reproducible across sessions.
+    """
+    return _write_groups([(source or "binance", symbol, tf, bars)], force=force)
 
 
 def submit(source, symbol, tf, bars):

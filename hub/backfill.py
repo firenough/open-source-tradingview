@@ -119,7 +119,8 @@ def main():
                           f"({datetime.fromtimestamp(bars[0]['time'], TZ8):%Y-%m-%d %H:%M} .. "
                           f"{datetime.fromtimestamp(bars[-1]['time'], TZ8):%Y-%m-%d %H:%M})")
                 else:
-                    bars_store.merge(source_key, a.symbol, a.tf, bars)
+                    # force: a backfill is the deliberate way to correct stored bars (the store is insert-only otherwise).
+                    bars_store.merge(source_key, a.symbol, a.tf, bars, force=True)
                     print(f"{day:%Y-%m-%d}..{chunk_end:%Y-%m-%d}: +{len(bars)} bars (total {total + len(bars)})",
                           flush=True)
                 total += len(bars)

@@ -951,8 +951,19 @@ def history_with_store(src, symbol, tf, limit, to_ms=None):
         return feed_bars
     if not feed_bars:
         return stored
-    # The store already contains the feed window: prefer it only when it actually reaches further back.
-    return stored if len(stored) > len(feed_bars) else feed_bars
+    # Per bar, not per window. The two sides cover different ranges (the store is deeper, the feed has the newest
+    # bars) and they can disagree on a bar: choosing one window by length made the answer depend on how many bars the
+    # feed happened to return that minute. The store wins where it has the bar (settled, first written, no longer
+    # rewritten by later fetches), and the feed fills the times the store does not have.
+    merged = {b["time"]: b for b in stored}
+    for b in feed_bars:
+        merged.setdefault(b["time"], b)
+    out = [merged[k] for k in sorted(merged)]
+    try:
+        keep = max(1, int(limit))
+    except (TypeError, ValueError):
+        keep = len(out)
+    return out[-keep:]
 
 def binance_history(symbol, tf, limit=HISTORY, to_ms=None):
     """History for scroll-back. to_ms = newest bar open time wanted (epoch ms)."""
