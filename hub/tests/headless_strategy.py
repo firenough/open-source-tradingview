@@ -108,6 +108,10 @@ async def main():
         await s.call("Page.navigate", {"url": PAGE})
 
         await s.until("document.readyState === 'complete'", tries=30)
+        # A test must not write into the user's layout store: with autosave on, each run creates an empty "My layout".
+        await s.eval("localStorage.setItem('chartHubLayoutAutosave','0')")
+        await s.call("Page.reload")
+        await s.until("document.readyState === 'complete'", tries=30)
         ready = await s.until("!!(document.querySelector('#frame') && document.querySelector('#frame').contentWindow.labChart)", tries=60)
         check("hub loads the chart engine", bool(ready), s.last_error or f"ready={ready!r}")
         if not ready:

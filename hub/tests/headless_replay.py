@@ -138,7 +138,8 @@ async def main():
         # The scripts now live in a folder on the server (own_scripts.py, /api/own-scripts), not in localStorage, so the
         # test must not pretend otherwise. It replays the EDITOR script instead: nothing is written into the user's
         # script folder, and the panel's default pick is already the editor.
-        await s.eval("localStorage.setItem('chartHubReplay', JSON.stringify({back:120, speed:200}))")
+        await s.eval("localStorage.setItem('chartHubReplay', JSON.stringify({back:120, speed:200}));"
+                     "localStorage.setItem('chartHubLayoutAutosave','0')")   # a test must not create layouts
         await s.call("Page.reload")
         await asyncio.sleep(3)
 
