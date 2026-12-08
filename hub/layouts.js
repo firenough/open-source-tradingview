@@ -18,27 +18,48 @@
   };
   const cleanInds = () => INDS.map((x) => { const y = { ...x }; delete y.err; delete y.pending; delete y.wait; delete y.notes; delete y.convFrom; return y; });
   const themeNow = () => { try { return JSON.parse(lsGet("chartHubTheme", "{}")); } catch (_) { return {}; } };
+  let lastIndCount = INDS.length;   // indicators at the last successful save / restore
   const summary = () => `${st.key} ${(TFS.find((t) => t[0] === st.tf) || [0, st.tf])[1]} · ${INDS.length} indicator${INDS.length === 1 ? "" : "s"}`;
 
+  // A8: `doc:get` can time out (6 s) while the chart is still loading after a symbol switch. Reusing lastChartDoc then
+  // writes the PREVIOUS chart's document into the current layout. `docFresh` records whether the chart answered.
+  let docFresh = true;
   async function buildDoc() {
-    if (st.engine === "vela") { const r = await ask("doc:get", {}, 6000); if (r.ok) lastChartDoc = r.doc; }
+    docFresh = true;
+    if (st.engine === "vela") {
+      const r = await ask("doc:get", {}, 6000);
+      if (r.ok) lastChartDoc = r.doc; else docFresh = false;
+    }
     return { v: 1, hub: { key: st.key, broker: st.broker, ticker: st.ticker, tf: st.tf, engine: st.engine },
              grid: $("layout").value || "", theme: themeNow(), inds: cleanInds(), chart: lastChartDoc };
   }
+  // A7: the 238 KB -> 4.3 KB layout loss had the signature of an autosave taken while the chart was empty. Two
+  // refusals, both narrow enough not to block an intentional save:
+  //   * the chart did not answer doc:get -> we do not know what we would write;
+  //   * every indicator vanished AND the chart document carries no drawing -> that is a failed restore, not an edit.
   async function saveNow(asNew, name) {
     if (saving) { dirtyAgain = true; return; }
     saving = true; setState("Saving...");
     try {
       const doc = await buildDoc();
-      const r = await api("/save", { kind: "layouts", id: asNew ? "" : curId, name: name || curName || "My layout", doc, summary: summary() });
-      curId = r.id; curName = name || curName || "My layout"; lsSet(LS_ID, curId); setState("Saved");
-      refreshList();
+      const draws = doc.chart && doc.chart.drawBook ? Object.keys(doc.chart.drawBook).length : 0;
+      if (!docFresh) {
+        setState("Not saved: the chart did not answer");
+      } else if (!asNew && curId && lastIndCount > 0 && !doc.inds.length && !draws) {
+        setState("Not saved: the chart looks empty");
+      } else {
+        const r = await api("/save", { kind: "layouts", id: asNew ? "" : curId, name: name || curName || "My layout", doc, summary: summary() });
+        curId = r.id; curName = name || curName || "My layout"; lsSet(LS_ID, curId); lastIndCount = doc.inds.length; setState("Saved");
+        refreshList();
+      }
     } catch (e) { setState("Not saved: " + e.message); }
     saving = false;
     if (dirtyAgain) { dirtyAgain = false; schedule(); }
   }
   function schedule() {
     if (!auto) { setState("Unsaved changes"); return; }
+    // Arm the empty-chart guard once this chart is known to have indicators (INDS is filled after a restore).
+    lastIndCount = Math.max(lastIndCount, INDS.length);
     clearTimeout(saveTimer);
     // Never save while a chart is loading or before the layout was put back: the empty chart would overwrite it.
     saveTimer = setTimeout(() => { if (!ready || (typeof pending !== "undefined" && pending)) return schedule(); saveNow(false); }, 2500);
