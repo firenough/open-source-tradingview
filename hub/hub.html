@@ -278,6 +278,7 @@
   <select id="variant" title="Market type at this broker" hidden></select>
   <span id="ticker"></span><span class="sep"></span>
   <div class="seg" id="tfs"></div><span class="sep"></span>
+  <div class="seg" id="basis" title="价格口径（A股）：不复权 = 交易所原始价，除权除息会留下跳空；前复权 = 按复权因子还原历史价，回测用它。前复权序列来自本地回补（hub/backfill.py --adjust），没有实时行情。" hidden><button data-basis="raw">不复权</button><button data-basis="adj">前复权</button></div>
   <select id="layout" title="Chart layout (Vela)"><option value="">1 chart</option><option value="2h">2 side by side</option><option value="2v">2 stacked</option><option value="4">4 charts</option><option value="8">8 charts</option></select>
   <div class="seg" id="syncWrap"><button id="syncCross" title="Time sync (Vela): align the crosshair by timestamp across charts, even at different timeframes. Does not change symbol or timeframe.">Time sync</button></div>
   <span class="sep"></span>
@@ -307,8 +308,10 @@ const SHORT = { arm: "RMT", bybit: "BYB", deriv: "DER", mt5: "MT5", binance: "BI
 const shortOf = (b) => ((DATA && DATA.brokers || []).find((x) => x.id === b) || {}).short || SHORT[b] || b.slice(0, 3).toUpperCase();
 const $ = (id) => document.getElementById(id);
 let DATA = { brokers: [], instruments: [] }, BY_TICKER = new Map(), status = {};
-let st = { engine: "vela", key: "XAUUSD", broker: "", ticker: "", tf: "M1", syncCrosshair: false };   // first visit: gold on the first feed that has it (remote MT5, else Deriv)
+let st = { engine: "vela", key: "XAUUSD", broker: "", ticker: "", tf: "M1", syncCrosshair: false, basis: "raw" };   // first visit: gold on the first feed that has it (remote MT5, else Deriv)
 try { Object.assign(st, JSON.parse(localStorage.getItem("chartHub") || "{}")); } catch (_) {}
+// lab.js (inside the frame) reads the basis from its own key, so a stale shell state cannot disagree with the chart.
+try { st.basis = localStorage.getItem("chartHubBasis") === "adj" ? "adj" : "raw"; } catch (_) {}
 const save = () => { try { localStorage.setItem("chartHub", JSON.stringify(st)); } catch (_) {} };
 const inst = (k) => DATA.instruments.find((i) => i.key === k);
 // Refresh the instrument table from the server. Search results come straight from the API, so a
@@ -401,8 +404,14 @@ function chooseBroker(b) {
 
 function paint() {
   const i = inst(st.key);
-  $("symKey").textContent = i ? i.key : st.ticker; $("symName").textContent = i ? i.name : "";
-  $("engines").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.id === st.engine));
+  $("symKey").textContent = i ? i.key : st.ticker;
+  // The price basis is part of what the candles mean, so it is written into the title, not only into a menu.
+  const adj = st.basis === "adj" && st.broker === "sina_cn";
+  $("symName").textContent = (i ? i.name : "") + (adj ? " · 前复权" : "");
+  const b = $("basis");
+  b.hidden = st.broker !== "sina_cn";
+  b.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.basis === (adj ? "adj" : "raw")));
+  $("engines").querySelectorAll("button").forEach((b2) => b2.classList.toggle("on", b2.dataset.id === st.engine));
   $("layout").disabled = st.engine !== "vela"; if (st.engine !== "vela") $("layout").value = "";
   $("syncCross").disabled = st.engine !== "vela";
   $("syncCross").classList.toggle("on", !!st.syncCrosshair && st.engine === "vela");
@@ -421,6 +430,13 @@ function paint() {
   $("ticker").textContent = st.ticker;
 }
 $("variant").onchange = (e) => { st.ticker = e.target.value; push(); };
+// Price basis: lab.js reads chartHubBasis, so the switch is written there and the market is pushed again (the chart
+// re-fetches its candles from the other source key).
+$("basis").querySelectorAll("button").forEach((b) => (b.onclick = () => {
+  st.basis = b.dataset.basis === "adj" ? "adj" : "raw";
+  try { localStorage.setItem("chartHubBasis", st.basis); } catch (_) {}
+  save(); paint(); push();
+}));
 
 // Instrument search: the TradingView-style Symbol Search window lives in symbol_search.js.
 
@@ -684,6 +700,13 @@ function btClosedRows() {
   return cost.rows.filter((x) => x.modelPnl != null)
     .map((x) => Object.assign({}, x.trade, { pnl: x.modelPnl, commission: x.costs.total, _cost: x.costs, _enginePnl: x.enginePnl, _engineComm: x.engineCommission }));
 }
+// Is this run on the forward-adjusted A-share series? The chart reads the same key (lab.js), so the report cannot
+// disagree with the candles it was computed from.
+function btBasisAdj() {
+  try {
+    return localStorage.getItem("chartHubBasis") === "adj" && btSymRow().source === "sina_cn";
+  } catch (_) { return false; }
+}
 function btMetaHtml() {
   const rg = (BTR && BTR.range) || BT_RANGE;
   const line = rg
@@ -706,7 +729,9 @@ function btMetaHtml() {
   const costLine = cm.spec
     ? `<br>成本模型 ${esc(cm.spec.label)} <span style="color:var(--dim)">（引擎仍按上面的佣金撮合；模型在同一批成交上重新计价）${tick}</span>`
     : `<br>${esc(cm.label)}`;
-  return `<div class="st-meta">${line}<br>${a} · prices: raw (no split/dividend/roll adjustment)`
+  return `<div class="st-meta">${line}<br>${a} · ${btBasisAdj()
+      ? "prices: <b>前复权</b> (forward-adjusted, from the local store — no live tail)"
+      : "prices: raw (no split/dividend/roll adjustment)"}`
     + (btDepthText() ? ` · depth: ${esc(btDepthText())}` : "") + lots + costLine + `</div>`;
 }
 // The depth control's label, also shown in the meta line so a run says how much history it could see.

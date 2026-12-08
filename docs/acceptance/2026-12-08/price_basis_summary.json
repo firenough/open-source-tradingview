@@ -1,0 +1,98 @@
+{
+  "symbol": "SINAC_sz002594",
+  "tf": "D1",
+  "ex_date": "2025-07-29",
+  "window": [
+    "2025-06-02",
+    "2025-09-30"
+  ],
+  "bars": {
+    "raw": 86,
+    "adj": 86,
+    "bak": 86
+  },
+  "ex_date_close": {
+    "raw": 111.42,
+    "adj": 111.00306636,
+    "bak": 351.03194118
+  },
+  "prev_close": {
+    "raw": 337.0,
+    "adj": 110.594638,
+    "bak": 349.740285
+  },
+  "gap_pct_at_ex_date": {
+    "raw": -66.9377,
+    "adj": 0.3693,
+    "bak": 0.3693
+  },
+  "factor_raw_over_adj": {
+    "before": 3.047164,
+    "ex_date": 1.003756
+  },
+  "anchor": {
+    "adj": {
+      "first_date": "2023-01-03",
+      "last_date": "2026-12-07",
+      "first_ratio_to_raw": 0.322771,
+      "last_ratio_to_raw": 1.0,
+      "factor_first_raw_over_adj": 3.098172,
+      "factor_last_raw_over_adj": 1.0
+    },
+    "bak": {
+      "first_date": "2023-01-03",
+      "last_date": "2026-12-07",
+      "first_ratio_to_raw": 1.020719,
+      "last_ratio_to_raw": 3.162363,
+      "factor_first_raw_over_adj": 0.979702,
+      "factor_last_raw_over_adj": 0.316219
+    }
+  },
+  "end_to_end": {
+    "raw": {
+      "http": 200,
+      "source": "sina_cn",
+      "bars": 116,
+      "first": "2025-04-16",
+      "last": "2025-09-30",
+      "matches_baostock": true,
+      "ex_date_close": 111.42,
+      "prev_close": 337.0
+    },
+    "adj": {
+      "http": 200,
+      "source": "sina_cn_adj",
+      "bars": 86,
+      "first": "2025-06-03",
+      "last": "2025-09-30",
+      "matches_baostock": true,
+      "ex_date_close": 111.00306636,
+      "prev_close": 110.594638
+    },
+    "adj_missing": {
+      "http": 502,
+      "error": "no live feed for this series: it only exists in the local store (backfill it with hub/backfill.py --adjust)"
+    },
+    "klinedb": [
+      {
+        "source": "sina_cn",
+        "symbol": "SINAC_sz002594",
+        "tf": "D1",
+        "bars": 116,
+        "from": 1744732800,
+        "to": 1759161600
+      },
+      {
+        "source": "sina_cn_adj",
+        "symbol": "SINAC_sz002594",
+        "tf": "D1",
+        "bars": 86,
+        "from": 1748880000,
+        "to": 1759161600
+      }
+    ]
+  },
+  "before": "one A-share series only (sina_cn, unadjusted): the ex-date is a real-looking -66.94% candle and any backtest trades it as a move",
+  "after": "sina_cn (raw) and sina_cn_adj (forward-adjusted) are separate keys; the adjusted one shows 0.37% at the ex-date and is opt-in from the chart",
+  "counter_example": "后复权 (adjustflag=1) also removes the gap, but anchors the OLDEST bar: its newest close is 3.1624x the traded price, so a 'buy 100 shares' backtest on it reports a notional that never existed"
+}

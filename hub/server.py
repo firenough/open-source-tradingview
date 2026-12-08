@@ -892,6 +892,11 @@ async def handler(ws):
             if src == "binance" and not BINANCE_ON:
                 await ws.send(json.dumps({"type": "error", "msg": "Binance is switched off in .env (BINANCE=0)"}))
                 continue
+            if src in STORE_ONLY_SOURCES:
+                # Without this the unknown id would fall through to stream_binance and a page would ask Binance for
+                # an A-share ticker. The adjusted series is a backfilled one: it has no live tail.
+                await ws.send(json.dumps({"type": "error", "msg": "前复权序列没有实时行情：它只存在于本地库（hub/backfill.py --adjust）"}))
+                continue
             fn = feeds.stream_fn(src) or {"mt5": stream_mt5, "deriv": stream_deriv, "arm": stream_arm, "bybit": stream_bybit}.get(src, stream_binance)
             task = feedlog.start_stream(fn, ws, src if fn is not stream_binance else "binance", sym, tf)
     except websockets.ConnectionClosed:
@@ -901,12 +906,24 @@ async def handler(ws):
 
 def history_fn(src):
     """Candle history function for a source id: a plugin's history(), else the built-in feeds (Binance default)."""
+    if src in STORE_ONLY_SOURCES:
+        return STORE_ONLY_SOURCES[src]
     plug = feeds.get(src or "")
     if plug:
         return plug.history
     if src == "binance" and not BINANCE_ON:
         raise ValueError("Binance is switched off in .env (BINANCE=0)")
     return {"mt5": mt5_history, "deriv": deriv_history, "arm": arm_history, "bybit": bybit_history}.get(src, binance_history)
+
+
+# Sources that exist only in the local store: hub/backfill.py --adjust writes them, nothing streams them.
+# They are served through history_with_store's "feed failed -> serve what is on disk" path, so a missing key
+# reports what to run instead of quietly answering with the wrong series.
+def _store_only(symbol, tf, limit=1000, to_ms=None):
+    raise RuntimeError("no live feed for this series: it only exists in the local store "
+                       "(backfill it with hub/backfill.py --adjust)")
+
+STORE_ONLY_SOURCES = {"sina_cn_adj": _store_only}
 
 
 def history_with_store(src, symbol, tf, limit, to_ms=None):

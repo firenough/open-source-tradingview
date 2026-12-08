@@ -38,8 +38,15 @@ window.LabFeed = (() => {
   const stats = { updates: 0, delays: [], exch: [], srcLag: [], lastAt: 0, firstBarAt: 0, errors: [], status: "", reconnects: 0, connected: false };
   window.labStats = stats;
 
+  // Price basis (2026-12-08): A-shares can be shown unadjusted (what the feed sends) or forward-adjusted
+  // (前复权, backfilled into the local store under the source key sina_cn_adj). The adjusted series has no live
+  // tail, so it is a history-only source: the chart loads it and stays still, and says so in the status line.
+  const basis = () => { try { return localStorage.getItem("chartHubBasis") === "adj" ? "adj" : "raw"; } catch (_) { return "raw"; } };
+  const basisSource = (symbol, source) => (basis() === "adj" && source === "sina_cn" ? "sina_cn_adj" : source);
+  window.labBasis = { get: basis, source: basisSource };
+
   async function history(symbol, tf, toMs, limit = 1000, source) {
-    source = source || window.srcOf(symbol);
+    source = basisSource(symbol, source || window.srcOf(symbol));
     const u = `/api/bars?symbol=${encodeURIComponent(symbol)}&tf=${tf}&limit=${limit}&source=${source}` + (toMs ? `&to=${Math.floor(toMs)}` : "");
     const say = (extra) => { if (window.LabEmbedded) setTimeout(() => window.parent.postMessage({ evt: "loaded", symbol, tf, ...extra }, location.origin), 120); };
     try {
@@ -57,7 +64,14 @@ window.LabFeed = (() => {
   // The server answers a new connection with the full history first and then continues streaming, so reconnecting is
   // all that is needed; `stats.reconnects` counts the recoveries and the status line says when the next try is due.
   function live(symbol, tf, onBar, source) {
-    source = source || window.srcOf(symbol);
+    source = basisSource(symbol, source || window.srcOf(symbol));
+    if (source === "sina_cn_adj") {
+      // The adjusted series is backfilled history only. Opening a socket for it would either fail or, worse, fall
+      // through to another feed; say what is going on instead and leave the chart on the history it loaded.
+      stats.status = "前复权序列没有实时行情（本地回补的历史）";
+      hud(stats.status);
+      return () => {};
+    }
     let sock = null, closed = false, attempt = 0, timer = null;
 
     const open = () => {
