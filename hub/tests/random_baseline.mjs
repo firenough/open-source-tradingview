@@ -191,4 +191,14 @@ ok("the criterion is stated in words", () => {
   assert.match(RB.CRITERION, /95% 分位/);
 });
 
+// The 60 s budget: 200 runs at 1.73 s take 346 s, so the count comes from the measured per-run time.
+const budget = RB.budgetCount;
+ok("60 s at 1.73 s/run fits 34 runs", () => assert.equal(budget(1.73, 60, 200), 34));
+ok("a fast run still stops at the cap", () => assert.equal(budget(0.05, 60, 200), 200));
+ok("never fewer than ten runs", () => assert.equal(budget(30, 60, 200), 10));
+ok("an unknown per-run time defaults to the cap (the loop's budget is the real guard)", () => {
+  assert.equal(budget(0, 60, 200), 200);
+  assert.equal(budget(NaN, 60, 200), 200);
+});
+ok("a zero budget does not divide by zero", () => assert.ok(Number.isFinite(budget(1.73, 0, 200))));
 console.log(`\nall random_baseline checks passed (${pass})`);

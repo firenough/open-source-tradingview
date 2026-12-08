@@ -49,6 +49,17 @@
   }
 
   /**
+   * How many runs fit a time budget. 200 runs at 1.73 s take 346 s, which is six times what the acceptance allowed,
+   * so the panel runs until the budget is spent instead of a fixed N and reports the N it actually got.
+   * secsPerRun: measured seconds per run. budget: seconds. cap: the most runs to ask for.
+   */
+  function budgetCount(secsPerRun, budget, cap) {
+    const s = Math.max(0.05, +secsPerRun || 0);
+    const b = Math.max(0, +budget || 0);
+    return Math.max(10, Math.min(Math.floor(+cap || 200), Math.floor(b / s)));
+  }
+
+  /**
    * One random schedule.
    * plan = { bars, trades, minHold=1, maxHold, sides=[...], seed }
    * -> [{ entryBar, exitBar, side }] with exactly `trades` entries, none overlapping, all inside [0, bars-1].
@@ -136,7 +147,7 @@
 
   const CRITERION = "判据：策略净利需落在随机基线分布之外（高于 95% 分位）才算有 edge；落在区间内说明这组结果与随机入场没有区别。";
 
-  const api = { rng, holdBars, quantile, schedule, pine, summarise, verdict, CRITERION };
+  const api = { budgetCount, rng, holdBars, quantile, schedule, pine, summarise, verdict, CRITERION };
   root.TradeXRandomBaseline = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

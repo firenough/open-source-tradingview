@@ -77,8 +77,8 @@ ok("the panel says so too when there is no result", () => {
 });
 ok("a sample under 200 is flagged, not quietly accepted", () => {
   const i = hub.indexOf("function rbResultHtml()");
-  const body = hub.slice(i, i + 1600);
-  assert.match(body, /const small = s\.n < 200 \?/);
+  const body = hub.slice(i, i + 2200);
+  assert.match(body, /const small = RB\.capped/);
   assert.match(body, /小于 200：分位不稳，判据不可靠。/);
 });
 ok("the criterion is printed with the numbers", () => {
@@ -94,4 +94,17 @@ ok("the verdict and the quantiles come from the module, not from the panel", () 
   assert.match(body, /RB\.verdict \? RB\.verdict\.text/);
 });
 
+console.log("\nthe run stops at the time budget, not at a fixed N");
+ok("a 60 s budget is in the state", () => assert.match(hub, /budget: 60/));
+ok("the loop stops once the budget is spent", () => assert.match(hub, /if \(spent >= RB\.budget\)/));
+ok("never before ten runs", () => assert.match(hub, /if \(RB\.done >= 10\)/));
+ok("a capped run is still summarised (few samples, not no samples)", () => {
+  assert.match(hub, /RB\.n = RB\.done;/);
+  assert.match(hub, /RB\.nets\.length === RB\.n/);
+});
+ok("the result says the budget ran out and the tails are unstable", () => {
+  assert.match(hub, /预算 \$\{btInt\(RB\.budget\)\} s 用完/);
+  assert.match(hub, /5%\/95% 分位不稳/);
+});
+ok("the input names the budget", () => assert.match(hub, /Runs \(N, 60 s 预算\)/));
 console.log(`\nall random_wiring checks passed (${pass})`);

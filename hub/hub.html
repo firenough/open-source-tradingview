@@ -1240,7 +1240,8 @@ function renderStrategy() {
   const rlab = document.createElement("label");
   const rin = document.createElement("input"); rin.type = "number"; rin.min = "10"; rin.step = "10"; rin.value = String(RB.n);
   rin.oninput = () => { RB.n = Math.max(10, Math.round(+rin.value || 200)); };
-  rlab.append("Runs (N)", rin); rgrid.appendChild(rlab);
+  rlab.append("Runs (N, 60 s 预算)", rin); rlab.title = "跑到 60 s 为止（至少 10 次）：这是验收判据允许的时间，N 会随每次耗时自动减少。";
+  rgrid.appendChild(rlab);
   const rbtn = document.createElement("button"); rbtn.className = "btn rb-btn";
   rbtn.textContent = RB.busy ? `Running … ${RB.done}/${RB.n}` : "Run random baseline";
   rbtn.disabled = RB.busy;
@@ -1275,7 +1276,10 @@ function btCostSig() {
 // generated Pine strategy that the SAME engine runs on the SAME window with the SAME props and the SAME cost model.
 // Only the timing is random — the entry bar and the holding time. hub/random_baseline.js builds the schedules,
 // writes the Pine and does the distribution maths; hub/tests/random_baseline.mjs checks all of it offline.
-const RB = { n: 200, seed0: 1000, busy: false, done: 0, nets: [], sum: null, secs: 0, note: "", plan: null, verdict: null, strategyNet: null };
+// 2026-12-08: 200 runs cost 346 s on the acceptance machine, so the run stops at a time budget instead of a fixed N.
+// The budget is what the acceptance criterion allowed (60 s); N is whatever fits, and the result says so.
+const RB = { n: 200, budget: 60, seed0: 1000, busy: false, done: 0, nets: [], sum: null, secs: 0, note: "", plan: null,
+             verdict: null, strategyNet: null, capped: false, per: null };
 const rbApi = () => (typeof window !== "undefined" && window.TradeXRandomBaseline) || null;
 // The report's own net for ANY run: the model's net when a model applies, otherwise the engine's. The baseline
 // and the strategy must be measured the same way or the comparison is meaningless.
@@ -1316,7 +1320,7 @@ function rbPlan() {
 async function rbRun() {
   const api = rbApi();
   if (RB.busy) return;
-  RB.sum = null; RB.verdict = null; RB.note = "";
+  RB.sum = null; RB.verdict = null; RB.note = ""; RB.capped = false; RB.per = null;
   if (!api) { RB.note = "未做随机基线：hub/random_baseline.js 没有加载。"; renderStrategy(); return; }
   if (!(BTR && BTR.ok)) { RB.note = "未做随机基线：先跑一次回测，基线要用它的窗口、笔数、方向和仓位。"; renderStrategy(); return; }
   const plan = rbPlan();
@@ -1342,6 +1346,17 @@ async function rbRun() {
     RB.nets.push(net); RB.done = i + 1;
     const b = document.querySelector("#dock .rb-btn");
     if (b) b.textContent = `Running … ${RB.done}/${RB.n}`;
+    // 60 s budget: stop as soon as it is spent (never before 10 runs, so there is something to report). A capped run
+    // still gets quantiles, but they carry fewer tails than the 200-run figure, and the panel says so.
+    if (RB.done >= 10) {
+      const spent = (Date.now() - t0) / 1000;
+      RB.per = spent / RB.done;
+      if (spent >= RB.budget) {
+        RB.capped = true;
+        RB.n = RB.done;
+        break;
+      }
+    }
   }
   RB.secs = (Date.now() - t0) / 1000;
   RB.busy = false;
@@ -1362,7 +1377,9 @@ function rbResultHtml() {
   if (RB.note) return `<div class="st-note">${esc(RB.note)}</div>`;
   if (!RB.sum) return `<div class="st-more">尚未运行。基线 = 同一窗口、同一成交假设、同一成本模型、同样笔数、同样方向与仓位，只有入场时点和持仓时长随机。</div>`;
   const s = RB.sum, p = RB.plan || {};
-  const small = s.n < 200 ? `<div class="st-note">样本 N = ${s.n}，小于 200：分位不稳，判据不可靠。</div>` : "";
+  const small = RB.capped
+    ? `<div class="st-note">预算 ${btInt(RB.budget)} s 用完：实际 ${btInt(s.n)} 次（每次 ${btNum(RB.per, 2)} s）。N 小于 200，5%/95% 分位不稳，只能看方向。</div>`
+    : (s.n < 200 ? `<div class="st-note">样本 N = ${s.n}，小于 200：分位不稳，判据不可靠。</div>` : "");
   return `<div class="st-more">N = ${s.n} 次随机入场 · ${btNum(RB.secs, 1)} s · 每次 ${btInt(p.trades)} 笔 · 窗口 ${btInt(p.bars)} 根 ${esc(p.tf || "")}</div>`
     + `<div class="st-grid"><label>5% 分位<b>${f(s.p5)}</b></label><label>50% 分位<b>${f(s.p50)}</b></label><label>95% 分位<b>${f(s.p95)}</b></label></div>`
     + `<div class="st-note${RB.verdict && RB.verdict.state === "above" ? " soft" : ""}">${esc(RB.verdict ? RB.verdict.text : "")}</div>`
