@@ -1,0 +1,67 @@
+{
+  "baseline": "d6c54ee",
+  "symbol": "SINAC_sh600519",
+  "tf": "M15",
+  "bars_requested": 10000,
+  "note": "both trees read the SAME data directory (TRADEX_DATA), same browser, same machine, cold-ish cache: the first call of each side is included in the samples and reported as min/median",
+  "api_bars": {
+    "baseline": {
+      "status": 200,
+      "bars": 10000,
+      "samples": [
+        0.2093,
+        0.1627,
+        0.2405,
+        0.2366,
+        0.174,
+        0.1589,
+        0.1549
+      ],
+      "median": 0.174,
+      "min": 0.1549
+    },
+    "working": {
+      "status": 200,
+      "bars": 10000,
+      "samples": [
+        0.1765,
+        0.1564,
+        0.1583,
+        0.2642,
+        0.1544,
+        0.1797,
+        0.171
+      ],
+      "median": 0.171,
+      "min": 0.1544
+    },
+    "ratio": 0.983,
+    "limit": 1.5
+  },
+  "backtest": {
+    "baseline": {
+      "runs": [
+        0.634,
+        0.213,
+        0.207
+      ],
+      "median": 0.213,
+      "bars": 10000,
+      "trades": 251,
+      "net": -5795.672499999594
+    },
+    "working": {
+      "runs": [
+        0.625,
+        0.204,
+        0.205
+      ],
+      "median": 0.205,
+      "bars": 10000,
+      "trades": 251,
+      "net": -5724.629999999591
+    },
+    "ratio": 0.962,
+    "limit": 1.2
+  }
+}

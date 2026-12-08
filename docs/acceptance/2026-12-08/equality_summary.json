@@ -1,0 +1,303 @@
+{
+  "baseline": "d6c54ee",
+  "symbol": "SINAC_sh600519",
+  "tf": "M15",
+  "pinned_to": 1796713200000,
+  "bars_requested": 10000,
+  "store_before": {
+    "rows": 11360,
+    "min": 1704159900,
+    "max": 1796713200
+  },
+  "api_bars": {
+    "baseline": {
+      "status": 200,
+      "bytes": 1085597,
+      "sha1": "fe836a142f7329265a260e72abb7e77cdc4c41c0",
+      "bars": 10000,
+      "median": 0.1805,
+      "min": 0.1348,
+      "samples": [
+        0.2542,
+        0.1348,
+        0.1741,
+        0.2057,
+        0.1957,
+        0.1805,
+        0.1738
+      ]
+    },
+    "working": {
+      "status": 200,
+      "bytes": 1085597,
+      "sha1": "fe836a142f7329265a260e72abb7e77cdc4c41c0",
+      "bars": 10000,
+      "median": 0.1741,
+      "min": 0.1358,
+      "samples": [
+        0.1841,
+        0.2128,
+        0.1624,
+        0.1358,
+        0.2753,
+        0.1741,
+        0.1661
+      ]
+    },
+    "identical_bytes": true,
+    "ratio": 0.965,
+    "limit": 1.5
+  },
+  "store_mid": {
+    "rows": 11360,
+    "min": 1704159900,
+    "max": 1796713200
+  },
+  "store_after_baseline": {
+    "rows": 11360,
+    "min": 1704159900,
+    "max": 1796713200
+  },
+  "store_after_working": {
+    "rows": 11360,
+    "min": 1704159900,
+    "max": 1796713200
+  },
+  "engine_input": {
+    "baseline_sha": "5b308371",
+    "working_sha": "5b308371",
+    "identical": true,
+    "baseline_n": 10000,
+    "working_n": 10000
+  },
+  "backtest": {
+    "baseline": {
+      "runs": [
+        0.675,
+        0.21,
+        0.214
+      ],
+      "median": 0.214,
+      "series": {
+        "n": 10000,
+        "sha": "5b308371"
+      },
+      "range": {
+        "ok": true,
+        "symbol": "SINAC_sh600519",
+        "tf": "M15",
+        "bars": 10000,
+        "from": 1715737500000,
+        "to": 1796713200000,
+        "days": 937,
+        "contract": {
+          "pointvalue": 1,
+          "mintick": 0.01,
+          "digits": 2
+        }
+      },
+      "props": {
+        "initial_capital": 1000000,
+        "commission_type": "percent",
+        "commission_value": 0.05,
+        "slippage": 1,
+        "pyramiding": 0,
+        "margin_long": 100,
+        "margin_short": 100,
+        "close_entries_rule": "FIFO",
+        "process_orders_on_close": false
+      },
+      "stats": {
+        "trades": 251,
+        "open": 0,
+        "wins": 75,
+        "losses": 176,
+        "winRate": 0.29880478087649404,
+        "netPnl": -5795.672499999594,
+        "grossProfit": 186576.6780000001,
+        "grossLoss": 192372.35049999962,
+        "profitFactor": 0.9698726325018339,
+        "avgTrade": -23.090328685257337,
+        "avgWin": 2487.6890400000016,
+        "avgLoss": -1093.0247187499979,
+        "commission": 36240.67249999998,
+        "maxDrawdown": 50347.25399999961,
+        "maxRunup": 62000,
+        "equity": 994204.3275000004,
+        "initialCapital": 1000000,
+        "position": 0,
+        "cagr": -0.2261131575951647,
+        "sharpe": -0.23312470147504477,
+        "sortino": -0.33746528352397376,
+        "buyHoldPnl": -120098.88635684618,
+        "buyHoldPct": -12.009888635684618,
+        "outperformance": 114303.21385684659
+      },
+      "trades": 251,
+      "trades_json_len": 83484,
+      "trades_sha1": "79d54737",
+      "first_trade": {
+        "id": "trade_1",
+        "side": "long",
+        "qty": 100,
+        "open": false,
+        "entry": {
+          "id": "Long",
+          "time": 1715837400000,
+          "price": 1707.01,
+          "comment": "Long"
+        },
+        "exit": {
+          "id": "Close entry(s) order Long",
+          "time": 1715923800000,
+          "price": 1700.36,
+          "comment": null
+        },
+        "pnl": -835.3685000000091,
+        "commission": 170.36849999999998,
+        "maxDrawdown": 786.3504999999991,
+        "maxRunup": 836.6495000000027
+      },
+      "last_trade": {
+        "id": "trade_251",
+        "side": "long",
+        "qty": 100,
+        "open": false,
+        "entry": {
+          "id": "Long",
+          "time": 1796350500000,
+          "price": 1487.81,
+          "comment": "Long"
+        },
+        "exit": {
+          "id": "Close entry(s) order Long",
+          "time": 1796699700000,
+          "price": 1519.28,
+          "comment": null
+        },
+        "pnl": 2996.645500000003,
+        "commission": 150.3545,
+        "maxDrawdown": 161.3904999999891,
+        "maxRunup": 4644.609500000005
+      },
+      "bar_count": 10000
+    },
+    "working": {
+      "runs": [
+        0.635,
+        0.213,
+        0.207
+      ],
+      "median": 0.213,
+      "series": {
+        "n": 10000,
+        "sha": "5b308371"
+      },
+      "range": {
+        "ok": true,
+        "symbol": "SINAC_sh600519",
+        "tf": "M15",
+        "bars": 10000,
+        "from": 1715737500000,
+        "to": 1796713200000,
+        "days": 937,
+        "contract": {
+          "pointvalue": 1,
+          "mintick": 0.01,
+          "digits": 2
+        }
+      },
+      "props": {
+        "initial_capital": 1000000,
+        "commission_type": "percent",
+        "commission_value": 0.05,
+        "slippage": 1,
+        "pyramiding": 0,
+        "margin_long": 100,
+        "margin_short": 100,
+        "close_entries_rule": "FIFO",
+        "process_orders_on_close": false
+      },
+      "stats": {
+        "trades": 251,
+        "open": 0,
+        "wins": 75,
+        "losses": 176,
+        "winRate": 0.29880478087649404,
+        "netPnl": -5795.672499999594,
+        "grossProfit": 186576.6780000001,
+        "grossLoss": 192372.35049999962,
+        "profitFactor": 0.9698726325018339,
+        "avgTrade": -23.090328685257337,
+        "avgWin": 2487.6890400000016,
+        "avgLoss": -1093.0247187499979,
+        "commission": 36240.67249999998,
+        "maxDrawdown": 50347.25399999961,
+        "maxRunup": 62000,
+        "equity": 994204.3275000004,
+        "initialCapital": 1000000,
+        "position": 0,
+        "cagr": -0.2261131575951647,
+        "sharpe": -0.23312470147504477,
+        "sortino": -0.33746528352397376,
+        "buyHoldPnl": -120098.88635684618,
+        "buyHoldPct": -12.009888635684618,
+        "outperformance": 114303.21385684659
+      },
+      "trades": 251,
+      "trades_json_len": 83484,
+      "trades_sha1": "79d54737",
+      "first_trade": {
+        "id": "trade_1",
+        "side": "long",
+        "qty": 100,
+        "open": false,
+        "entry": {
+          "id": "Long",
+          "time": 1715837400000,
+          "price": 1707.01,
+          "comment": "Long"
+        },
+        "exit": {
+          "id": "Close entry(s) order Long",
+          "time": 1715923800000,
+          "price": 1700.36,
+          "comment": null
+        },
+        "pnl": -835.3685000000091,
+        "commission": 170.36849999999998,
+        "maxDrawdown": 786.3504999999991,
+        "maxRunup": 836.6495000000027
+      },
+      "last_trade": {
+        "id": "trade_251",
+        "side": "long",
+        "qty": 100,
+        "open": false,
+        "entry": {
+          "id": "Long",
+          "time": 1796350500000,
+          "price": 1487.81,
+          "comment": "Long"
+        },
+        "exit": {
+          "id": "Close entry(s) order Long",
+          "time": 1796699700000,
+          "price": 1519.28,
+          "comment": null
+        },
+        "pnl": 2996.645500000003,
+        "commission": 150.3545,
+        "maxDrawdown": 161.3904999999891,
+        "maxRunup": 4644.609500000005
+      },
+      "bar_count": 10000
+    },
+    "identical_trades": true,
+    "identical_stats": true,
+    "identical_props": true,
+    "ratio": 0.995,
+    "limit": 1.2,
+    "store_unchanged_during_runs": true
+  }
+}
