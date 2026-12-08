@@ -296,7 +296,7 @@
 </nav>
 <footer id="status"><span id="lights"></span><button id="restart" title="Restart this chart. For Remote MT5: reconnects the SSH link and, if configured, restarts the bridge. Drawings and indicators come back by themselves.">Restart chart</button><span id="restartMsg"></span><span id="hud"></span><span id="clock"></span></footer>
 </div>
-<script src="pine_convert.js"></script><script src="pine_style.js"></script><script src="ind_core.js"></script><script src="pine_library.js"></script><script src="ind_dialog.js"></script><script src="pine_editor.js"></script>
+<script src="pine_convert.js"></script><script src="pine_style.js"></script><script src="ind_core.js"></script><script src="pine_library.js"></script><script src="ind_dialog.js"></script><script src="pine_editor.js"></script><script src="cost_model.js"></script>
 <script>
 // TradeX: one shell over every broker and every chart engine.
 // Broker switch keeps the instrument (gold stays gold); engine switch keeps instrument, broker and timeframe.
@@ -601,7 +601,10 @@ function renderFeeds() {
 // mutable props (engine/pinets/src/Indicator/propsSchema.ts), so the fill assumptions travel as props through
 // labChart.backtest(source, {props}) instead of being baked into the script. A backtest is one-shot: the script
 // is removed from the chart by vela.html, so nothing is left behind.
-const BT_DEF = { capital: 100000, commType: "percent", commValue: 0.05, slippage: 1, pyramiding: 0, margin: 100, closeRule: "FIFO", onClose: false, override: true, depth: 0 };
+const BT_DEF = { capital: 100000, commType: "percent", commValue: 0.05, slippage: 1, pyramiding: 0, margin: 100, closeRule: "FIFO", onClose: false, override: true, depth: 0,
+  // Per-instrument cost model (建议 4). "auto" = take the model the symbol's market implies; "off" = the engine's
+  // commission is the whole story. costRates holds the user's overrides per model id.
+  costModel: "auto", costRates: {} };
 // Data depth for a run. 0 = leave the chart alone; anything else pages that many bars in from /api/bars
 // (local store ∪ feed) first, so a backtest is not limited to the candles the screen happened to load.
 const BT_DEPTHS = [[0, "Chart's loaded history"], [5000, "5,000 bars"], [10000, "10,000 bars"],
@@ -633,6 +636,54 @@ const btProps = () => ({
   close_entries_rule: BT.closeRule === "ANY" ? "ANY" : "FIFO", process_orders_on_close: !!BT.onClose,
 });
 
+// ---- per-instrument cost model (建议 4, 2026-12-08) ----
+// The engine's broker emulator only knows TradingView's three commission shapes, so an A-share round trip (a 5 yuan
+// floor, stamp duty on the SELL leg only, transfer fee on both legs) cannot be expressed inside it. The model is
+// applied here, on the fills the engine already produced: the run itself — fills, position sizes, the engine's own
+// commission — is left exactly as it was, so a report can be compared with the baseline trade for trade.
+const btCostApi = () => (typeof window !== "undefined" && window.TradeXCost) || null;
+function btSymRow() {
+  const rg = (BTR && BTR.range) || BT_RANGE || {};
+  const ticker = rg.symbol || (typeof st !== "undefined" && st.ticker) || "";
+  let source = "", group = "", cat = "";
+  try {
+    if (typeof BY_TICKER !== "undefined" && BY_TICKER.get) {
+      const m = BY_TICKER.get(ticker);
+      if (m) {
+        source = m.broker || "";
+        const i = typeof inst === "function" ? inst(m.key) : null;
+        if (i) { group = i.group || ""; cat = i.cat || ""; }
+      }
+    }
+  } catch (_) { /* a stale ticker just means no model */ }
+  return { ticker, source, group, cat };
+}
+// -> { spec, why: "ok"|"off"|"none"|"api", label }. `spec` is null unless a model really applies.
+function btCostModel() {
+  const api = btCostApi();
+  if (!api) return { spec: null, why: "api", label: "成本模型未加载（hub/cost_model.js）" };
+  if (BT.costModel === "off") return { spec: null, why: "off", label: "成本模型已关闭：只用引擎佣金" };
+  const spec = api.specFor(btSymRow(), BT.costRates || {});
+  return { spec: spec.active ? spec : null, why: spec.active ? "ok" : "none", label: spec.label };
+}
+let BT_COST = null;                      // re-priced run, rebuilt when the run or the model changes
+function btCostRun() {
+  if (!BTR || !BTR.ok || !Array.isArray(BTR.trades)) return null;
+  const { spec } = btCostModel();
+  if (!spec) return null;
+  if (BT_COST && BT_COST.src === BTR && BT_COST.model === spec) return BT_COST;
+  const pv = (BTR.range && BTR.range.contract && BTR.range.contract.pointvalue) || 1;
+  BT_COST = Object.assign(btCostApi().reprice(spec, BTR.trades, pv), { src: BTR });
+  return BT_COST;
+}
+// Closed trades as the report should count them: the engine's own rows, or the same rows re-priced by the model.
+function btClosedRows() {
+  const tr = (BTR && BTR.trades) || [];
+  const cost = btCostRun();
+  if (!cost) return tr.filter((t) => !t.open && t.pnl != null);
+  return cost.rows.filter((x) => x.modelPnl != null)
+    .map((x) => Object.assign({}, x.trade, { pnl: x.modelPnl, commission: x.costs.total, _cost: x.costs, _enginePnl: x.enginePnl, _engineComm: x.engineCommission }));
+}
 function btMetaHtml() {
   const rg = (BTR && BTR.range) || BT_RANGE;
   const line = rg
@@ -649,8 +700,14 @@ function btMetaHtml() {
   // afford them reports 0 trades — say the lot size instead of leaving that unexplained.
   const c = rg && rg.contract;
   const lots = c && c.pointvalue > 1 ? ` · contract: 1 lot = ${btInt(c.pointvalue)} units (qty is in lots)` : "";
+  // The cost model is part of what a number means, so it belongs in the meta line, not in a tooltip.
+  const cm = btCostModel();
+  const tick = cm.spec && c && c.mintick ? `（滑点仍按 ${btInt(+BT.slippage)} tick = ${btNum(c.mintick, c.digits != null ? c.digits : 2)} 计）` : "";
+  const costLine = cm.spec
+    ? `<br>成本模型 ${esc(cm.spec.label)} <span style="color:var(--dim)">（引擎仍按上面的佣金撮合；模型在同一批成交上重新计价）${tick}</span>`
+    : `<br>${esc(cm.label)}`;
   return `<div class="st-meta">${line}<br>${a} · prices: raw (no split/dividend/roll adjustment)`
-    + (btDepthText() ? ` · depth: ${esc(btDepthText())}` : "") + lots + `</div>`;
+    + (btDepthText() ? ` · depth: ${esc(btDepthText())}` : "") + lots + costLine + `</div>`;
 }
 // The depth control's label, also shown in the meta line so a run says how much history it could see.
 function btDepthText() {
@@ -795,13 +852,40 @@ async function btRun() {
   if (r && r.ok && r.range) BT_RANGE = r.range;
   BT_TAB = "overview"; renderStrategy();
 }
+// What the cost model does and does not cover, in the report itself — a number whose basis is only in a tooltip
+// gets quoted without it.
+function btCostNotes(f) {
+  const cm = btCostModel();
+  if (!f || !f.cost) {
+    return cm.why === "none"
+      ? `<div class="st-note soft">该品种未内置成本模型：净利按引擎佣金计，未按品种校准（佣金与滑点见上方 Fill assumptions）。</div>`
+      : "";
+  }
+  const out = [`<div class="st-note soft">成本模型 ${esc(cm.spec.label)}：净利、盈亏比、胜率与曲线回撤按模型重算；引擎的成交、仓位与引擎佣金未变。</div>`];
+  if (cm.spec.funding === "not modelled") {
+    out.push(`<div class="st-note">未计资金费：永续合约持仓跨资金费结算时点的成本没有纳入，持有过夜的结果偏乐观。</div>`);
+  }
+  out.push(`<div class="st-note soft">最大回撤（引擎）、Sharpe、Sortino、CAGR、Buy &amp; hold 仍是引擎口径（含引擎佣金），未按成本模型重算。</div>`);
+  if (f.cost.sum.openCost) {
+    out.push(`<div class="st-note soft">未平仓头寸的开仓成本 ${btNum(f.cost.sum.openCost)} 已从净利中扣除（与引擎对开仓佣金的处理一致）。</div>`);
+  }
+  return out.join("");
+}
 function btCsv() {
   if (!BTR || !BTR.ok || !BTR.trades) return;
-  const head = ["side", "qty", "entry_time", "entry_price", "exit_time", "exit_price", "pnl", "commission", "held_hours"];
+  const cost = btCostRun();
+  const head = ["side", "qty", "entry_time", "entry_price", "exit_time", "exit_price", "pnl", "commission", "held_hours"]
+    .concat(cost ? ["cost_commission", "cost_stamp_duty", "cost_transfer_fee", "cost_taker", "cost_per_lot", "cost_total", "net_after_cost_model"] : []);
   const iso = (ms) => (ms == null || !isFinite(ms) ? "" : new Date(ms).toISOString());
-  const rows = BTR.trades.map((t) => [t.side, t.qty, iso(t.entry && t.entry.time), t.entry && t.entry.price,
-    iso(t.exit && t.exit.time), t.exit && t.exit.price, t.pnl, t.commission,
-    t.entry && t.exit ? ((t.exit.time - t.entry.time) / 3600000).toFixed(2) : ""]);
+  const rows = BTR.trades.map((t, i) => {
+    const base = [t.side, t.qty, iso(t.entry && t.entry.time), t.entry && t.entry.price,
+      iso(t.exit && t.exit.time), t.exit && t.exit.price, t.pnl, t.commission,
+      t.entry && t.exit ? ((t.exit.time - t.entry.time) / 3600000).toFixed(2) : ""];
+    if (!cost) return base;
+    const r = cost.rows[i], c = r.costs;
+    const sum = (k) => (c.entry ? c.entry[k] : 0) + (c.exit ? c.exit[k] : 0);
+    return base.concat([sum("commission"), sum("stamp"), sum("transfer"), sum("taker"), sum("perLot"), c.total, r.modelPnl]);
+  });
   const cell = (v) => (v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
   const csv = [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n");
   const rg = BTR.range || {};
@@ -815,10 +899,24 @@ function btKv(pairs) {
 }
 function btFacts() {
   const r = BTR || {}, s = r.stats || {}, tr = r.trades || [];
-  const closed = tr.filter((t) => !t.open && t.pnl != null);
-  const eq = r.equity || { points: [], base: 0 };
+  const cost = btCostRun();
+  const closed = btClosedRows();
+  // With a cost model the equity curve has to be rebuilt from the re-priced trades: the engine's own curve was
+  // drawn with the engine's commission.
+  const eq = cost
+    ? (() => {
+        const base = s.initialCapital || +BT.capital || 0, points = [];
+        let cum = 0;
+        closed.filter((t) => t.exit && t.exit.time != null).sort((a, b) => a.exit.time - b.exit.time)
+          .forEach((t) => { cum += t.pnl; points.push({ time: t.exit.time, pnl: cum, equity: base + cum }); });
+        return { base, points, endPnl: cum };
+      })()
+    : (r.equity || { points: [], base: 0 });
   const cap = s.initialCapital || eq.base || +BT.capital || 0;
-  const net = s.netPnl != null ? s.netPnl : closed.reduce((n, t) => n + t.pnl, 0);
+  // The engine's netprofit already counts the entry commission of a position that is still open, so the model's
+  // net does the same: re-priced closed trades minus the entry-leg cost of the open ones.
+  const modelNet = cost ? cost.sum.modelNet - cost.sum.openCost : null;
+  const net = cost ? modelNet : (s.netPnl != null ? s.netPnl : closed.reduce((n, t) => n + t.pnl, 0));
   const wins = closed.filter((t) => t.pnl > 0), losses = closed.filter((t) => t.pnl < 0);
   const gp = wins.reduce((n, t) => n + t.pnl, 0), gl = losses.reduce((n, t) => n + t.pnl, 0);
   const holds = closed.filter((t) => t.entry && t.exit).map((t) => t.exit.time - t.entry.time);
@@ -833,8 +931,10 @@ function btFacts() {
   // Longest losing streak, in trade order.
   let streak = 0, worstStreak = 0;
   closed.forEach((t) => { if (t.pnl < 0) { streak++; worstStreak = Math.max(worstStreak, streak); } else if (t.pnl > 0) streak = 0; });
-  const dd = s.maxDrawdown != null ? s.maxDrawdown : maxDd;
-  return { r, s, closed, cap, net, netPct: btPctOf(net, cap), gp, gl, wins, losses,
+  // The engine's own drawdown is only comparable with the engine's own net; under a model the curve is the honest one.
+  const dd = cost ? maxDd : (s.maxDrawdown != null ? s.maxDrawdown : maxDd);
+  return { r, s, closed, cap, net, netPct: btPctOf(net, cap), gp, gl, wins, losses, cost, modelNet, eq,
+    engineNet: s.netPnl != null ? s.netPnl : (tr.filter((t) => !t.open && t.pnl != null).reduce((n, t) => n + t.pnl, 0)),
     avgHold: holds.length ? holds.reduce((a, b) => a + b, 0) / holds.length : null,
     dd, ddPct: btPctOf(dd, cap), curveDd: maxDd, curveDdPct: btPctOf(maxDd, cap), ddLongest, worstStreak };
 }
@@ -857,7 +957,7 @@ function btSplit(trades, range) {
   return { cut, a: stat(closed.filter((t) => t.entry.time < cut)), b: stat(closed.filter((t) => t.entry.time >= cut)) };
 }
 function btSplitHtml() {
-  const sp = btSplit((BTR || {}).trades, (BTR || {}).range);
+  const sp = btSplit(btClosedRows(), (BTR || {}).range);
   if (!sp) return `<div class="st-more">Window split: needs a dated range and at least 4 closed trades.</div>`;
   const row = (label, s) => `<div><span>${label}</span><b class="${btCls(s.net)}">${btSign(s.net)} · ${btInt(s.n)} trades`
     + ` · ${s.winRate == null ? "–" : btNum(s.winRate, 0) + "% win"} · PF ${s.pf == null ? "–" : btNum(s.pf)}</b></div>`;
@@ -892,9 +992,13 @@ function btSplitHtml() {
   if (BT_TAB === "overview") body = btKv([
     ["Net profit", btSign(f.net), btCls(f.net)],
     ["Net profit %", f.netPct == null ? "–" : btSign(f.netPct) + "%", btCls(f.netPct)],
+    // With a cost model the headline is the re-priced net; the engine's own number stays visible next to it, and the
+    // gap between them is the cost difference the acceptance asks to be able to explain.
+    f.cost ? ["Engine-basis net", btSign(f.engineNet), btCls(f.engineNet)] : null,
+    f.cost ? ["Cost difference", btSign(-(f.cost.sum.total - f.cost.sum.engineCommission)), "neg"] : null,
     ["Max drawdown", btSign(-f.dd), "neg"],
     ["Max drawdown %", f.ddPct == null ? "–" : btNum(-f.ddPct) + "%", "neg"],
-    ["Profit factor", s.profitFactor == null ? "–" : btNum(s.profitFactor), ""],
+    ["Profit factor", f.cost ? (f.gl < 0 ? btNum(f.gp / Math.abs(f.gl)) : "–") : (s.profitFactor == null ? "–" : btNum(s.profitFactor)), ""],
     ["Closed trades", btInt(f.closed.length), ""],
     ["Win rate", f.closed.length ? btNum((f.wins.length / f.closed.length) * 100, 1) + "%" : "–", ""],
     ["Avg trade", f.closed.length ? btSign(f.net / f.closed.length) : "–", btCls(f.net)],
@@ -911,7 +1015,17 @@ function btSplitHtml() {
     ["Largest win", f.wins.length ? btSign(Math.max(...f.wins.map((t) => t.pnl))) : "–", "pos"],
     ["Largest loss", f.losses.length ? btSign(Math.min(...f.losses.map((t) => t.pnl))) : "–", "neg"],
     ["Expectancy", f.closed.length ? btSign(f.net / f.closed.length) : "–", btCls(f.net)],
-    ["Commission paid", s.commission == null ? "–" : btNum(s.commission), ""],
+    // Cost, by kind. Every line comes from the model actually used, so an A-share run shows stamp duty and a
+    // perpetual shows taker — and the sum is the number the net was reduced by.
+    f.cost ? ["Cost: commission", btNum(f.cost.sum.commission), ""] : null,
+    f.cost && f.cost.sum.stamp ? ["Cost: stamp duty (sell leg only)", btNum(f.cost.sum.stamp), ""] : null,
+    f.cost && f.cost.sum.transfer ? ["Cost: transfer fee", btNum(f.cost.sum.transfer), ""] : null,
+    f.cost && f.cost.sum.taker ? ["Cost: taker fee", btNum(f.cost.sum.taker), ""] : null,
+    f.cost && f.cost.sum.perLot ? ["Cost: per lot", btNum(f.cost.sum.perLot), ""] : null,
+    f.cost ? ["Cost total (all legs)", btNum(f.cost.sum.total), "neg"] : null,
+    f.cost ? ["Engine commission (inside the run)", btNum(f.cost.sum.engineCommission), ""] : null,
+    f.cost && f.cost.sum.openCost ? ["… of which open position's entry", btNum(f.cost.sum.openCost), ""] : null,
+    f.cost ? null : ["Commission paid", s.commission == null ? "–" : btNum(s.commission), ""],
     ["End equity", s.equity == null ? "–" : btNum(s.equity), ""],
     ["CAGR", btTooShort(30) || s.cagr == null ? "–" : btSign(s.cagr) + "%", btCls(s.cagr)],
     // The engine's ratios are MONTHLY and not annualised (engine utils.ts: "No annualization"), and it returns 0
@@ -922,7 +1036,9 @@ function btSplitHtml() {
     ["Open position", s.position ? btNum(s.position, 4) : "flat", ""],
   ]);
   if (BT_TAB === "risk") body = btKv([
-    ["Max drawdown (engine)", btSign(-f.dd), "neg"],
+    // Under a cost model the engine's drawdown was computed with the engine's commission, so it is shown as what it
+    // is — the engine's own number — and the curve below is the one that matches the re-priced net.
+    ["Max drawdown (engine)", s.maxDrawdown != null ? btSign(-s.maxDrawdown) : btSign(-f.curveDd), "neg"],
     ["Max drawdown (equity curve)", btSign(-f.curveDd), "neg"],
     ["Max drawdown %", f.ddPct == null ? "–" : btNum(-f.ddPct) + "%", "neg"],
     ["Longest drawdown", btDur(f.ddLongest), ""],
@@ -934,19 +1050,32 @@ function btSplitHtml() {
   ]) + btSplitHtml();
   if (BT_TAB === "trades") {
     const all = BTR.trades || [], lim = 300;
-    body = `<table class="st-tbl"><thead><tr><th>Side</th><th>Entry</th><th>Exit</th><th>Qty</th><th>PnL</th><th>Comm</th><th>Held</th></tr></thead><tbody>`
-      + (all.length ? all.slice(0, lim).map((t) => {
+    const cost = btCostRun();
+    // With a cost model every row shows both numbers: what the engine booked, what the model's costs leave.
+    const head = cost
+      ? `<th>Side</th><th>Entry</th><th>Exit</th><th>Qty</th><th>Engine PnL</th><th>Cost</th><th>Net</th><th>Held</th>`
+      : `<th>Side</th><th>Entry</th><th>Exit</th><th>Qty</th><th>PnL</th><th>Comm</th><th>Held</th>`;
+    body = `<table class="st-tbl"><thead><tr>${head}</tr></thead><tbody>`
+      + (all.length ? all.slice(0, lim).map((t, i) => {
           const held = t.entry && t.exit ? t.exit.time - t.entry.time : null;
+          const row = cost ? cost.rows[i] : null;
+          const cells = row
+            ? `<td class="${btCls(row.enginePnl)}">${row.enginePnl == null ? "–" : btSign(row.enginePnl)}</td>`
+              + `<td>${btNum(row.costs.total)}</td>`
+              + `<td class="${btCls(row.modelPnl)}">${row.modelPnl == null ? "–" : btSign(row.modelPnl)}</td>`
+            : `<td class="${btCls(t.pnl)}">${t.pnl == null ? "–" : btSign(t.pnl)}</td><td>${t.commission == null ? "–" : btNum(t.commission)}</td>`;
           return `<tr><td>${esc(t.side || "")}${t.open ? " (open)" : ""}</td><td>${btTime(t.entry && t.entry.time)}</td>`
             + `<td>${t.exit ? btTime(t.exit.time) : "–"}</td><td>${btNum(t.qty, 4)}</td>`
-            + `<td class="${btCls(t.pnl)}">${t.pnl == null ? "–" : btSign(t.pnl)}</td><td>${t.commission == null ? "–" : btNum(t.commission)}</td>`
+            + cells
             + `<td>${btDur(held)}</td></tr>`;
-        }).join("") : `<tr><td colspan="7" style="text-align:left;color:var(--dim)">No trades: the script never entered.</td></tr>`)
+        }).join("") : `<tr><td colspan="${cost ? 8 : 7}" style="text-align:left;color:var(--dim)">No trades: the script never entered.</td></tr>`)
       + `</tbody></table>`
       + (all.length > lim ? `<div class="st-more">Showing the first ${lim} of ${all.length} rows. CSV exports all of them.</div>` : "")
-      + (all.length ? `<div class="st-more">Fills are at the next bar open${BT.onClose ? " (or at bar close when process_orders_on_close is on)" : ""}; slippage and commission are already inside PnL.</div>` : "");
+      + (all.length ? `<div class="st-more">Fills are at the next bar open${BT.onClose ? " (or at bar close when process_orders_on_close is on)" : ""}; slippage and commission are already inside PnL.`
+        + (cost ? ` Cost and Net are the cost model's: ${esc(btCostModel().spec.label)}.` : "") + `</div>` : "");
   }
-  return bar + notes + btRatioNotes() + body + btBenchmarkNote();
+  const costNotes = btCostNotes(f);
+  return bar + notes + costNotes + btRatioNotes() + body + btBenchmarkNote();
 }
 function renderStrategy() {
   const d = $("dock"); d.classList.add("strategy"); d.innerHTML = "<h3>Strategy Tester</h3>";
@@ -1015,6 +1144,48 @@ function renderStrategy() {
   cb2.onchange = () => { BT.onClose = cb2.checked; btSave(); btPaintMeta(); };
   chk2.append(cb2, "Process orders on the closing bar"); chk2.title = "On = fill after the bar closes instead of at the next bar's open";
   sec.appendChild(chk2);
+  // ---- per-instrument cost model (建议 4) ----
+  const csec = document.createElement("div"); csec.className = "st-sec";
+  const cm = btCostModel();
+  csec.innerHTML = `<h4>Cost model</h4>`;
+  const csel = document.createElement("select");
+  [["auto", "By instrument (default)"], ["off", "Off — engine commission only"]].forEach(([k, n]) => csel.add(new Option(n, k)));
+  csel.value = BT.costModel === "off" ? "off" : "auto";
+  csel.onchange = () => { BT.costModel = csel.value; btSave(); BT_COST = null; renderStrategy(); };
+  const crow = document.createElement("label"); crow.append("Model", csel); csec.appendChild(crow);
+  const cdesc = document.createElement("div"); cdesc.className = "st-more"; cdesc.textContent = cm.label;
+  csec.appendChild(cdesc);
+  if (cm.spec) {
+    // Only the rates this model actually has are editable, so an override cannot turn an A-share model into
+    // something else. "Reset" puts the published rates back.
+    const RATE_LABEL = { commissionRate: "Commission rate (per leg)", commissionMin: "Commission floor (yuan)", stampDutySell: "Stamp duty, sell leg",
+      transferFee: "Transfer fee (per leg)", perLot: "Per lot (yuan)", taker: "Taker rate (per leg)" };
+    const grid2 = document.createElement("div"); grid2.className = "st-grid";
+    Object.keys(RATE_LABEL).forEach((k) => {
+      if (!(k in cm.spec.rates)) return;
+      const base = btCostApi().MODELS[cm.spec.id][k];
+      const i = document.createElement("input"); i.type = "number"; i.step = "any"; i.min = "0";
+      i.value = String(cm.spec.rates[k]);
+      i.oninput = () => {
+        const v = i.value === "" ? base : +i.value;
+        BT.costRates = Object.assign({}, BT.costRates, { [cm.spec.id]: Object.assign({}, (BT.costRates || {})[cm.spec.id], { [k]: v }) });
+        btSave(); BT_COST = null; btPaintMeta();
+      };
+      const l = document.createElement("label"); l.append(RATE_LABEL[k], i);
+      l.title = `${k}: default ${base}` + (cm.spec.id === "futures" && k === "perLot" ? " — set your broker's per-lot fee; 0 means " : "");
+      grid2.appendChild(l);
+    });
+    csec.appendChild(grid2);
+    const reset = document.createElement("button"); reset.className = "btn"; reset.textContent = "Reset rates";
+    reset.onclick = () => { const n = Object.assign({}, BT.costRates); delete n[cm.spec.id]; BT.costRates = n; btSave(); BT_COST = null; renderStrategy(); };
+    csec.appendChild(reset);
+    if (cm.spec.id === "futures") {
+      const warn = document.createElement("div"); warn.className = "st-note soft";
+      warn.textContent = "Per-lot fee is not set: it is counted as 0. Fill in your broker's fee for this contract, otherwise the net is optimistic.";
+      csec.appendChild(warn);
+    }
+  }
+  d.appendChild(csec);
   d.appendChild(sec);
 
   const wrap = document.createElement("div"); wrap.className = "st-wrap";
@@ -1022,7 +1193,18 @@ function renderStrategy() {
   d.appendChild(wrap);
   wrap.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { BT_TAB = b.dataset.tab; renderStrategy(); }));
   const csv = wrap.querySelector("#btCsv"); if (csv) csv.onclick = btCsv;
-  btRange().then((rg) => { if (rg) btPaintMeta(); });
+  // The chart's symbol can change while this panel is open, and the cost model follows the symbol: rebuild the
+  // controls once when it does (never while a run is in flight).
+  const sig = btCostSig();
+  btRange().then((rg) => {
+    if (rg) btPaintMeta();
+    if (!BT_BUSY && btCostSig() !== sig) renderStrategy();
+  });
+}
+// Identity of the cost model the panel was drawn for: model id + the rates in force.
+function btCostSig() {
+  const cm = btCostModel();
+  return cm.spec ? cm.spec.id + "|" + JSON.stringify(cm.spec.rates) : cm.why;
 }
 
 // ---- Strategy Lab (2026-12-05): parameter grid + heatmap ----

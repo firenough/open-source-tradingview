@@ -26,25 +26,34 @@ const URLStub = { createObjectURL: () => "blob:test", revokeObjectURL() {} };
 const ED = { name: "Editor strat", source: '//@version=5\nstrategy("S")\n' };
 const MINE = [{ id: "m1", name: "Saved strat", source: '//@version=5\nstrategy("Saved")\n' }];
 
-const api = new Function(
-  "localStorage", "document", "Blob", "URL", "ED", "MINE", "$", "st", "ask", "esc", "setTimeout",
-  code + `
+// The panel is built twice: once with no cost model available at all (that is the d6c54ee behaviour every existing
+// assertion below was written against), and once with hub/cost_model.js and a symbol table, for the cost-model
+// section at the end.
+function makeApi({ window, BY_TICKER, inst } = {}) {
+  return new Function(
+    "localStorage", "document", "Blob", "URL", "ED", "MINE", "$", "st", "ask", "esc", "setTimeout", "window", "BY_TICKER", "inst",
+    code + `
   return {
     btProps, btFacts, btKv, btReport, btMetaHtml, btCsv, BT, btDepthText, btScriptProblem, btRepaintFindings, BT_REPAINT_RULES, btSplit, btSplitHtml,
+    btCostModel, btCostRun, btCostNotes, btClosedRows, btCostSig, renderStrategy,
     setBTR: (x) => { BTR = x; }, getBTR: () => BTR,
     setBT: (o) => Object.assign(BT, o), setSRC: (s) => { BT_SRC = s; }, setTAB: (t) => { BT_TAB = t; },
     setEDSource: (s) => { ED.source = s; },
     srcNow: btSrcNow, srcName: btSrcName,
   };`,
-)(
-  { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; } },
-  document, Blob, URLStub, ED, MINE,
-  () => ({ classList: { add() {}, remove() {} }, appendChild() {}, querySelector: () => null, querySelectorAll: () => [], innerHTML: "" }),
-  { ticker: "SINA_MA0", tf: "M15" },
-  async () => ({ ok: false, error: "no chart in the test" }),
-  (s) => String(s == null ? "" : s),
-  setTimeout,
-);
+  )(
+    { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; } },
+    document, Blob, URLStub, ED, MINE,
+    () => ({ classList: { add() {}, remove() {} }, appendChild() {}, querySelector: () => null, querySelectorAll: () => [], innerHTML: "" }),
+    { ticker: "SINA_MA0", tf: "M15" },
+    async () => ({ ok: false, error: "no chart in the test" }),
+    (s) => String(s == null ? "" : s),
+    setTimeout,
+    window, BY_TICKER, inst,
+  );
+}
+
+const api = makeApi();
 
 // --- 1. Props: what actually reaches the engine ----------------------------------------------------------
 api.setBT({ capital: 25000, commType: "cash_per_order", commValue: 2.5, slippage: 2.6, pyramiding: 3, margin: 40, closeRule: "ANY", onClose: true });
@@ -335,5 +344,94 @@ ok("no range -> no split", api.btSplit(splitTrades, {}) === null);
 api.setBTR({ ...longRun, trades: splitTrades.slice(0, 3) });
 ok("the report says why there is no split", /at least 4 closed trades/.test(api.btSplitHtml()));
 
-console.log(fails.length ? "FAIL:\n  " + fails.join("\n  ") : "PASS (props, report maths, tabs, warnings, depth, script guard, repaint, ratios, split, benchmark, CSV)");
+// --- 14. Per-instrument cost model (建议 4) ----------------------------------------------------------------
+// Same panel, this time with hub/cost_model.js loaded and a symbol table, on an A-share run.
+const costSrc = fs.readFileSync(new URL("../../hub/cost_model.js", import.meta.url), "utf8");
+const Cost = new Function("window", costSrc + "\nreturn window.TradeXCost;")({});
+const ashareTrades = [
+  // 100 shares in at 10.00, out at 10.10: the acceptance table's round trip. The engine booked 0.05% each way.
+  { side: "long", qty: 100, open: false, entry: { time: 0, price: 10.0 }, exit: { time: 3600000, price: 10.1 }, pnl: 9.0, commission: 1.0 },
+  { side: "long", qty: 100, open: false, entry: { time: 7200000, price: 10.0 }, exit: { time: 10800000, price: 9.9 }, pnl: -11.0, commission: 1.0 },
+  { side: "long", qty: 100, open: true, entry: { time: 14400000, price: 10.0 }, exit: null, pnl: null, commission: 0.5 },
+];
+const ashareRun = { ok: true, hasStrategy: true, warnings: [],
+  strategy: { netPnl: -2.5, initialCapital: 10000, maxDrawdown: 120, equity: 9997.5 },
+  stats: { netPnl: -2.5, initialCapital: 10000, maxDrawdown: 120, equity: 9997.5, profitFactor: 0.9, commission: 2.5 },
+  trades: ashareTrades, equity: { base: 10000, points: [] },
+  range: { symbol: "SINAC_sh600519", tf: "M15", bars: 2000, from: 0, to: 86400000, days: 1, contract: { pointvalue: 1, mintick: 0.01, digits: 2 } } };
+const cm = makeApi({
+  window: { TradeXCost: Cost },
+  BY_TICKER: new Map([["SINAC_sh600519", { key: "600519", broker: "sina_cn" }]]),
+  inst: (k) => (k === "600519" ? { key: k, group: "stock", cat: "stock" } : null),
+});
+cm.setBT({ override: true, commType: "percent", commValue: 0.05, slippage: 1, costModel: "auto", costRates: {} });
+cm.setBTR(ashareRun);
+
+const model = cm.btCostModel();
+ok("an A-share symbol gets the A-share model", model.spec && model.spec.id === "a_share", JSON.stringify(model));
+ok("the meta line names the model", /成本模型 A股/.test(cm.btMetaHtml()) && /卖出印花税 0\.05%/.test(cm.btMetaHtml()), cm.btMetaHtml().slice(-200));
+
+const run = cm.btCostRun();
+ok("the engine's commission is added back before the model's comes off", Math.abs(run.rows[0].gross - 10) < 1e-9, String(run.rows[0].gross));
+ok("the first trade costs 10.5251", Math.abs(run.rows[0].costs.total - 10.5251) < 1e-9, String(run.rows[0].costs.total));
+ok("its net after the model is -0.5251", Math.abs(run.rows[0].modelPnl + 0.5251) < 1e-9, String(run.rows[0].modelPnl));
+ok("stamp duty is on the exit (sell) leg only", run.rows[0].costs.entry.stamp === 0 && Math.abs(run.rows[0].costs.exit.stamp - 0.505) < 1e-9,
+   `${run.rows[0].costs.entry.stamp} / ${run.rows[0].costs.exit.stamp}`);
+ok("the open position's entry cost is counted separately", Math.abs(run.sum.openCost - 5.01) < 1e-9, String(run.sum.openCost));
+
+const cf = cm.btFacts();
+ok("the headline net is the model's", Math.abs(cf.net - (run.sum.modelNet - run.sum.openCost)) < 1e-9, String(cf.net));
+ok("the engine's net is still available", cf.engineNet === -2.5, String(cf.engineNet));
+ok("wins and losses are counted on the re-priced trades", cf.wins.length === 0 && cf.losses.length === 2,
+   `${cf.wins.length} / ${cf.losses.length}`);
+ok("the drawdown now comes from the re-priced curve", cf.dd === cf.curveDd, `${cf.dd} vs ${cf.curveDd}`);
+
+cm.setTAB("overview");
+const ov = cm.btReport();
+ok("the overview shows the engine basis next to the model's", /Engine-basis net/.test(ov) && /Cost difference/.test(ov), ov.slice(0, 400));
+ok("the overview does not show a stale profit factor", !/Profit factor<\/span><b class="">0\.90/.test(ov));
+cm.setTAB("performance");
+const pf = cm.btReport();
+ok("performance breaks the cost down by kind", /Cost: commission/.test(pf) && /Cost: stamp duty \(sell leg only\)/.test(pf) && /Cost: transfer fee/.test(pf), pf.slice(0, 600));
+ok("the engine commission is still shown", /Engine commission/.test(pf));
+cm.setTAB("trades");
+const tt = cm.btReport();
+ok("the trades tab shows engine PnL, cost and net", /Engine PnL/.test(tt) && /<th>Cost<\/th>/.test(tt) && /<th>Net<\/th>/.test(tt));
+ok("the trades tab still renders one row per trade", (tt.match(/<tr>/g) || []).length === 4, String((tt.match(/<tr>/g) || []).length));
+
+csv = null;
+cm.btCsv();
+ok("the CSV carries the model's cost columns", /cost_stamp_duty/.test(csv) && /net_after_cost_model/.test(csv), csv.split("\r\n")[0]);
+ok("the CSV's first trade costs 10.5251", /10\.5251/.test(csv), csv.split("\r\n")[1]);
+
+// the notes say what the model does NOT cover
+const notes = cm.btCostNotes(cf);
+ok("the notes say the engine's fills are untouched", /引擎的成交、仓位与引擎佣金未变/.test(notes), notes.slice(0, 200));
+ok("the notes say the engine ratios are not re-priced", /仍是引擎口径/.test(notes), notes.slice(0, 400));
+
+// switching the model off must give the baseline numbers back, exactly
+cm.setBT({ costModel: "off" });
+cm.setBTR(ashareRun);
+const offF = cm.btFacts();
+ok("model off: the net is the engine's again", offF.net === -2.5 && offF.cost === null, String(offF.net));
+ok("model off: wins and losses are the engine's", offF.wins.length === 1 && offF.losses.length === 1, `${offF.wins.length}/${offF.losses.length}`);
+ok("model off: the meta says so", /成本模型已关闭/.test(cm.btMetaHtml()));
+cm.setBT({ costModel: "auto" });
+
+// a symbol with no model must say so instead of inventing a rate
+const nm = makeApi({ window: { TradeXCost: Cost }, BY_TICKER: new Map([["XAUUSD", { key: "XAUUSD", broker: "mt5" }]]), inst: () => ({ group: "forex", cat: "commodity" }) });
+nm.setBTR({ ...ashareRun, range: { ...ashareRun.range, symbol: "XAUUSD" } });
+ok("a symbol with no model has no cost run", nm.btCostRun() === null);
+ok("...and the report says the net is not calibrated", /未内置成本模型/.test(nm.btCostNotes(nm.btFacts()) + nm.btMetaHtml()));
+ok("...and the numbers stay the engine's", nm.btFacts().net === -2.5, String(nm.btFacts().net));
+
+// an override changes the model and the label, and is persisted with the rest of BT
+const ovApi = makeApi({ window: { TradeXCost: Cost }, BY_TICKER: new Map([["SINAC_sh600519", { key: "600519", broker: "sina_cn" }]]), inst: () => ({ group: "stock" }) });
+ovApi.setBT({ costModel: "auto", costRates: { a_share: { commissionMin: 0 } } });
+ovApi.setBTR(ashareRun);
+ok("an override reaches the model", ovApi.btCostModel().spec.rates.commissionMin === 0);
+ok("an override changes the cost", Math.abs(ovApi.btCostRun().rows[0].costs.total - 1.0276) < 1e-9, String(ovApi.btCostRun().rows[0].costs.total));
+ok("an override changes the label", /佣金 0\.025%（?/.test(ovApi.btMetaHtml()) && !/最低5元/.test(ovApi.btMetaHtml()), ovApi.btMetaHtml().slice(-160));
+
+console.log(fails.length ? "FAIL:\n  " + fails.join("\n  ") : "PASS (props, report maths, tabs, warnings, depth, script guard, repaint, ratios, split, benchmark, CSV, cost model)");
 process.exit(fails.length ? 1 : 0);
