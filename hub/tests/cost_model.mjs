@@ -115,6 +115,13 @@ ok("200 000 legs are priced in well under a second", dt < 1000, `${dt.toFixed(1)
 ok("the loop actually computed something", acc > 0);
 console.log(`  ${N} legs priced in ${dt.toFixed(1)} ms (${(dt / N * 1000).toFixed(2)} µs per leg)`);
 
+// A mark or index price is not tradable, so pricing it like a spot pair would be fiction (same rule as an A-share
+// index, which already gets no model).
+ok("a bybit mark-price series gets no model", Cost.specFor({ ticker: "BTCUSDT", source: "bybit", group: "bybit-mark" }).id === null);
+ok("a bybit index-price series gets no model", Cost.specFor({ ticker: "BTCUSDT", source: "bybit", group: "bybit-index" }).id === null);
+ok("an A-share index gets no model", Cost.specFor({ ticker: "SINAC_sh000001", source: "sina_cn", group: "index" }).id === null);
+ok("a bybit spot pair still gets the spot model", Cost.specFor({ ticker: "BTCUSDT", source: "bybit", group: "crypto" }).id === "spot");
+ok("the built-in binance feed is priced as spot", Cost.specFor({ ticker: "BTCUSD", source: "binance", group: "crypto" }).id === "spot");
 if (fails.length) {
   console.log(`\n${fails.length} FAILED`);
   fails.forEach((f) => console.log("  -", f));

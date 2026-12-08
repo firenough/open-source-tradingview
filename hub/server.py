@@ -943,6 +943,10 @@ def history_with_store(src, symbol, tf, limit, to_ms=None):
         if stored:
             logbus.ev("feed." + key, "warn", f"{symbol} {tf}: feed failed, serving {len(stored)} bars from the local store", every=120)
             return stored
+        # A store-only series that exists but has nothing in the requested window (scrolling past the first bar) is
+        # an empty answer, not a gateway error: 502 made the engine log a failure on every scroll-back edge.
+        if src in STORE_ONLY_SOURCES and bars_store.key_stats(key, symbol, tf)[0]:
+            return []
         raise
     if feed_bars:
         bars_store.merge(key, symbol, tf, feed_bars)

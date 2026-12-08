@@ -60,6 +60,14 @@
   }
 
   /**
+   * The most non-overlapping trades a window can hold: a trade needs two bars. A strategy with more closed trades
+   * than this cannot be copied exactly, and a baseline with a different trade count is not a null model of it.
+   */
+  function maxTrades(bars) {
+    return Math.max(0, Math.floor((+bars || 0) / 2));
+  }
+
+  /**
    * One random schedule.
    * plan = { bars, trades, minHold=1, maxHold, sides=[...], seed }
    * -> [{ entryBar, exitBar, side }] with exactly `trades` entries, none overlapping, all inside [0, bars-1].
@@ -147,7 +155,7 @@
 
   const CRITERION = "判据：策略净利需落在随机基线分布之外（高于 95% 分位）才算有 edge；落在区间内说明这组结果与随机入场没有区别。";
 
-  const api = { budgetCount, rng, holdBars, quantile, schedule, pine, summarise, verdict, CRITERION };
+  const api = { budgetCount, maxTrades, rng, holdBars, quantile, schedule, pine, summarise, verdict, CRITERION };
   root.TradeXRandomBaseline = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

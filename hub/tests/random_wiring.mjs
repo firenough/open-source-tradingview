@@ -57,7 +57,7 @@ ok("a missing sample aborts the whole baseline", () => {
 });
 ok("quantiles are only built from a complete sample", () => {
   const i = hub.indexOf("async function rbRun()");
-  const body = hub.slice(i, i + 2600);
+  const body = hub.slice(i, i + 3600);   // the loop grew a budget block; the slice has to reach the summary
   assert.match(body, /if \(RB\.nets\.length === RB\.n\) \{/);
   assert.match(body, /RB\.sum = api\.summarise\(RB\.nets\);/);
   assert.match(body, /else \{\s*\n\s*RB\.sum = null;/);
@@ -107,4 +107,9 @@ ok("the result says the budget ran out and the tails are unstable", () => {
   assert.match(hub, /5%\/95% 分位不稳/);
 });
 ok("the input names the budget", () => assert.match(hub, /Runs \(N, 60 s 预算\)/));
+ok("a strategy with more trades than the window can hold is refused, not silently truncated", () => {
+  assert.match(hub, /const cap = api\.maxTrades\(plan\.bars\);/);
+  assert.match(hub, /if \(plan\.trades > cap\)/);
+  assert.match(hub, /笔数无法照抄，比较不成立/);
+});
 console.log(`\nall random_wiring checks passed (${pass})`);

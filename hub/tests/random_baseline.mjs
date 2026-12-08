@@ -201,4 +201,18 @@ ok("an unknown per-run time defaults to the cap (the loop's budget is the real g
   assert.equal(budget(NaN, 60, 200), 200);
 });
 ok("a zero budget does not divide by zero", () => assert.ok(Number.isFinite(budget(1.73, 0, 200))));
+// The trade count must be copyable: a window holds at most one non-overlapping trade per two bars.
+ok("the window's trade capacity is bars/2", () => {
+  assert.equal(RB.maxTrades(1000), 500);
+  assert.equal(RB.maxTrades(0), 0);
+  assert.equal(RB.maxTrades(3), 1);
+});
+ok("a schedule never exceeds that capacity", () => {
+  const s = RB.schedule({ bars: 1000, trades: 900, minHold: 1, maxHold: 5, sides: ["long"], seed: 7 });
+  assert.ok(s.length <= RB.maxTrades(1000), String(s.length));
+});
+ok("a strategy that fits is copied exactly", () => {
+  const s = RB.schedule({ bars: 1000, trades: 400, minHold: 1, maxHold: 5, sides: ["long"], seed: 7 });
+  assert.equal(s.length, 400);
+});
 console.log(`\nall random_baseline checks passed (${pass})`);

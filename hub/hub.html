@@ -440,9 +440,15 @@ $("variant").onchange = (e) => { st.ticker = e.target.value; push(); };
 // Price basis: lab.js reads chartHubBasis, so the switch is written there and the market is pushed again (the chart
 // re-fetches its candles from the other source key).
 $("basis").querySelectorAll("button").forEach((b) => (b.onclick = () => {
-  st.basis = b.dataset.basis === "adj" ? "adj" : "raw";
+  const want = b.dataset.basis === "adj" ? "adj" : "raw";
+  const changed = st.basis !== want;
+  st.basis = want;
   try { localStorage.setItem("chartHubBasis", st.basis); } catch (_) {}
-  save(); paint(); push();
+  save(); paint();
+  // The basis is not part of the market identity the engine compares, so push() would send an identical market and
+  // nothing would reload: the header said 前复权 while the candles stayed raw (found 2026-12-08). A reload is the
+  // honest switch, and layouts.js puts the drawings and indicators back on the new engine.
+  if (changed) loadEngine(); else push();
 }));
 
 // Instrument search: the TradingView-style Symbol Search window lives in symbol_search.js.
@@ -1324,8 +1330,16 @@ async function rbRun() {
   if (!api) { RB.note = "未做随机基线：hub/random_baseline.js 没有加载。"; renderStrategy(); return; }
   if (!(BTR && BTR.ok)) { RB.note = "未做随机基线：先跑一次回测，基线要用它的窗口、笔数、方向和仓位。"; renderStrategy(); return; }
   const plan = rbPlan();
+  // The baseline copies the strategy's trade count exactly. A window can hold at most one non-overlapping trade per
+  // two bars, so a strategy that trades more than that cannot be mirrored — and a baseline with a different trade
+  // count is a different strategy, not a null model. Say so instead of quietly running fewer trades.
   if (!(plan.bars > 0) || !(plan.trades > 0)) {
     RB.note = "未做随机基线：这次回测没有已平仓交易，没有可对照的笔数。"; renderStrategy(); return;
+  }
+  const cap = api.maxTrades(plan.bars);
+  if (plan.trades > cap) {
+    RB.note = `未做随机基线：策略有 ${plan.trades} 笔已平仓交易，但窗口只有 ${plan.bars} 根 K 线，最多排得下 ${cap} 笔互不重叠的随机交易。笔数无法照抄，比较不成立（把回测深度加大再试）。`;
+    renderStrategy(); return;
   }
   RB.busy = true; RB.done = 0; RB.nets = []; RB.plan = plan; RB.strategyNet = rbNetOf(BTR);
   renderStrategy();
@@ -1523,7 +1537,13 @@ function labRow(values, r, ms) {
   if (!r.hasStrategy) return { values, ok: false, error: "the script declares no strategy()" };
   const s = r.stats || {}, tr = (r.trades || []).filter((t) => !t.open && t.pnl != null);
   const cap0 = s.initialCapital || +BT.capital || 0;
-  const net = s.netPnl != null ? s.netPnl : tr.reduce((n, t) => n + t.pnl, 0);
+  // Same net as the Tester's report: when a cost model applies, the engine's netPnl has already been re-priced, so
+  // the grid must rank by the same number or the two panels disagree (A-shares: engine -5724.63 vs model -6457.07).
+  const spec = btCostModel().spec;
+  const pv = (r.range && r.range.contract && r.range.contract.pointvalue) || 1;
+  const costRow = spec ? btCostApi().reprice(spec, r.trades || [], pv) : null;
+  const net = costRow ? costRow.sum.modelNet - costRow.sum.openCost
+    : (s.netPnl != null ? s.netPnl : tr.reduce((n, t) => n + t.pnl, 0));
   const wins = tr.filter((t) => t.pnl > 0);
   const dd = s.maxDrawdown == null ? null : Math.abs(s.maxDrawdown);
   return { values, ok: true, ms: ms || r.ms || null, net, netPct: btPctOf(net, cap0),

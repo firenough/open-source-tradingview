@@ -280,5 +280,8 @@ ok("no usable rows -> null", api.labGridStats([], "net") === null);
 ok("the footer states the median", /median/.test(foot), foot.slice(0, 260));
 ok("the footer counts profitable runs for PnL metrics", /runs profitable/.test(foot), foot.slice(0, 260));
 
+// The grid ranks cells by the same net the Tester reports: when a cost model applies, the engine's netPnl is not the
+// number either panel should show (A-shares: engine -5724.63 vs model -6457.07), so the row must re-price.
+ok("a grid cell is re-priced with the cost model", /btCostApi\(\)\.reprice\(spec, r\.trades \|\| \[\], pv\)/.test(code));
 console.log(`${fails.length ? "FAIL " + fails.length + "/" + checks : "PASS " + checks + " checks"}  lab grid`);
 if (fails.length) { fails.forEach((f) => console.log("  x " + f)); process.exit(1); }

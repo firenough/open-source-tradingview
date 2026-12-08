@@ -62,6 +62,9 @@
       return grp === "index" ? null : "a_share";
     }
     if (src === "sina" || /^SINA_/.test(ticker)) return "futures";
+    // A mark or index price is not something anyone trades, so pricing it like a spot pair would be fiction (the
+    // same reason an A-share index gets no model above).
+    if (/^(bybit-)?(mark|index)$/.test(grp)) return null;
     if (/perp|futures|inverse/.test(grp) || /^BINF_/.test(ticker)) return "perp";
     if (/crypto|spot|bybit|coinbase|kraken|okx/.test(grp + " " + src)) return "spot";
     return null;   // MT5 / remote MT5 / Deriv / US stocks: no defensible model

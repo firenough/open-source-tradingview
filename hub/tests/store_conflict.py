@@ -116,5 +116,31 @@ after = stored(SRC, S2, TF)
 ok("a fetch cannot overwrite settled history (the 71.04 bug)", all(abs(after[t]["close"] - 1.0) < 1e-9
    for t in (SETTLED, SETTLED + 900)), after)
 
+# ---- 8. a store-only series answers an empty window with [], not a gateway error ----------------------
+# Scrolling past the first bar of 前复权 used to make /api/bars return 502 and the engine logged a failure.
+S3 = "TEST_ONLY"
+bars_store.merge(SRC, S3, TF, [bar(SETTLED, 5.0)])
+
+
+def _no_feed(symbol, tf, limit=1000, to_ms=None):
+    raise RuntimeError("store only")
+
+
+SV.STORE_ONLY_SOURCES[SRC] = _no_feed
+_prev_history_fn = SV.history_fn
+SV.history_fn = lambda src: _no_feed if src == SRC else fake_history   # this source has no feed at all
+try:
+    empty = SV.history_with_store(SRC, S3, TF, 100, (SETTLED - 3600) * 1000)   # before the first bar
+    ok("an empty window of an existing store-only series is []", empty == [], empty)
+    some = SV.history_with_store(SRC, S3, TF, 100, None)
+    ok("the same series still answers when the window has data", len(some) == 1, some)
+    try:
+        SV.history_with_store(SRC, "TEST_MISSING", TF, 100, None)
+        ok("a store-only key with no rows still says to backfill", False, "no exception")
+    except RuntimeError as e:
+        ok("a store-only key with no rows still says to backfill", "store only" in str(e), str(e))
+finally:
+    SV.STORE_ONLY_SOURCES.pop(SRC, None)
+    SV.history_fn = _prev_history_fn
 print(f"\n{'-' * 60}\n{n - len(fails)}/{n} passed" + (f", failed: {', '.join(fails)}" if fails else ""))
 sys.exit(1 if fails else 0)
