@@ -30,7 +30,7 @@ const api = new Function(
   "localStorage", "document", "Blob", "URL", "ED", "MINE", "$", "st", "ask", "esc", "setTimeout",
   code + `
   return {
-    btProps, btFacts, btKv, btReport, btMetaHtml, btCsv, BT, btDepthText, btScriptProblem, btRepaintFindings, BT_REPAINT_RULES,
+    btProps, btFacts, btKv, btReport, btMetaHtml, btCsv, BT, btDepthText, btScriptProblem, btRepaintFindings, BT_REPAINT_RULES, btSplit, btSplitHtml,
     setBTR: (x) => { BTR = x; }, getBTR: () => BTR,
     setBT: (o) => Object.assign(BT, o), setSRC: (s) => { BT_SRC = s; }, setTAB: (t) => { BT_TAB = t; },
     setEDSource: (s) => { ED.source = s; },
@@ -305,5 +305,35 @@ ok("a run with no window says the basis cannot be checked", /basis cannot be che
 api.setBTR({ ...longRun, stats: { ...strategy, netPnl: 10 } });
 ok("no B&H in the run -> no note at all", !/Buy & hold \/ outperformance/.test(api.btReport()));
 
-console.log(fails.length ? "FAIL:\n  " + fails.join("\n  ") : "PASS (props, report maths, tabs, warnings, depth, script guard, repaint, ratios, benchmark, CSV)");
+// --- 13. Window split: does the edge survive the later 30%? ------------------------------------------------
+// The engine runs on the chart's whole series, so the split cannot re-optimise; it splits the trade ledger by entry
+// time (first 70% / last 30%) and warns when the later period gives the answer a search would not want.
+const splitTrades = [
+  { side: "long", qty: 1, open: false, entry: { time: 1010, price: 1 }, exit: { time: 1015, price: 2 }, pnl: 10, commission: 0 },
+  { side: "long", qty: 1, open: false, entry: { time: 1020, price: 1 }, exit: { time: 1025, price: 2 }, pnl: 20, commission: 0 },
+  { side: "long", qty: 1, open: false, entry: { time: 1030, price: 1 }, exit: { time: 1035, price: 2 }, pnl: -5, commission: 0 },
+  { side: "long", qty: 1, open: false, entry: { time: 1080, price: 1 }, exit: { time: 1085, price: 2 }, pnl: -30, commission: 0 },
+  { side: "long", qty: 1, open: false, entry: { time: 1090, price: 1 }, exit: { time: 1095, price: 2 }, pnl: 15, commission: 0 },
+];
+const spRange = { from: 1000, to: 1100 };
+const sp = api.btSplit(splitTrades, spRange);
+ok("split counts by entry time", sp && sp.a.n === 3 && sp.b.n === 2, JSON.stringify(sp));
+ok("split nets per half", sp && Math.abs(sp.a.net - 25) < 1e-9 && Math.abs(sp.b.net + 15) < 1e-9, JSON.stringify(sp));
+ok("split win rates", sp && Math.abs(sp.a.winRate - (2 / 3) * 100) < 1e-9 && Math.abs(sp.b.winRate - 50) < 1e-9, JSON.stringify(sp));
+ok("split profit factor", sp && Math.abs(sp.a.pf - 6) < 1e-9 && Math.abs(sp.b.pf - 0.5) < 1e-9, JSON.stringify(sp));
+ok("the cut is 70% of the window", sp && sp.cut === 1070, String(sp && sp.cut));
+
+api.setBTR({ ...longRun, trades: splitTrades, range: { ...longRun.range, from: 1000, to: 1100 } });
+api.setTAB("risk");
+const riskWithSplit = api.btReport();
+ok("risk tab shows both halves", /First 70%/.test(riskWithSplit) && /Last 30%/.test(riskWithSplit), riskWithSplit.slice(-300));
+ok("a positive first half and a negative second half warns", /does not survive the later period/.test(riskWithSplit));
+ok("it says the split is not a re-optimisation", /No re-optimisation/.test(api.btSplitHtml()));
+
+ok("fewer than four closed trades -> no split", api.btSplit(splitTrades.slice(0, 3), spRange) === null);
+ok("no range -> no split", api.btSplit(splitTrades, {}) === null);
+api.setBTR({ ...longRun, trades: splitTrades.slice(0, 3) });
+ok("the report says why there is no split", /at least 4 closed trades/.test(api.btSplitHtml()));
+
+console.log(fails.length ? "FAIL:\n  " + fails.join("\n  ") : "PASS (props, report maths, tabs, warnings, depth, script guard, repaint, ratios, split, benchmark, CSV)");
 process.exit(fails.length ? 1 : 0);

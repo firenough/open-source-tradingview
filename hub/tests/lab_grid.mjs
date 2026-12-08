@@ -31,7 +31,7 @@ const api = new Function(
   code + `
   return {
     labSplitArgs, labInputsOf, labDefault, labValues, labPlan, labSyncParams, labRow, labShort,
-    labSpread, labT, labTone, labMatrix, labBest, labBodyHtml, labRankHtml, labCsv, labSelOf,
+    labSpread, labT, labTone, labMatrix, labBest, labBodyHtml, labRankHtml, labCsv, labSelOf, labGridStats,
     labNeighbourCheck, labFootHtml,
     LAB_METRICS, LAB_PAR, BT, setBT: (o) => Object.assign(BT, o),
     setRun: (r) => { LAB_RUN = r; }, setTab: (t) => { LAB_TAB = t; }, setSel: (s) => { LAB_SEL = s; },
@@ -262,6 +262,23 @@ ok("the footer calls it a bounded search, not an optimum", /bounded search/.test
 ok("the footer names the axes and the run count", foot.includes("fast × slow") && foot.includes("9 runs"), foot.slice(0, 200));
 ok("the footer states the Top-1 inputs", /Top-1: fast=9 slow=21/.test(foot), foot.slice(0, 300));
 ok("the footer warns about the spike", /looks like a spike/.test(foot), foot.slice(-200));
+
+// --- the whole grid, not just its winner ------------------------------------------------------------------
+// A single lucky cell should not look like a parameter region: the footer reports the grid's median and how many
+// cells make money for PnL metrics (for drawdown, "profitable" has no meaning, so only the median is shown).
+const gs = api.labGridStats(spikeRows, "net");
+ok("grid median ignores the spike", gs && gs.n === 9 && gs.median === 50, JSON.stringify(gs));
+ok("grid counts the profitable cells", gs && gs.profitable === 9, JSON.stringify(gs));
+const mixed = [mk({ fast: 5, slow: 17 }, 100), mk({ fast: 5, slow: 21 }, -50), mk({ fast: 9, slow: 17 }, 300),
+  mk({ fast: 9, slow: 21 }, 0), mk({ fast: 13, slow: 17 }, 50)];
+const gs2 = api.labGridStats(mixed, "net");
+ok("median of an odd count", gs2 && gs2.median === 50, JSON.stringify(gs2));
+ok("zero is not profitable", gs2 && gs2.profitable === 3, JSON.stringify(gs2));
+ok("an even count takes the upper middle", api.labGridStats(mixed.slice(0, 4), "net").median === 100,
+  JSON.stringify(api.labGridStats(mixed.slice(0, 4), "net")));
+ok("no usable rows -> null", api.labGridStats([], "net") === null);
+ok("the footer states the median", /median/.test(foot), foot.slice(0, 260));
+ok("the footer counts profitable runs for PnL metrics", /runs profitable/.test(foot), foot.slice(0, 260));
 
 console.log(`${fails.length ? "FAIL " + fails.length + "/" + checks : "PASS " + checks + " checks"}  lab grid`);
 if (fails.length) { fails.forEach((f) => console.log("  x " + f)); process.exit(1); }

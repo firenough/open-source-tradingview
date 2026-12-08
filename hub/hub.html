@@ -838,7 +838,37 @@ function btFacts() {
     avgHold: holds.length ? holds.reduce((a, b) => a + b, 0) / holds.length : null,
     dd, ddPct: btPctOf(dd, cap), curveDd: maxDd, curveDdPct: btPctOf(maxDd, cap), ddLongest, worstStreak };
 }
-function btReport() {
+// The first 70% of the window is what a search would have seen; the last 30% is what the result would be judged on.
+// There is no way to run a script on a sub-range here (the engine runs on the chart's whole series), so this does not
+// re-optimise: it answers "does the edge survive the later period?", which is the question a walk-forward would ask.
+function btSplit(trades, range) {
+  const rg = range || {};
+  if (!rg.from || !rg.to || !Array.isArray(trades)) return null;
+  const cut = rg.from + (rg.to - rg.from) * 0.7;
+  const closed = trades.filter((t) => !t.open && t.pnl != null && t.entry && t.entry.time != null);
+  if (closed.length < 4) return null;
+  const stat = (list) => {
+    const wins = list.filter((t) => t.pnl > 0), losses = list.filter((t) => t.pnl < 0);
+    const gp = wins.reduce((n, t) => n + t.pnl, 0), gl = losses.reduce((n, t) => n + t.pnl, 0);
+    return { n: list.length, net: list.reduce((n, t) => n + t.pnl, 0),
+             winRate: list.length ? (wins.length / list.length) * 100 : null,
+             pf: gl < 0 ? gp / Math.abs(gl) : null };
+  };
+  return { cut, a: stat(closed.filter((t) => t.entry.time < cut)), b: stat(closed.filter((t) => t.entry.time >= cut)) };
+}
+function btSplitHtml() {
+  const sp = btSplit((BTR || {}).trades, (BTR || {}).range);
+  if (!sp) return `<div class="st-more">Window split: needs a dated range and at least 4 closed trades.</div>`;
+  const row = (label, s) => `<div><span>${label}</span><b class="${btCls(s.net)}">${btSign(s.net)} · ${btInt(s.n)} trades`
+    + ` · ${s.winRate == null ? "–" : btNum(s.winRate, 0) + "% win"} · PF ${s.pf == null ? "–" : btNum(s.pf)}</b></div>`;
+  const warn = sp.a.net > 0 && sp.b.net <= 0
+    ? `<div class="st-note">The first 70% is positive and the last 30% is not: what looked like an edge does not survive the later period.</div>`
+    : "";
+  return `<div class="st-sec" style="border-bottom:0"><h4>Window split (70 / 30, by trade entry)</h4><div class="st-kv">`
+    + row("First 70%", sp.a) + row("Last 30%", sp.b) + `</div>`
+    + `<div class="st-more">No re-optimisation here: this shows whether the edge survives later data, not what a walk-forward search would have picked.</div>`
+    + warn + `</div>`;
+}function btReport() {
   if (!BTR) return `<div class="st-empty">Pick a script and press <b>Run backtest</b>. The report shows what the engine actually did: fills, commission, drawdown, and every closed trade.</div>`;
   if (!BTR.ok) return `<div class="st-note${BTR.notice ? " soft" : ""}">${esc(BTR.error || "the run failed")}</div>`;
   if (!BTR.hasStrategy) return `<div class="st-empty">This script declares no <b>strategy()</b> — it is an indicator, so there is nothing to backtest. Add <b>strategy(...)</b>, <b>strategy.entry()</b> and <b>strategy.close()</b> to get a report.</div>`;
@@ -901,7 +931,7 @@ function btReport() {
     ["Longest losing streak", f.worstStreak ? `${f.worstStreak} trades` : "–", ""],
     ["Loss rate", f.closed.length ? btNum((f.losses.length / f.closed.length) * 100, 1) + "%" : "–", ""],
     ["Risk per trade (avg loss / capital)", f.losses.length ? btNum(Math.abs(f.gl / f.losses.length / f.cap) * 100, 2) + "%" : "–", ""],
-  ]);
+  ]) + btSplitHtml();
   if (BT_TAB === "trades") {
     const all = BTR.trades || [], lim = 300;
     body = `<table class="st-tbl"><thead><tr><th>Side</th><th>Entry</th><th>Exit</th><th>Qty</th><th>PnL</th><th>Comm</th><th>Held</th></tr></thead><tbody>`
@@ -1392,7 +1422,16 @@ function labBodyHtml() {
 }
 // The grid is a bounded search, not a parameter space: say how many runs it was, over which axes, and whether the
 // winner looks like a spike. The wording matters — "best of these N" is a fact, "optimal" is a claim.
-function labFootHtml(run) {
+// A winner means little on its own: where does the whole grid sit (median), and how many cells make money? One lucky
+// corner of a 5×5 grid should not pass for a robust parameter region.
+function labGridStats(rows, key) {
+  const m = LAB_METRICS[key];
+  const vals = (rows || []).filter((r) => r.ok).map((r) => m.get(r)).filter((v) => v != null && isFinite(v));
+  if (!vals.length) return null;
+  const sorted = vals.slice().sort((a, b) => a - b);
+  return { n: vals.length, median: sorted[Math.floor(sorted.length / 2)],
+           profitable: vals.filter((v) => m.dir * v > 0).length };
+}function labFootHtml(run) {
   const m = LAB_METRICS[LAB.metric];
   const nb = labNeighbourCheck(run.rows, run.axes, LAB.metric);
   const axes = (run.axes || []).map((a) => a.name).join(" × ") || "no axes";
@@ -1400,8 +1439,11 @@ function labFootHtml(run) {
   const spike = nb && nb.isolated
     ? `<div class="st-note soft">Top-1 looks like a spike: its neighbours are ${Math.round(nb.relDrop * 100)}% worse (median). Re-check the neighbourhood before treating it as a plateau.</div>`
     : "";
+  const gs = labGridStats(run.rows, LAB.metric);
+  const money = LAB.metric === "net" || LAB.metric === "netPct";
+  const grid = gs ? ` · median ${m.fmt(gs.median)}` + (money ? ` · ${btInt(gs.profitable)}/${btInt(gs.n)} runs profitable` : "") : "";
   return `<div class="st-more">${btInt(run.rows.length)} runs, ${btInt((run.ms || 0) / 1000)} s total · bounded search over ${esc(axes)} (${esc(m.label)}), not a global optimum · assumptions: ${BT.override ? "from the Tester panel" : "from the script's strategy()"} · ${esc(run.srcName || "")}`
-    + (top ? `<br>${esc(top)}` : "") + `</div>` + spike;
+    + (grid ? `<br>${esc(grid.replace(/^ · /, ""))}` : "") + (top ? `<br>${esc(top)}` : "") + `</div>` + spike;
 }
 function labValuesText(v) {
   return Object.keys(v || {}).map((k) => `${k}=${labAxis(v[k])}`).join(" ");
