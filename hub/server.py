@@ -1617,6 +1617,12 @@ async def main():
         threading.Thread(target=binance_loop, daemon=True).start()
     threading.Thread(target=feeds.symbols_loop, daemon=True).start()   # chart-source plugins
     bars_store.start()                                   # data/bars.db: local deep-history accumulation
+    # A-share H4 is resampled from H1 (hub/feeds/sina_cn.py). The bucket rule changed on 2026-12-08: the UTC grid
+    # produced two candles a day stamped 08:00 and 12:00 Beijing time, the session rule produces one stamped 09:30.
+    # The rows written by the old rule cannot stay in the same key, so drop that derived key once.
+    if bars_store.purge_derived("sina_cn", "H4", 2):
+        print("bars_store: dropped the A-share H4 rows written by the old UTC-grid rule (they are re-fetched from the feed)",
+              flush=True)
     feedlog.RECORDER = bars_store.record_stream           # every bar a chart receives is kept on disk
     feedlog.start(FEED_HEALTH, ARM_PORT if REMOTE_ON else None, feed_status)
     if PRIV and hasattr(PRIV, "start"):

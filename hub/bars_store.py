@@ -40,6 +40,10 @@ CREATE TABLE IF NOT EXISTS bars (
     open   REAL, high REAL, low REAL, close REAL, volume REAL,
     PRIMARY KEY (source, symbol, tf, time)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT
+);
 """
 
 _UPSERT = ("INSERT INTO bars(source,symbol,tf,time,open,high,low,close,volume) "
@@ -227,6 +231,34 @@ def _maybe_prune():
                 print(f"bars_store: pruned {cut} old rows", flush=True)
     except Exception as e:
         print(f"bars_store: prune failed: {e.__class__.__name__}: {e}", flush=True)
+
+
+# ---------------------------------------------------------------- derived-key versions
+def purge_derived(source, tf, version):
+    """Drop the rows of a DERIVED key when the rule that produced them changed.
+
+    Some keys are not downloaded but computed from another series (an A-share H4 candle is resampled from H1).
+    When the rule changes, the rows already on disk are wrong in a way no later write can repair: the old
+    08:00/12:00 candles and the new 09:30 candle would sit in the same key and the chart would show both.
+    So the key remembers which rule version wrote it, and a newer version deletes the key once. Returns True
+    when it purged, so the caller can say so in the log. Raw (downloaded) keys are never passed here.
+    """
+    key = f"derived:{source}:{tf}"
+    with _lock:
+        c = _write_conn()
+        try:
+            row = c.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+            if row and str(row[0]) == str(version):
+                return False
+            cur = c.execute("DELETE FROM bars WHERE source=? AND tf=?", (source, tf))
+            c.execute("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                      (key, str(version)))
+            c.commit()
+            return bool(cur.rowcount)
+        except Exception as e:
+            c.rollback()
+            print(f"bars_store: purge_derived failed ({e.__class__.__name__}: {e})", flush=True)
+            return False
 
 
 # ---------------------------------------------------------------- read API

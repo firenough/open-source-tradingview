@@ -14,7 +14,7 @@ import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
-from .base import bar, resample
+from .base import bar, resample, A_SHARE_SESSION
 
 MANIFEST = {
     "id": "sina_cn",
@@ -146,7 +146,10 @@ def history(symbol, tf, limit=1000, to_ms=None):
     code = symbol[6:] if symbol.startswith("SINAC_") else symbol
     if tf == "H4":                              # no native 4h: resample 60m (oldest first)
         hourly = _parse(_get(code, 60, MAX_LEN))
-        return _finish(resample(hourly, "H1", "H4"), limit, to_ms)
+        # An A-share day is four trading hours (09:30-11:30 + 13:00-15:00), so the H4 candle IS the day. On the
+        # UTC grid it used to come out as two candles stamped 08:00 and 12:00 Beijing time, neither of which is a
+        # time this market trades. See hub/feeds/base.py session_table.
+        return _finish(resample(hourly, "H1", "H4", session=A_SHARE_SESSION), limit, to_ms)
     if tf not in TF_SCALE:
         raise ValueError(f"Sina CN: unsupported timeframe {tf}")
     rows = _get(code, TF_SCALE[tf], min(int(limit), MAX_LEN))
