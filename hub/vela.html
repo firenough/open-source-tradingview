@@ -50,6 +50,7 @@
 <script src="color-hex-input.js"></script>
 <script src="theme.js"></script>
 <script src="lab.js"></script>
+<script src="volume_basis.js"></script>
 <script src="orderflow_delta.js"></script>
 <script src="orderflow_profile.js"></script>
 <script src="orderflow_charttypes.js"></script>
@@ -60,6 +61,47 @@
 <script src="orderflow_autofit.js"></script>
 <script>
 let lastBars = [];
+// ---- Volume basis (建议 8, 2026-12-08) ----
+// The same histogram means three different things depending on the feed (MT5 tick counts, Deriv nothing at all,
+// Binance/A-shares real volume). volume_basis.js resolves which one this symbol has; the shell shows it as a badge
+// in the status bar, and a feed with NO volume must not keep a row of zero bars on the chart.
+// The badge is repainted by volume_basis.js only when the answer changes; the checks below are one-shot timers
+// (Vela mounts its volume indicator together with the data, so a single check right after the load is too early).
+let volInfo = null, droppedVolume = null;
+function nativeVolumeHandles(c) {
+  if (!c || !c.chart) return [];
+  try {
+    const list = c.chart.nativeHandles ? c.chart.nativeHandles() : (c.chart.indicators() || []);
+    return list.filter((h) => h && h.nativeType === "volume");
+  } catch (_) { return []; }
+}
+function dropNativeVolume() {
+  cellsList().forEach((c) => nativeVolumeHandles(c).forEach((h) => {
+    // Remember what the person had set (colours, opacity) so switching back to a feed WITH volume restores
+    // their indicator, not a default one.
+    try { droppedVolume = { inputs: h.inputValues ? h.inputValues() : null }; } catch (_) {}
+    try { h.remove(); } catch (_) {}
+  }));
+}
+function restoreNativeVolume() {
+  // Only what WE took off, and never a second copy when one is already on the chart.
+  if (!droppedVolume || cellsList().some((c) => nativeVolumeHandles(c).length)) return;
+  const saved = droppedVolume; droppedVolume = null;
+  cellsList().forEach((c) => {
+    if (!c || !c.chart) return;
+    try { c.chart.addNativeIndicator("volume", saved.inputs ? { inputs: saved.inputs } : undefined); } catch (_) {}
+  });
+}
+function syncVolume() {
+  try {
+    const m = (ws && ws.chart && ws.chart.market) || {};
+    const sym = bareSym(m.symbol || window.LabDefaultSymbol);
+    volInfo = TradeXVolumeBasis.report(sym, seriesBars(), srcOf(sym));
+    if (!TradeXVolumeBasis.shouldDraw(volInfo)) dropNativeVolume(); else restoreNativeVolume();
+  } catch (e) { console.warn("volume basis", e); }
+}
+function scheduleVolumeSync() { [300, 1200, 3000].forEach((ms) => setTimeout(syncVolume, ms)); }
+
 // ---- Bar Replay (2026-12-05) ----
 // Vela already owns a reveal queue (chart.replay: start/step/play/pause/stop). The panel drives that queue instead
 // of re-running scripts on hand-cut arrays: every revealed bar makes the indicators on the chart run again on the
@@ -137,7 +179,7 @@ const provider = {
     // A request WITH a `from` is either "load older history" or the replay restore's catch-up fetch (Vela asks for
     // `from = last bar` with no `to` after Stop); those return a tail, and taking them as the whole series left the
     // page reporting 2 bars after a replay (2026-12-05).
-    if (!range.to && !range.from && !isCmp) { lastBars = out; setTimeout(applyTheme, 400); }  // the volume indicator mounts with the data: colour it then
+    if (!range.to && !range.from && !isCmp) { lastBars = out; setTimeout(applyTheme, 400); scheduleVolumeSync(); }  // the volume indicator mounts with the data: colour it then
     return out;
   },
   subscribe(ticker, timeframe, onBar) {
@@ -329,7 +371,11 @@ function build(layout) {
     }
   }); } catch (_) {}
   try { ws.chart.on("indicator:removed", (ev) => { if (ev && ev.id && window.pineHandles) delete window.pineHandles[ev.id]; if (LabEmbedded && ev && ev.id) window.parent.postMessage({ evt: "ind:removed", id: ev.id }, location.origin); }); } catch (_) {}
+  // A volume indicator that mounts AFTER our one-shot checks (Vela mounts it with the data, and a layout rebuild
+  // mounts it again) must not survive on a feed that has no volume: drop it the moment it announces itself.
+  try { ws.chart.on("indicator:added", () => setTimeout(syncVolume, 0)); } catch (_) {}
   ws.chart.on("market:changed", ({ symbol, timeframe }) => LabNotify(String(symbol || "").replace(/^lab:/, ""), LabTF.fromAny(timeframe || "1")));
+  scheduleVolumeSync();   // a market switch inside Vela: the new feed's basis has to be read again
   // TradeX layouts (2026-11-23): drawings belong to a SYMBOL (TradingView rule), every change wakes the hub's autosave.
   hookCells();
   try { ws.on("cell:created", () => setTimeout(hookCells, 0)); } catch (_) {}
@@ -357,6 +403,8 @@ function hookCells() {
     if (!c || !c.chart || hookedCharts.has(c.chart)) return;
     hookedCharts.add(c.chart); cellSym.set(c.chart, cellSymbol(c.chart));
     try { c.chart.on("market:changed", ({ symbol }) => swapDrawings(c.chart, bareSym(symbol))); } catch (_) {}
+    // Same guard as the active chart, for every cell of a 2/4/8-chart layout.
+    try { c.chart.on("indicator:added", () => setTimeout(syncVolume, 0)); } catch (_) {}
     // A right mouse-down clears the selection for a moment before the menu opens: keep the last line for 2 s.
     try { c.chart.on("drawing:selected", (ev) => { if (selDrawing) lastSel = { ...selDrawing, at: Date.now() }; selDrawing = ev && ev.id ? { chart: c.chart, id: ev.id } : null; alertChip(); }); } catch (_) {}
   });
@@ -612,6 +660,14 @@ window.labChart = {
   natives: async () => (await ws.chart.availableNativeIndicators()).map((n) => ({ type: n.type, title: n.title, supported: n.supported, present: n.present, multi: !!n.multiInstance, beta: !!n.beta })),
   addNative: (type, inputs) => {
     try {
+      // A feed with no volume (Deriv, Bybit mark/index) would draw a row of zero bars: refuse instead of adding it.
+      // Re-read the basis first: the cached one can still belong to the previous symbol.
+      if (type === "volume") {
+        syncVolume();
+        if (volInfo && !TradeXVolumeBasis.shouldDraw(volInfo)) {
+          return { ok: false, error: `${volInfo.ticker || "该品种"}：无成交量数据（${volInfo.why}），不添加成交量指标` };
+        }
+      }
       const h = ws.chart.addNativeIndicator(type, inputs ? { inputs } : undefined);
       if (!h || !h.id) return { ok: false, error: "not available on this chart" };
       (window.pineHandles = window.pineHandles || {})[h.id] = h; return { ok: true, id: h.id, title: h.title };

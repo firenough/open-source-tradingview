@@ -30,6 +30,7 @@
 <script src="vendor/lightweight-charts-drawing.umd.js"></script>
 <script src="theme.js"></script>
 <script src="lab.js"></script>
+<script src="volume_basis.js"></script>
 <script>
 const LC = LightweightCharts, LD = LightweightChartsDrawing;
 const host = document.getElementById("chart");
@@ -46,6 +47,19 @@ const chart = LC.createChart(host, {
 });
 
 let sym = LabDefaultSymbol, tf = LabDefaultTF, style = "candles", bars = [], stop = null, loadingOlder = false;
+// Volume basis (建议 8): a feed with no volume must not get a histogram of zero bars, and the checkbox has to say why.
+let volInfo = null, volBoxState = null;
+function syncVolume() {
+  volInfo = TradeXVolumeBasis.report(sym, bars, srcOf(sym));   // repaints the badge only when the basis changes
+  const draw = TradeXVolumeBasis.shouldDraw(volInfo);
+  if (draw !== volBoxState) {   // the checkbox is touched once per change, not once per repaint
+    volBoxState = draw;
+    const box = document.getElementById("vol");
+    box.disabled = !draw;
+    box.title = draw ? "" : `无成交量数据：${volInfo.why}`;
+  }
+  return draw;
+}
 let price, volS, rsiS, emaS = [], drawings;
 
 function makePrice() {
@@ -92,7 +106,7 @@ function paintAll() {
   if (volS) { chart.removeSeries(volS); volS = null; }
   if (rsiS) { chart.removeSeries(rsiS); rsiS = null; }
   let pane = 1;
-  if (document.getElementById("vol").checked) {
+  if (document.getElementById("vol").checked && syncVolume()) {
     volS = chart.addSeries(LC.HistogramSeries, { priceFormat: { type: "volume" } }, pane++);
     volS.setData(bars.map((b) => ({ time: b.time, value: b.volume, color: b.close >= b.open ? HubTheme.upVol : HubTheme.downVol })));
   }

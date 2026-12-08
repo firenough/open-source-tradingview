@@ -21,6 +21,7 @@
 <script src="vendor/klinecharts-pro.umd.js"></script>
 <script src="theme.js"></script>
 <script src="lab.js"></script>
+<script src="volume_basis.js"></script>
 <script>
 const SYMBOLS = LabSymbols.map((s) => ({ ticker: s.ticker, name: s.name, shortName: s.ticker, exchange: s.source === "arm" ? "Remote MT5" : s.source === "bybit" ? "BYBIT" : s.source === "mt5" ? "MT5" : s.source === "deriv" ? "DERIV" : "BINANCE",
   pricePrecision: s.digits != null ? s.digits : (["XRPUSD", "DOGEUSD", "ADAUSD"].includes(s.ticker) ? 4 : 2), volumePrecision: 2 }));
@@ -34,6 +35,27 @@ const tfOf = (p) => LabTF.fromAny(p.multiplier + ({ minute: "m", hour: "h", day:
 const toK = (b) => ({ timestamp: b.time * 1000, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume });
 let stop = null, lastBars = [], lastTicker = null;
 
+// Volume basis (建议 8): KLineChart Pro builds its VOL pane from a constructor option and keeps its own ledger, so
+// the pane is added / removed on the underlying chart instead of rebuilding the instance (a rebuild would drop the
+// drawings). `pro._chartApi` is that chart (it is what addCodeTrendline draws on).
+let volDraw = null;
+function setVolPane(on) {
+  const api = pro && pro._chartApi;
+  if (!api || !api.getAllDrawPanes || !api.getIndicatorByPaneId) return false;
+  try {
+    const pane = (api.getAllDrawPanes() || []).find((p) => { try { return !!api.getIndicatorByPaneId(p.getId(), "VOL"); } catch (_) { return false; } });
+    if (on && !pane) api.createIndicator("VOL", false, { id: "vol_pane" });
+    if (!on && pane) api.removeIndicator(pane.getId(), "VOL");
+    return true;
+  } catch (e) { console.warn("volume pane", e); return false; }
+}
+function syncVolume(ticker, bars) {
+  const info = TradeXVolumeBasis.report(ticker, bars, srcOf(ticker));   // repaints the badge only when the basis changes
+  const draw = TradeXVolumeBasis.shouldDraw(info);
+  if (draw !== volDraw) { volDraw = draw; setVolPane(draw); }
+  return info;
+}
+
 const datafeed = {
   async searchSymbols(q) { q = (q || "").toUpperCase(); return SYMBOLS.filter((s) => s.ticker.includes(q)); },
   async getHistoryKLineData(symbol, period, from, to) {
@@ -42,6 +64,7 @@ const datafeed = {
     // pages back from the oldest candle it gets, so older candles are fine (2026-11-15, Deriv gold showed a blank chart).
     const out = bars.filter((b) => b.time * 1000 <= to).map(toK);
     if (symbol.ticker !== lastTicker || !lastBars.length || out.length && out[out.length - 1].timestamp >= lastBars[lastBars.length - 1].timestamp) { lastBars = out; lastTicker = symbol.ticker; }
+    syncVolume(symbol.ticker, bars);
     return out;
   },
   subscribe(symbol, period, cb) {
