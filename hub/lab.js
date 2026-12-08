@@ -35,7 +35,7 @@ window.LabFeed = (() => {
   // 2026-11-24: the data port comes from the server (/api/symbols ws_port), so a second copy on other ports
   // (the merged / installed TradeX) never talks to this one.
   const wsUrl = () => `ws://${location.hostname || "localhost"}:${window.LabWSPort || 8765}`;
-  const stats = { updates: 0, delays: [], exch: [], srcLag: [], lastAt: 0, firstBarAt: 0, errors: [], status: "" };
+  const stats = { updates: 0, delays: [], exch: [], srcLag: [], lastAt: 0, firstBarAt: 0, errors: [], status: "", reconnects: 0, connected: false };
   window.labStats = stats;
 
   async function history(symbol, tf, toMs, limit = 1000, source) {
@@ -52,27 +52,59 @@ window.LabFeed = (() => {
   }
 
   // Live candle updates. onBar(bar) gets {time(sec),open,high,low,close,volume}.
+  // A dropped socket is retried with a capped backoff: the server restarting (a code edit, a crash, a laptop
+  // waking up) used to freeze the chart until the page was reloaded by hand, which looks exactly like a dead market.
+  // The server answers a new connection with the full history first and then continues streaming, so reconnecting is
+  // all that is needed; `stats.reconnects` counts the recoveries and the status line says when the next try is due.
   function live(symbol, tf, onBar, source) {
     source = source || window.srcOf(symbol);
-    const ws = new WebSocket(wsUrl());
-    ws.onopen = () => ws.send(JSON.stringify({ source, symbol, tf }));
-    ws.onmessage = (e) => {
-      const m = JSON.parse(e.data);
-      if (m.type === "error") { stats.errors.push(m.msg); hud(`Feed error: ${m.msg}`); return; }
-      if (m.type === "status") { stats.status = m.msg; return; }
-      if (m.lag_ms != null) { stats.srcLag.push(m.lag_ms); if (stats.srcLag.length > 500) stats.srcLag.shift(); }
-      if (m.type !== "bar") return;
-      stats.status = "";  // data flows again: drop any old reconnect message
-      const now = Date.now();
-      stats.updates++; stats.lastAt = now;
-      if (!stats.firstBarAt) stats.firstBarAt = now;
-      stats.delays.push(now - m.sent);
-      if (m.trade_ms) stats.exch.push(now - m.trade_ms);
-      if (stats.delays.length > 500) { stats.delays.shift(); stats.exch.shift(); }
-      onBar(m.bar);
+    let sock = null, closed = false, attempt = 0, timer = null;
+
+    const open = () => {
+      if (closed) return;
+      sock = new WebSocket(wsUrl());
+      sock.onopen = () => {
+        attempt = 0;
+        stats.connected = true;
+        stats.status = "";   // a live socket is not an outage any more
+        if (stats.reconnects) hud("Feed back online");
+        sock.send(JSON.stringify({ source, symbol, tf }));
+      };
+      sock.onmessage = (e) => {
+        let m;
+        try { m = JSON.parse(e.data); } catch (_) { return; }
+        if (m.type === "error") { stats.errors.push(m.msg); hud(`Feed error: ${m.msg}`); return; }
+        if (m.type === "status") { stats.status = m.msg; return; }
+        if (m.lag_ms != null) { stats.srcLag.push(m.lag_ms); if (stats.srcLag.length > 500) stats.srcLag.shift(); }
+        if (m.type !== "bar") return;
+        stats.status = "";  // data flows again: drop any old reconnect message
+        const now = Date.now();
+        stats.updates++; stats.lastAt = now;
+        if (!stats.firstBarAt) stats.firstBarAt = now;
+        stats.delays.push(now - m.sent);
+        if (m.trade_ms) stats.exch.push(now - m.trade_ms);
+        if (stats.delays.length > 500) { stats.delays.shift(); stats.exch.shift(); }
+        onBar(m.bar);
+      };
+      sock.onerror = () => hud("Feed offline: reconnecting...");
+      sock.onclose = () => {
+        if (closed) return;
+        stats.connected = false;
+        attempt += 1;
+        stats.reconnects += 1;
+        const wait = window.labBackoff(attempt);
+        stats.status = `feed offline, retry in ${Math.round(wait / 1000)} s`;
+        timer = setTimeout(open, wait);
+      };
     };
-    ws.onerror = () => hud("Feed offline: start server.py");
-    return () => { try { ws.close(); } catch (_) {} };
+    open();
+    // Diagnostics and tests: drop the data socket on purpose to watch the retry loop (nothing else changes).
+    window.labDropFeed = () => { try { sock && sock.close(); } catch (_) {} };
+    return () => {
+      closed = true;
+      if (timer) clearTimeout(timer);
+      try { sock && sock.close(); } catch (_) {}
+    };
   }
 
   const med = (a) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
@@ -191,6 +223,9 @@ window.addEventListener("message", (e) => {
   if (e.data.cmd === "replay:unload") answer(labChart.replayUnload ? labChart.replayUnload() : { ok: true });
   if (e.data.cmd === "theme") { if (window.HubThemeApply) HubThemeApply(); if (labChart.applyTheme) labChart.applyTheme(); }
 });
+
+// Retry delay for a dropped data socket: 0.5 s, 1, 2, 4, 8, 16, then every 30 s. Pure, so it is unit-tested.
+window.labBackoff = (n) => Math.min(30000, 500 * Math.pow(2, Math.max(0, (Number(n) || 1) - 1)));
 
 // Timeframe helpers shared by the pages.
 window.LabTF = {
