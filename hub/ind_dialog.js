@@ -5,9 +5,9 @@
 // address). Where no such route answers, those sections simply stay hidden. Your own Pine (v1-v6): the Pine Editor.
 const SECTIONS = [
   ["PERSONAL", [["fav", "Favorites"], ["mine", "My scripts"], ["chart", "On chart"]]],
-  ["BUILT-IN", [["lib", "TradeX library"], ["vela", "Vela native"]]],
+  ["BUILT-IN", [["lib", "TradeH library"], ["vela", "Vela native"]]],
 ];
-let dlg = { sec: "lib", chip: "1", q: "", search: null, rowMsg: {}, moved: false };
+let dlg = { sec: "lib", chip: "1", q: "", search: null, rowMsg: {}, moved: false, mineQ: "" };
 // TradingView lists: shown only when /api/tv answers (checked once per dialog open until it works).
 let TV = false, tvBusy = null;
 function tvProbe() {
@@ -108,7 +108,7 @@ function openIndDlg() {
     d.innerHTML = `<div class="dlg" role="dialog" aria-label="Indicators, metrics, and strategies">
       <div class="dlg-h"><span>Indicators, metrics, and strategies</span><button class="dlg-x" title="Close">&times;</button></div>
       <div class="dlg-s"><input placeholder="Search" spellcheck="false" autocomplete="off"></div>
-      <div class="dlg-b"><nav class="dlg-nav"></nav><div class="dlg-main"><div class="dlg-chips"></div><div class="dlg-list"></div></div></div></div>`;
+      <div class="dlg-b"><nav class="dlg-nav"></nav><div class="dlg-main"><div class="dlg-s2" hidden><input placeholder="Filter your scripts" spellcheck="false" autocomplete="off"></div><div class="dlg-chips"></div><div class="dlg-list"></div></div></div></div>`;
     document.body.appendChild(d);
     d.onclick = (e) => { if (e.target === d) closeIndDlg(); };
     d.querySelector(".dlg-x").onclick = closeIndDlg;
@@ -116,9 +116,14 @@ function openIndDlg() {
     const inp = d.querySelector(".dlg-s input");
     inp.oninput = () => { dlg.q = inp.value.trim(); startSearch(dlg.q); };
     inp.onkeydown = (e) => { if (e.key === "Enter" && dlg.q) startSearch(dlg.q, true); if (e.key === "Escape") closeIndDlg(); };
+    // Personal has its own filter: the top box searches everything (and switches section), this one only narrows
+    // the folder, which is what you want once there are more than a handful of scripts.
+    const mf = d.querySelector(".dlg-s2 input");
+    mf.oninput = () => { dlg.mineQ = mf.value.trim(); renderIndList(); };
+    mf.onkeydown = (e) => { if (e.key === "Escape") { mf.value = ""; dlg.mineQ = ""; renderIndList(); } };
   }
   d.hidden = false; dlgPlace(d.querySelector(".dlg")); renderIndDialog(); setTimeout(() => d.querySelector(".dlg-s input").focus(), 0);
-  if (!TV) tvProbe().then((ok) => { if (ok && !$("indDlg").hidden) { $("indDlg").querySelector(".dlg-s input").placeholder = "Search everything: TradingView, TradeX, Vela, your scripts (or paste a TradingView link)"; renderIndDialog(); } });
+  if (!TV) tvProbe().then((ok) => { if (ok && !$("indDlg").hidden) { $("indDlg").querySelector(".dlg-s input").placeholder = "Search everything: TradingView, TradeH, Vela, your scripts (or paste a TradingView link)"; renderIndDialog(); } });
 }
 function closeIndDlg() { const d = $("indDlg"); if (d) d.hidden = true; }
 
@@ -129,12 +134,20 @@ function renderIndDialog() {
     items.forEach(([id, label]) => {
       const b = document.createElement("button"); b.className = "dlg-ni" + (dlg.sec === id && !dlg.search ? " on" : "");
       b.textContent = label + (id === "chart" ? ` (${INDS.length})` : id === "fav" && FAVS.length ? ` (${FAVS.length})` : id === "mine" && MINE.length ? ` (${MINE.length})` : "");
-      b.onclick = () => { dlg.sec = id; dlg.moved = true; dlg.search = null; dlg.q = ""; $("indDlg").querySelector(".dlg-s input").value = ""; renderIndDialog(); };
+      b.onclick = () => { dlg.sec = id; dlg.moved = true; dlg.search = null; dlg.q = ""; dlg.mineQ = "";
+        const s = $("indDlg").querySelector(".dlg-s input"); if (s) s.value = ""; renderIndDialog(); };
       nav.appendChild(b);
     });
   });
   const pe = document.createElement("button"); pe.className = "dlg-ni dlg-pine"; pe.textContent = "Open Pine Editor";
   pe.onclick = () => { closeIndDlg(); openPanelByName("pine"); }; nav.appendChild(pe);
+  const s2 = $("indDlg").querySelector(".dlg-s2");
+  if (s2) {
+    const on = dlg.sec === "mine" && !dlg.search;
+    s2.hidden = !on;
+    const i = s2.querySelector("input");
+    if (!on) { dlg.mineQ = ""; i.value = ""; } else if (i.value !== dlg.mineQ) i.value = dlg.mineQ;
+  }
   renderIndList();
 }
 
@@ -194,12 +207,25 @@ async function remoteSearch(q) {
   renderIndList();
 }
 function localPool() {
-  const out = MINE.map((m) => ({ src: "mine", id: "mine:" + m.id, mineId: m.id, name: m.name, sub: "your Pine" + (m.pine ? " v" + m.pine : ""), author: "you", open: true, kind: "indicator", tag: "My script" }));
-  (window.TX_PINE_LIB || []).forEach((x) => out.push({ src: "lib", id: "lib:" + x.id, libId: x.id, name: x.name, sub: x.sub, author: "TradeX", open: true, kind: "indicator", tag: "TradeX" }));
+  const out = MINE.map((m) => ({ src: "mine", id: "mine:" + m.id, mineId: m.id, name: m.name, kw: m.id,
+    sub: "your Pine" + (m.pine ? " v" + m.pine : ""), author: "you", open: true, kind: "indicator", tag: "My script" }));
+  (window.TX_PINE_LIB || []).forEach((x) => out.push({ src: "lib", id: "lib:" + x.id, libId: x.id, name: x.name, sub: x.sub, author: "TradeH", open: true, kind: "indicator", tag: "TradeH" }));
   for (const k of ["tv:1", "vela:1"].concat(Object.keys(CAT))) (CAT[k] || []).forEach((r) => out.push(Object.assign({ tag: r.src === "vela" ? "Vela" : undefined, author: r.src === "vela" ? "Vela" : undefined }, r)));
   return out;
 }
 const fmtK = (n) => !n ? "" : n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e3 ? (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K" : String(n);
+// "2 h ago": a script's mtime is the only provenance there is, and it tells you whether VSCode's save has landed here.
+const agoText = (ms) => {
+  const s = (Date.now() - ms) / 1000; if (!ms || s < 0) return "just now";
+  if (s < 90) return "just now"; if (s < 3600) return Math.round(s / 60) + " min ago";
+  if (s < 86400) return Math.round(s / 3600) + " h ago";
+  return Math.round(s / 86400) < 30 ? Math.round(s / 86400) + " d ago" : new Date(ms).toLocaleDateString();
+};
+// My scripts header: the folder these rows actually are, and a button to read it again after an outside edit.
+function ownFolderBar() {
+  const dir = (window.OwnScripts && OwnScripts.dir) || "scripts folder (not reachable)";
+  return `<div class="dlg-mine" title="${esc(dir)}"><span class="p">${esc(dir)}</span><button title="Read the folder again">⟳</button></div>`;
+}
 
 // ---- right side: chips + list ----
 const isFav = (r) => FAVS.some((f) => f.id === r.id);
@@ -218,22 +244,42 @@ async function renderIndList() {
   let rows;
   if (sec === "search") {
     const link = /tradingview\.com\/script\//i.test(dlg.search.q), words = dlg.search.q.toLowerCase().split(/\s+/).filter(Boolean), seen = new Set();
-    const hit = (r) => words.every((w) => (r.name + " " + (r.sub || "") + " " + (r.author || "")).toLowerCase().includes(w));
+    const hit = (r) => words.every((w) => (r.name + " " + (r.sub || "") + " " + (r.author || "") + " " + (r.kw || "")).toLowerCase().includes(w));
     rows = [];
     if (!link) for (const r of localPool()) if (!seen.has(r.id) && hit(r)) { seen.add(r.id); rows.push(r); }
     for (const r of (dlg.search.rows || []).slice().sort((a, b) => (b.likes || 0) - (a.likes || 0))) if (!seen.has(r.id)) { seen.add(r.id); rows.push(r); }
   }
   else if (sec === "fav") rows = FAVS;
-  else if (sec === "mine") rows = MINE.map((m) => ({ src: "mine", id: "mine:" + m.id, mineId: m.id, name: m.name, sub: "your Pine" + (m.pine ? " v" + m.pine : ""), open: true, kind: "indicator" }));
+  else if (sec === "mine") {
+    // The rows come from the folder on the server; refresh on every visit, and every 10 s while this tab is open,
+    // so an edit made in VSCode shows up without a reload. load() repaints only when something actually changed.
+    if (window.OwnScripts) {
+      OwnScripts.load();
+      if (!dlg.mineTimer) dlg.mineTimer = setInterval(() => {
+        const D2 = $("indDlg");
+        if (D2 && !D2.hidden && dlg.sec === "mine" && !dlg.search && window.OwnScripts) OwnScripts.load();
+      }, 10000);
+    }
+    rows = MINE.map((m) => ({ src: "mine", id: "mine:" + m.id, mineId: m.id, name: m.name, group: m.group || "",
+      sub: "you" + (m.pine ? " · v" + m.pine : "") + (m.mtime ? " · " + agoText(m.mtime) : ""), open: true, kind: "indicator" }));
+  }
   else { L.innerHTML = '<div class="dlg-empty">Loading...</div>'; rows = await loadCat(sec, sec === "vela" ? "1" : dlg.chip); if ((dlg.search ? "search" : dlg.sec) !== sec) return; }
   if (rows.err) { L.innerHTML = `<div class="dlg-empty">${esc(rows.err)}</div>`; return; }
   if (sec === "tv") rows = rows.filter((r) => (dlg.chip === "2") === (r.kind === "strategy"));
   if (dlg.q && sec !== "search") { const q = dlg.q.toLowerCase(); rows = rows.filter((r) => (r.name + " " + (r.sub || "")).toLowerCase().includes(q)); }
-  L.innerHTML = `<div class="dlg-colh"><span>SCRIPT NAME</span><span>AUTHOR</span><span>BOOSTS</span></div>`;
+  if (sec === "mine" && dlg.mineQ) { const q = dlg.mineQ.toLowerCase(); rows = rows.filter((r) => (r.name + " " + (r.group || "")).toLowerCase().includes(q)); }
+  L.innerHTML = (sec === "mine" ? ownFolderBar() : "") + `<div class="dlg-colh"><span>SCRIPT NAME</span><span>AUTHOR</span><span>BOOSTS</span></div>`;
+  if (sec === "mine") { const b = L.querySelector(".dlg-mine button"); if (b) b.onclick = (e) => { e.stopPropagation(); OwnScripts.load(); }; }
   if (sec === "search" && !dlg.search.rows) L.insertAdjacentHTML("beforeend", `<div class="dlg-empty">Searching TradingView too...</div>`);
   else if (sec === "search" && dlg.search.err) L.insertAdjacentHTML("beforeend", `<div class="dlg-empty">TradingView search: ${esc(dlg.search.err)}</div>`);
-  if (!rows.length && !(sec === "search" && !dlg.search.rows)) L.insertAdjacentHTML("beforeend", `<div class="dlg-empty">${sec === "fav" ? "No favourites yet. Star any script to keep it here." : sec === "mine" ? "No scripts yet. Write or import one in the Pine Editor." : dlg.q ? `Nothing here matches "${esc(dlg.q)}".` : "Nothing in this list."}</div>`);
+  if (!rows.length && !(sec === "search" && !dlg.search.rows)) L.insertAdjacentHTML("beforeend", `<div class="dlg-empty">${sec === "fav" ? "No favourites yet. Star any script to keep it here." : sec === "mine" ? (dlg.mineQ ? `No script matches "${esc(dlg.mineQ)}".` : "No scripts yet. Write or import one in the Pine Editor.") : dlg.q ? `Nothing here matches "${esc(dlg.q)}".` : "Nothing in this list."}</div>`);
+  let grp = null;
+  const grouped = sec === "mine" && new Set(rows.map((r) => r.group || "")).size > 1;   // headings only when there are groups
   rows.forEach((r) => {
+    if (grouped && r.group !== grp) {          // a sub-folder of my-pine is a group heading
+      grp = r.group;
+      L.insertAdjacentHTML("beforeend", `<div class="dlg-grp${grp === "" ? " first" : ""}">${esc(grp || "my-pine")}</div>`);
+    }
     const row = document.createElement("div"); row.className = "dlg-row" + (r.open === false ? " locked" : ""); const msg = dlg.rowMsg[r.id];
     row.innerHTML = `<button class="star${isFav(r) ? " on" : ""}" title="Favourite"><svg width="14" height="14" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></button>
       <div class="nm">${esc(r.name)}${sec === "search" && r.tag ? `<span class="badge">${esc(r.tag)}</span>` : ""}${r.beta ? '<span class="badge">beta</span>' : ""}${r.open === false ? `<span class="badge">${r.src === "vela" ? "not for this symbol" : "protected"}</span>` : ""}</div>
@@ -259,7 +305,7 @@ async function addRow(r) {
   const stamp = indStamp();
   let ind;
   if (r.src === "vela") ind = { key: `native:${r.type}:${stamp}`, kind: "native", type: r.type, name: r.name, origin: "Vela", on: true };
-  else if (r.src === "lib") { const x = (window.TX_PINE_LIB || []).find((y) => y.id === r.libId); if (!x) return; ind = { key: `lib:${x.id}:${stamp}`, libId: x.id, name: x.name, origin: "TradeX library", source: x.source, on: true }; }
+  else if (r.src === "lib") { const x = (window.TX_PINE_LIB || []).find((y) => y.id === r.libId); if (!x) return; ind = { key: `lib:${x.id}:${stamp}`, libId: x.id, name: x.name, origin: "TradeH library", source: x.source, on: true }; }
   else if (r.src === "mine") { const m = MINE.find((x) => x.id === r.mineId); if (!m) return; ind = { key: `own:${m.id}:${stamp}`, mineId: m.id, name: m.name, origin: "own", source: m.source, on: true }; }
   else if (r.src === "tv") {
     flash("Fetching the code from TradingView...");

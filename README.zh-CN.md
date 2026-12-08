@@ -57,7 +57,7 @@ python hub/backfill.py SINAC_sz000001 D1 2015-01-01     # 日线同理
 
 Baostock 与新浪同为不复权口径（同一根 15 分钟线 OHLC/成交量完全一致），回填数据和新浪实时数据能无缝拼接。
 
-- **查看本地库现状**：`http://localhost:8770/api/klinedb`（每个品种/周期的根数与时间范围）；单键超过 30 万根会自动丢弃最老的数据
+- **查看本地库现状**：`http://127.0.0.1:8770/api/klinedb`（每个品种/周期的根数与时间范围）；单键超过 30 万根会自动丢弃最老的数据
 
 ### 6. 颜色输入与主题预设
 
@@ -176,9 +176,21 @@ Baostock 与新浪同为不复权口径（同一根 15 分钟线 OHLC/成交量�
   **bundle 本来就支持拖动**（写入 `transform: translate()`），所以这一层不要再叠加第二套拖拽，否则位移会翻倍。
 - `build/package.json`：`pinets` / `@luxalgo/vela-pinets` 依赖指向本地 fork（`file:` 协议）
 - `docs/PINE_STRATEGY_PLAN.md`：后续 Pine 诊断/测试器的规划笔记
+- **字体可以用本机装的**（`hub/theme.js` + Settings → Font，2026-12-07）：下拉里除 5 个内置设计字体外，
+  还有 `OpenMono` / `OpenMono Nerd` / `Berkeley Mono Trial` / `3270 Nerd Font Mono` 和 **Any installed font…**。
+  网页没法自己列系统字体（这是浏览器沙箱限制），所以两条路都给了：
+  ① 手输族名（**要和字体自己声明的族名一致**，不是文件名，如 `Berkeley Mono Trial`、`3270 Nerd Font Mono`，
+  Windows 在「设置 → 个性化 → 字体」里能看到）；
+  ② 点 **Detect…** 调 `queryLocalFonts()`（Chrome/Edge 专有，首次会弹一次授权），列出本机 140+ 个族名，
+  选一个即刻生效，列表缓存在 `localStorage.chartHubFontList`，下次不再问。
+  字体栈由 `HubFontCss()` 一处生成（面板预览和图表共用），族名经 `HubFontSafeName()` 过滤（去引号/逗号/花括号/分号、
+  截 60 字），防止拼进 CSS 变量时越界。等宽类本机字体默认**连数字一起换**（`--mono` 指向同一栈，ticker/OHLC 都变），
+  不想换就取消 “Use it for numbers too”。改字体只重绘、不动布局，所以是即时应用、不用刷新。
+  换机器或没装这个字体时会静默回落到 Cascadia/Consolas，不会画不出来。
+  测试：`.venv/Scripts/python.exe hub/tests/font_local.py`（19 项，含 Detect 授权、缓存、族名过滤）。
 - **只准本机页面访问**（`hub/server.py`）：两个端口只监听 `127.0.0.1`，但“只有回环”不挡浏览器——你随手开着的
   任何网页都能连 `127.0.0.1`，DNS rebinding 还能让公网域名解析到回环。所以 HTTP 在 `parse_request` 里校验
-  `Host`（`localhost` / `127.0.0.1` / `[::1]`，端口不限），WS 握手时同时校验 `Host` 和 `Origin`。
+  `Host`（`localhost` / `127.0.0.1`，端口不限；两个 socket 都只绑 IPv4，`[::1]` 与 `0.0.0.0` 到不了这里，已从白名单去掉），WS 握手时同时校验 `Host` 和 `Origin`。
   非本机页面/域名一律 403；**没有 `Origin` 的请求仍然放行**（curl、测试脚本、bridge 这类非浏览器客户端），
   Host 照样查。POST 的 Origin 白名单与 GET/WS 共用同一套判断。别的主机名要放行就设
   `HUB_ALLOWED_HOSTS`、`HUB_ALLOWED_ORIGINS`（逗号分隔）。被拒的 POST 会先把请求体读完再回 403——
@@ -190,11 +202,42 @@ Baostock 与新浪同为不复权口径（同一根 15 分钟线 OHLC/成交量�
   `git clean -xdf` 会连被忽略的文件一起删——`data/`、`hub/user_data/` 里的东西一删就是几个月攒下来的历史。
   `bars_store` / `layouts_store` / `hub/feeds` 都只认这一个变量，所以搬家不用改代码，删掉代码目录重克隆也不丢数据。
   `.env` 仍留在代码目录里（被 `.gitignore` 忽略、不进版本库，里面可能有密钥），是唯一需要自己另存一份的东西。
+  每次写 `layouts.json` 之前会把上一版留成 `layouts.json.bak`（一次退回；页面的 autosave 把它存空了也还能捞回来）。
 - **两个小脚本**：`scripts/dev_restart.cmd` 改完 `hub/server.py` 后一键重启（按端口找 PID → kill → 等 2 秒让
   SQLite 收 WAL → 重新起；页面不用管，自己重连）。`scripts/dev_sandbox.cmd` 起第二份实例跑实验：
   8870/8865 + `runtime-data-sandbox`，跟真盘（8770 + `runtime-data`）各自一套数据和日志，互不污染；
   新东西改好了再 `dev_restart` 嫁回真盘。页面上的 WS 端口是从 `/api/symbols` 的 `ws_port` 拿的，所以两份
   同时跑也不会串端口。
+- **自己的 Pine 脚本就是文件夹里的文件**（`hub/own_scripts.py` + Indicators → Personal / Pine Editor，2026-12-08）：
+  以前自建脚本只存在浏览器的 `localStorage.chartHubScripts` 里——关标签页不丢，但清一次站点数据、换个浏览器、
+  或者换个入口（`localhost` 与 `127.0.0.1` 是两个 origin）就全没了，外部编辑器也看不到。现在**一个脚本 = 一个
+  `*.pine` 文件**，目录由 `USER_PINE` 指定，默认 `<仓库>/../my-pine`（本机 `D:\ccproject\tradex\my-pine`）。
+  放仓库外是刻意的：`git clean -xdf` 与重新克隆都碰不到（仓库里那条「不提交用户策略」的约定也是这个理由）。
+  文件名即脚本 id 也是显示名（`gold-session.pine` → `gold-session`）。**子文件夹就是分组**：把文件放成
+  `trend/gold-session.pine`，Personal 里就归在 `TREND` 标题下（id 变成 `trend/gold-session`，最多两层）；
+  在编辑器里把名字写成 `trend/gold` 再 Save 也会顺手建出这个文件夹。根目录的文件不分标题，只有出现第二个
+  分组时才显示标题（只有一个分组时不分，免得白占一行）。Personal 顶部还有一个 **Filter your scripts**
+  输入框，只筛自己的脚本（按名字和分组名，两栏都能命中），和顶部「搜所有东西」的搜索框互不干扰。
+  覆盖前把旧内容留成 `<name>.pine.bak`
+  （一步退回，不堆历史目录），删除 = 改名成 `.bak`。写盘是「临时文件 + `os.replace`」原子替换；读盘按
+  `utf-8-sig → utf-8 → gbk → cp1252` 依次尝试（记事本存的 GBK 中文注释不会变乱码），写回统一无 BOM 的 UTF-8。
+  **并发**：保存时带上「我读到这个文件时的 mtime」，服务端发现文件已被外部改过就返回 409，此时**不覆盖、
+  也不弹三选**——直接把你这一份存成下一个空名字（`x.pine` → `x (2).pine`，编辑器跟着指过去），日志里写明
+  `"x.pine" was changed on disk at 09:38:33, so your version was saved as "x (2).pine" instead.`
+  两边的修改都留下来了，谁也不用赢。
+  对话框顶部显示文件夹路径和文件的「x 分钟前」，旁边一个 ⟳ 手动重读（不装文件监听器：省一个依赖和一堆 Windows
+  边角情况）；打开时拉一次，开着时每 10 秒轮询。老脚本（还在 localStorage 里的）会在文件夹为空时自动导入一次
+  （按文件名幂等，同名不覆盖），打上 `chartHubScriptsMoved` 后不再尝试。
+  路由 `GET /api/own-scripts`、`POST /api/own-scripts/save|delete|import`，写接口受同一套 Host/Origin 校验；
+  文件名过 `safe_name`（拒绝 `\ / : * ? " < > |`、控制字符、`CON`/`NUL`/`COM1` 这类保留名、点开头、超 80 字）
+  + `realpath` 双重校验，挡路径穿越和 NTFS 备用数据流。
+  **图上只认文件，不认副本**（P3）：布局和 `chartHubIndicators` 里只记「哪个文件（`mineId`）+ 读到时的 mtime」，
+  不存脚本正文——否则上周存的布局会一直跑上周的脚本。加指标时从文件夹取正文；文件在外部改了，10 秒轮询（或 ⟳）
+  发现 mtime 变了就自动把图上的那支撤掉重跑，不用重新加载；文件被删则那一行报
+  `"x.pine" is not in the scripts folder` 并关掉，而不是继续跑一份旧副本。老布局里带的正文还会当兜底用一次，
+  文件一旦存在就让位给文件。
+  测试：`hub/tests/own_scripts.py`（服务端，含路径穿越/保留名/GBK/冲突/.bak）+ `hub/tests/own_scripts_ui.py`
+  （真浏览器：列表来自磁盘、Save 落盘、外部改动另存为、清站点数据后仍能读回、图上只认文件）。
 
 ---
 
@@ -205,7 +248,7 @@ git clone -b tradex/main https://github.com/firenough/open-source-tradingview.gi
 cd open-source-tradingview
 ```
 
-Windows 下双击 `start.bat`（自动创建 Python venv 并装依赖），浏览器打开 `http://localhost:8770/hub.html` 即可。
+Windows 下双击 `start.bat`（自动创建 Python venv 并装依赖），浏览器打开 `http://127.0.0.1:8770/hub.html` 即可。
 
 - **只需 Python**，不需要 Node.js / npm——引擎在 `hub/vela.bundle.js` 里自包含
 - 启动脚本（`start.bat` / `start.sh` / 安装器生成的快捷方式）都通过 `scripts/open_when_ready.py`

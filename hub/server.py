@@ -1,7 +1,7 @@
 """TradeX live data server.
 
-Serves the test pages on http://localhost:8770 and streams candles over
-ws://localhost:8765. Every chart connects to the same stream, so a chart
+Serves the test pages on http://127.0.0.1:8770 and streams candles over
+ws://127.0.0.1:8765. Every chart connects to the same stream, so a chart
 comparison measures the chart, not the feed.
 
 Sources:
@@ -41,6 +41,7 @@ load_env(os.path.join(HERE, ".env"))
 import layouts_store
 import logbus, feedlog
 import bars_store  # local bar DB: deep history the free feeds cannot page back to (data/bars.db)
+import own_scripts  # the user's own Pine scripts as files in a folder (Indicators > Personal)
 import feeds  # chart-source plugins (hub/feeds/)
 
 HTTP_PORT = int(os.environ.get("HUB_HTTP_PORT", "8770"))
@@ -51,7 +52,11 @@ WS_PORT = int(os.environ.get("HUB_WS_PORT", "8765"))
 # 127.0.0.1, and DNS rebinding lets a public domain resolve to it. A browser always sends the page's own
 # Host/Origin, so a foreign value there means the request is not from a TradeX page -> refuse it.
 # Empty Origin is a script (curl, tests, a bot), not a browser page -> allowed, Host is still checked.
-LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
+# 2026-12-07: "::1" and "0.0.0.0" used to be listed here. Neither can ever be a real Host on this install: both
+# sockets bind 127.0.0.1 (IPv4) only, so http://[::1] never completes a TCP handshake and 0.0.0.0 is not a name a
+# browser puts in Host. Dropping them narrows the list to what can actually arrive. Add them back through
+# HUB_ALLOWED_HOSTS if this ever binds ::1 or a LAN address.
+LOCAL_HOSTS = {"localhost", "127.0.0.1"}
 EXTRA_HOSTS = {h.strip().lower() for h in os.environ.get("HUB_ALLOWED_HOSTS", "").split(",") if h.strip()}
 EXTRA_ORIGINS = {o.strip().lower().rstrip("/") for o in os.environ.get("HUB_ALLOWED_ORIGINS", "").split(",") if o.strip()}
 
@@ -872,6 +877,7 @@ async def _stop_stream(task):
         pass
     except Exception:
         pass
+
 async def handler(ws):
     task = None
     try:
@@ -1308,6 +1314,7 @@ class LabHandler(SimpleHTTPRequestHandler):
         if self._cross_site():
             self.close_connection = True
             return self._json({"error": "cross-site request"}, 403)
+
         if self.path.startswith("/api/layouts"):   # saved layouts + indicator templates (layouts_store.py)
             q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
             if q.get("id"):
@@ -1392,6 +1399,10 @@ class LabHandler(SimpleHTTPRequestHandler):
             except Exception as e:
                 logbus.ev("server", "warn", f"orderflow profile {q.get('symbol')} {q.get('tf')}: {e}", every=30)
                 return self._json({"error": f"{e.__class__.__name__}: {e}"}, 502)
+        if self.path.startswith("/api/own-scripts"):
+            # Own Pine scripts = one *.pine file each in own_scripts.FOLDER: the folder is the truth, the page a viewer.
+            code, obj = own_scripts.handle_get()
+            return self._json(obj, code)
         if self.path.startswith("/api/pine-library"):
             # Pine v6 libraries used by the chart engine: only hub/pine-libraries/<user>/<name>/<version>.pine.
             q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
@@ -1481,9 +1492,10 @@ class LabHandler(SimpleHTTPRequestHandler):
         return self._json(obj, code)
 
     def do_POST(self):
-        """Only /api/restart (Restart button), /api/layouts/* (saved layouts) and the private extension's routes.
-        Same-origin JSON only, so another web page open in the browser cannot act through this local server."""
-        allowed = ("/api/restart", "/api/layouts/") + (tuple(PRIV.post_prefixes()) if PRIV and hasattr(PRIV, "post_prefixes") else ())
+        """Only /api/restart (Restart button), /api/layouts/* (saved layouts), /api/own-scripts/* (the script folder)
+        and the private extension's routes. Same-origin JSON only, so another web page open in the browser cannot
+        act through this local server."""
+        allowed = ("/api/restart", "/api/layouts/", "/api/own-scripts/") + (tuple(PRIV.post_prefixes()) if PRIV and hasattr(PRIV, "post_prefixes") else ())
         n = int(self.headers.get("Content-Length") or 0)
         if not self.path.startswith(allowed):
             return self._refuse({"error": "not found"}, 404)
@@ -1493,9 +1505,12 @@ class LabHandler(SimpleHTTPRequestHandler):
             return self._refuse({"error": "forbidden origin"}, 403)
         if "application/json" not in self.headers.get("Content-Type", ""):
             return self._refuse({"error": "JSON only"}, 415)
-        if n > (2_100_000 if self.path.startswith("/api/layouts/") else 300000):
+        if n > (2_100_000 if self.path.startswith(("/api/layouts/", "/api/own-scripts/")) else 300000):
             return self._refuse({"error": "too large"}, 413)
         body = self.rfile.read(n)
+        if self.path.startswith("/api/own-scripts/"):
+            code, obj = own_scripts.handle_post(self.path, body)
+            return self._json(obj, code)
         if self.path.startswith("/api/layouts/"):
             code, obj = layouts_store.handle_post(self.path, body)
             return self._json(obj, code)
@@ -1572,7 +1587,7 @@ def ports_free_or_exit():
         except OSError:
             try:
                 urllib.request.urlopen(f"http://127.0.0.1:{HTTP_PORT}/api/restart", timeout=3)
-                print(f"TradeX is already running: open http://localhost:{HTTP_PORT}/hub.html", flush=True)
+                print(f"TradeH is already running: open http://127.0.0.1:{HTTP_PORT}/hub.html", flush=True)
                 sys.exit(0)
             except Exception:
                 print(f"Port {port} is used by another program. Close it, or set {what}=<another port> in .env", flush=True)
@@ -1606,7 +1621,8 @@ async def main():
     feedlog.start(FEED_HEALTH, ARM_PORT if REMOTE_ON else None, feed_status)
     if PRIV and hasattr(PRIV, "start"):
         PRIV.start(globals())
-    print(f"TradeX: open http://localhost:{HTTP_PORT}/  (data on ws://localhost:{WS_PORT})", flush=True)
+    print(f"TradeH: open http://127.0.0.1:{HTTP_PORT}/  (data on ws://127.0.0.1:{WS_PORT})", flush=True)
+    print(f"Own Pine scripts: {own_scripts.FOLDER} ({len(own_scripts.listing())} files)", flush=True)
     # max_size: the feed sends bars and status frames over this socket, never history (that is /api/bars over HTTP),
     # so 8 MB is far above any real frame. max_size=None let any local page send a 1 GB message.
     async with websockets.serve(handler, "127.0.0.1", WS_PORT, max_size=8 * 1024 * 1024, process_request=ws_guard):

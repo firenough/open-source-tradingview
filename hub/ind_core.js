@@ -2,9 +2,77 @@
 // Loaded by hub.html before its inline script; uses hub globals ($, st, openPanel) only at call time.
 let INDS = []; try { INDS = JSON.parse(localStorage.getItem("chartHubIndicators") || "[]"); } catch (_) {}   // on the chart (any origin)
 let FAVS = []; try { FAVS = JSON.parse(localStorage.getItem("chartHubFavs") || "[]"); } catch (_) {}         // starred rows
-let MINE = []; try { MINE = JSON.parse(localStorage.getItem("chartHubScripts") || "[]"); } catch (_) {}      // own Pine scripts
+let MINE = []; try { MINE = JSON.parse(localStorage.getItem("chartHubScripts") || "[]"); } catch (_) {}      // own Pine scripts (last known copy)
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
-const saveInds = () => { keep("chartHubIndicators", INDS); if (window.layoutsDirty) window.layoutsDirty(); };  // layouts.js autosave
+// 2026-12-08: the scripts live in a folder on the server (hub/own_scripts.py), not in this browser. localStorage only
+// holds the last answer so the dialog paints before the fetch returns. The folder wins, always.
+window.OwnScripts = {
+  dir: "", busy: null,
+  load() {
+    if (OwnScripts.busy) return OwnScripts.busy;
+    const shape = (a) => a.map((m) => (m.id || m.name) + "@" + (m.mtime || 0)).join("|");
+    const before = shape(MINE);
+    OwnScripts.busy = (async () => {
+      try {
+        let j = await (await fetch("/api/own-scripts")).json();
+        if (j.error) throw new Error(j.error);
+        // One-time move of the scripts this browser kept in localStorage before the folder existed (once, and only
+        // into an empty folder: an existing file always wins, so a half-migrated state cannot clobber anything).
+        if (!localStorage.getItem("chartHubScriptsMoved") && !(j.scripts || []).length) {
+          let legacy = []; try { legacy = JSON.parse(localStorage.getItem("chartHubScripts") || "[]"); } catch (_) {}
+          legacy = legacy.filter((m) => m && m.source && m.name);
+          if (legacy.length) {
+            await fetch("/api/own-scripts/import", { method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ items: legacy }) });
+            j = await (await fetch("/api/own-scripts")).json();
+          }
+          localStorage.setItem("chartHubScriptsMoved", "1");
+        }
+        OwnScripts.dir = j.dir || "";
+        MINE = (j.scripts || []).map((s) => ({ id: s.id, name: s.name, group: s.group || "", source: s.source, pine: s.pine,
+                                               mtime: s.mtime, updated: s.mtime, error: s.error }));
+        keep("chartHubScripts", MINE);
+      } catch (e) { console.warn("own scripts:", e); }
+      if (shape(MINE) !== before) {          // only repaint when the folder really changed (a 10 s poll must not flicker)
+        if (typeof refreshOwnInds === "function") refreshOwnInds();   // a file edited outside the browser re-runs
+        if (typeof indChanged === "function") indChanged();
+        if (typeof openPanel !== "undefined" && openPanel === "pine" && typeof renderPine === "function") renderPine();
+      }
+      return MINE;
+    })().finally(() => { OwnScripts.busy = null; });
+    return OwnScripts.busy;
+  },
+};
+const _ownBoot = () => { try { OwnScripts.load(); } catch (e) { console.warn("own scripts:", e); } };
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", _ownBoot); else setTimeout(_ownBoot, 0);
+// An own script on the chart remembers WHICH FILE it is (mineId) and when it was last read (srcMtime), never the text:
+// the folder is the truth. A layout saved before this change still carries a copy, which stays as a fallback until the
+// file exists in the folder; the file wins from then on.
+function ownHydrate(ind) {
+  if (ind.origin !== "own") return true;
+  const m = ind.mineId && MINE.find((x) => x.id === ind.mineId);
+  if (m && m.source) {
+    if (m.error) { ind.err = m.error; return false; }
+    ind.source = m.source; ind.srcMtime = m.mtime || 0; ind.err = null; return true;
+  }
+  if (ind.source && !ind.srcMtime) return true;   // legacy copy (layout saved before the folder existed): keep drawing
+  ind.err = `"${ind.mineId || "script"}.pine" is not in the scripts folder`;
+  ind.on = false;
+  return false;
+}
+// A file changed on disk (VSCode, git, the editor in another tab): re-run the scripts that read an older version.
+function refreshOwnInds() {
+  INDS.filter((x) => x.origin === "own" && x.on && x.mineId)
+      .filter((x) => { const m = MINE.find((y) => y.id === x.mineId); return m && (m.mtime || 0) !== (x.srcMtime || 0); })
+      .forEach((x) => { pineRemove(x); x.err = null; pineAdd(x); });
+}
+// What gets written down: an own script is (file name, mtime read), not the text, or a layout would keep running the
+// version it was saved with for ever.
+const leanInds = () => INDS.map((x) => {
+  if (!(x.origin === "own" && x.mineId)) return x;
+  const { source, srcMtime, ...rest } = x; return rest;
+});
+const saveInds = () => { keep("chartHubIndicators", leanInds()); if (window.layoutsDirty) window.layoutsDirty(); };  // layouts.js autosave
 // Order-flow views moved to the chart-type menu (Volume footprint, Session volume profile), 2026-11-12. The first version
 // switched two indicators on by itself (Delta pane, SVP indicator); take those auto-added ones off once. Both stay
 // available in Indicators > Vela native for anyone who wants them.
@@ -56,6 +124,10 @@ async function pineAdd(ind, auto) {
   }
   ind.wait = false;
   busy[ind.key] = true; indChanged();
+  if (ind.origin === "own" && ind.mineId && !ownHydrate(ind)) {
+    await OwnScripts.load();                     // the first paint can beat the folder fetch
+    if (!ownHydrate(ind)) { delete busy[ind.key]; saveInds(); indChanged(); return; }
+  }
   if (ind.kind === "native") { const r = await ask("native:add", { type: ind.type, inputs: ind.inputs }); onPineResult({ key: ind.key, ...r }); return; }
   const w = frameWin();
   if (!w) { delete busy[ind.key]; ind.err = "the chart is not ready"; ind.on = false; saveInds(); indChanged(); return; }

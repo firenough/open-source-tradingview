@@ -16,7 +16,9 @@
     const r = await fetch("/api/layouts" + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
     const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j;
   };
-  const cleanInds = () => INDS.map((x) => { const y = { ...x }; delete y.err; delete y.pending; delete y.wait; delete y.notes; delete y.convFrom; return y; });
+  const cleanInds = () => INDS.map((x) => { const y = { ...x }; delete y.err; delete y.pending; delete y.wait; delete y.notes; delete y.convFrom;
+    if (y.origin === "own" && y.mineId) { delete y.source; delete y.srcMtime; }   // the file is the script, not the layout
+    return y; });
   const themeNow = () => { try { return JSON.parse(lsGet("chartHubTheme", "{}")); } catch (_) { return {}; } };
   let lastIndCount = INDS.length;   // indicators at the last successful save / restore
   const summary = () => `${st.key} ${(TFS.find((t) => t[0] === st.tf) || [0, st.tf])[1]} · ${INDS.length} indicator${INDS.length === 1 ? "" : "s"}`;
