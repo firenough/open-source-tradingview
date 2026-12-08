@@ -302,6 +302,11 @@ def delta(ticker, tf, start_s, end_s, source="auto", history=None):
               "lower-bar direction (TradingView default)")
     info = {"source": src, "real_symbol": real_symbol(ticker), "intrabar": itf, "unit": unit,
             "method": method, "archive": bool(src == "real" and not fapi)}
+    if src == "real" and not fapi and not out:
+        # The archive publishes a day late: today's rows are simply not there yet, and saying so beats an empty chart
+        # that looks like "no order flow".
+        info["note"] = ("the public archive publishes one day later, so today's trades are missing; "
+                        "fapi (reachable or not) is what fills the current day")
     return out, info
 
 
