@@ -860,13 +860,25 @@ def ws_guard(*args):
     from http import HTTPStatus
     return HTTPStatus.FORBIDDEN, [], b"forbidden"
 
+async def _stop_stream(task):
+    """Cancel a feed task and WAIT for it. Cancellation is cooperative: without the await the old stream can still
+    write to the same socket while the new one starts, so a symbol switch interleaves two series on one connection."""
+    if not task:
+        return
+    task.cancel()
+    try:
+        await asyncio.wait_for(task, 5)
+    except (asyncio.CancelledError, asyncio.TimeoutError):
+        pass
+    except Exception:
+        pass
 async def handler(ws):
     task = None
     try:
         async for msg in ws:
             req = json.loads(msg)
-            if task:
-                task.cancel()
+            await _stop_stream(task)
+            task = None
             src, sym, tf = req.get("source") or ("binance" if BINANCE_ON else "sina"), req.get("symbol", "XAUUSD"), req.get("tf", "M1")
             if tf not in TF_SEC:
                 await ws.send(json.dumps({"type": "error", "msg": f"Unknown timeframe {tf}"}))
@@ -879,8 +891,7 @@ async def handler(ws):
     except websockets.ConnectionClosed:
         pass
     finally:
-        if task:
-            task.cancel()
+        await _stop_stream(task)
 
 def history_fn(src):
     """Candle history function for a source id: a plugin's history(), else the built-in feeds (Binance default)."""
@@ -1576,7 +1587,9 @@ async def main():
     if PRIV and hasattr(PRIV, "start"):
         PRIV.start(globals())
     print(f"TradeX: open http://localhost:{HTTP_PORT}/  (data on ws://localhost:{WS_PORT})", flush=True)
-    async with websockets.serve(handler, "127.0.0.1", WS_PORT, max_size=None, process_request=ws_guard):
+    # max_size: the feed sends bars and status frames over this socket, never history (that is /api/bars over HTTP),
+    # so 8 MB is far above any real frame. max_size=None let any local page send a 1 GB message.
+    async with websockets.serve(handler, "127.0.0.1", WS_PORT, max_size=8 * 1024 * 1024, process_request=ws_guard):
         await asyncio.Future()
 
 if __name__ == "__main__":
