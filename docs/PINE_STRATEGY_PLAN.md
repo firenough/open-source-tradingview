@@ -209,7 +209,7 @@ return { ok: true, strategy, trades };
 - 已保存布局 `ma`：`MA0` 15m + FM MTF HTF Pine 指标。
 - 无自启动：没有计划任务、Run 注册项或快捷方式，靠 `start.bat` 手动启动。
 - 无公网部署：`web_dist/` 是 11/27 构建，`hub/vela.bundle.js` 是 11/30 构建；发布前需 `python scripts/build_web.py` 重建。
-- 第三方版本表过期：`THIRD_PARTY_NOTICES.md` 写 Vela 0.9.3 / vela-pinets 0.2.18 / PineTS 0.12.1，实际为 0.10.19 / 0.3.5 / 0.13.1。
+- 第三方版本表：已修正，`THIRD_PARTY_NOTICES.md` 现为 Vela 0.10.19 / vela-pinets 0.3.5 / PineTS 0.13.1。
 
 ### 已知风险
 

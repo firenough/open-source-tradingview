@@ -4,17 +4,21 @@ This project is AGPL-3.0-only. It bundles or ships the following open-source com
 
 | Component | Version | Licence | Where | Project |
 |---|---|---|---|---|
-| Vela (`@luxalgo/vela`) | 0.9.3 | Apache-2.0 + NOTICE (attribution) | `hub/vela.bundle.js` | https://github.com/luxalgo/vela |
-| Vela-pinets (`@luxalgo/vela-pinets`) | 0.2.18 | AGPL-3.0-only | `hub/vela.bundle.js` | https://github.com/LuxAlgo/Vela-pinets |
-| PineTS (`pinets`) | 0.12.1 | AGPL-3.0-only | `hub/vela.bundle.js` | https://github.com/LuxAlgo/PineTS |
+| Vela (`@luxalgo/vela`) | 0.10.19 | Apache-2.0 + NOTICE (attribution) | `hub/vela.bundle.js` | https://github.com/luxalgo/vela |
+| Vela UI (`@luxalgo/vela-ui`) | 0.4.5 | Apache-2.0 + NOTICE | `hub/vela.bundle.js` | https://github.com/luxalgo/vela |
+| Vela-pinets (`@luxalgo/vela-pinets`) | 0.3.5 | AGPL-3.0-only | `hub/vela.bundle.js` | https://github.com/LuxAlgo/Vela-pinets |
+| PineTS (`pinets`) | 0.13.1 | AGPL-3.0-only | `hub/vela.bundle.js` | https://github.com/LuxAlgo/PineTS |
 | Lightweight Charts | 5.2.1 | Apache-2.0 | `hub/vendor/` | https://github.com/tradingview/lightweight-charts |
 | lightweight-charts-drawing | 0.6.2 | MIT | `hub/vendor/` | https://github.com/deepentropy/lightweight-charts-drawing |
 | KLineChart | 9.8.12 | Apache-2.0 | `hub/vendor/` | https://github.com/klinecharts/KLineChart |
 | KLineChart Pro (`@klinecharts/pro`) | 0.1.1 | Apache-2.0 | `hub/vendor/` | https://github.com/klinecharts/pro |
 
+表内版本以 `build/engine-baseline.json` 为准。升级 Vela 时必须同时升级 `@luxalgo/vela-pinets`：其 peer 依赖只覆盖当前大版本，两者必须同批更新。升级后必须重跑 `build/check_engine.mjs --compare` 核对产物与基线是否一致。
+
 Licence texts: [LICENSE](LICENSE) (AGPL-3.0), [licenses/Apache-2.0.txt](licenses/Apache-2.0.txt),
 [licenses/MIT-lightweight-charts-drawing.txt](licenses/MIT-lightweight-charts-drawing.txt).
-Notice files: [licenses/NOTICE-vela.txt](licenses/NOTICE-vela.txt), [licenses/NOTICE-klinecharts.txt](licenses/NOTICE-klinecharts.txt).
+Notice files: [licenses/NOTICE-vela.txt](licenses/NOTICE-vela.txt), [licenses/NOTICE-klinecharts.txt](licenses/NOTICE-klinecharts.txt),
+[licenses/NOTICE-lightweight-charts.txt](licenses/NOTICE-lightweight-charts.txt).
 
 ## Attribution requirements you must keep
 
