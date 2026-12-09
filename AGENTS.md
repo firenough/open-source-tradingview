@@ -120,3 +120,7 @@ Stop it.
   (read at start), list: `GET /api/sources`. Deriv, Bybit, Binance and MT5 are still built into `server.py`.
 - Rebuilding `hub/vela.bundle.js`: see THIRD_PARTY_NOTICES.md. The project is AGPL-3.0. Keep the licence and
   notices, and keep the Vela attribution mark visible.
+- Before a release, and before bumping Vela / `@luxalgo/vela-pinets`: `python scripts/check_release.py` runs every
+  suite that needs no network or browser (add `--live` with the hub running, `--browser` with headless Chrome on
+  9222). It includes `hub/tests/third_party_versions.mjs`, which fails when THIRD_PARTY_NOTICES.md disagrees with
+  `build/engine-baseline.json`; `build/rebuild.sh` covers the engine bundle itself with `check_engine.mjs --compare`.
