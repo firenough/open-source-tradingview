@@ -55,6 +55,9 @@ BROWSER_PY = [
     "headless_dialog_drag.py",
     "own_scripts_ui.py",
     "color_hex_input.py",
+    "indicator_dialog_width.py",
+    "palette_import_ui.py",
+    "font_size_ui.py",
     "font_local.py",
 ]
 

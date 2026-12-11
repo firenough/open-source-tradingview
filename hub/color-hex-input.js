@@ -12,32 +12,9 @@
   const MARK = "data-tx-hex";
   const POPOVER = '[data-slot~="color-picker-content"]';
 
-  // "#46a76f" / "46a76f" / "#4a7" / "#46a76f80" / "rgb(70 167 111)" / "hsl(150 40% 45%)" / "tomato" -> {hex, a}
-  function parse(raw) {
-    const s = String(raw || "").trim();
-    if (!s) return null;
-    const m = /^#?([0-9a-f]{3,8})$/i.exec(s);
-    if (m) {
-      let h = m[1];
-      if (h.length === 3 || h.length === 4) h = h.split("").map((c) => c + c).join("");
-      if (h.length === 6) return { hex: "#" + h.toLowerCase(), a: null };
-      if (h.length === 8) return { hex: "#" + h.slice(0, 6).toLowerCase(), a: parseInt(h.slice(6), 16) / 255 };
-    }
-    // Everything else (rgb(), hsl(), named colours): let the browser resolve it, then read it back.
-    const probe = document.createElement("span");
-    probe.style.color = s;
-    if (!probe.style.color) return null;
-    probe.style.cssText += ";position:fixed;left:-9px;top:-9px;opacity:0;pointer-events:none";
-    document.documentElement.appendChild(probe);
-    const computed = getComputedStyle(probe).color;
-    probe.remove();
-    const n = /rgba?\(([^)]+)\)/.exec(computed);
-    if (!n) return null;
-    const v = n[1].split(/[\s,/]+/).filter(Boolean).map(parseFloat);
-    if (v.length < 3 || v.slice(0, 3).some((x) => !Number.isFinite(x))) return null;
-    const hex = "#" + v.slice(0, 3).map((x) => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, "0")).join("");
-    return { hex, a: v.length > 3 && Number.isFinite(v[3]) ? v[3] : null };
-  }
+  // Shared with the palette-file importer (color_parse.js), loaded before this file on both pages.
+  const parse = window.TradeXColorParse;
+  if (typeof parse !== "function") return;
 
   // Write the colour through Vela's own handlers: "input" previews, "change" commits and stores it.
   function apply(colorInput, popover, raw) {
@@ -67,15 +44,40 @@
     const box = document.createElement("input");
     box.type = "text";
     box.setAttribute(MARK, "1");
-    box.placeholder = "#RRGGBB";
+    box.placeholder = "#hex / rgb(...)";
     box.spellcheck = false;
     box.autocomplete = "off";
     box.setAttribute("aria-label", "Colour value");
-    box.title = "Type a colour — #46a76f, rgb(70,167,111), hsl(150 40% 45%) or a name";
+    box.title = "Type a colour — #46a76f, rgb(70,167,111), hsl(150 40% 45%) or a name. Click + to edit here.";
     box.style.cssText =
-      "width:86px;box-sizing:border-box;font:12px ui-monospace,Consolas,monospace;" +
+      "width:118px;box-sizing:border-box;font:11px ui-monospace,Consolas,monospace;" +
       "color:var(--vela-fg);background:transparent;border:1px solid var(--vela-border);" +
       "border-radius:5px;padding:3px 5px;outline:none;";
+
+    // The "+" tile is a native <input type=color>. On Windows its RGB spin fields re-format and commit on
+    // every keystroke, so typing 152 closes the chooser before the second digit lands (the bug reported
+    // after the hub moved from localhost to 127.0.0.1). Keep Vela's input/change commit path, but stop
+    // that native dialog from opening: "+" now focuses the text box instead. The swatches still give a
+    // visual picker, so no colour choice is lost.
+    const openBox = (e) => {
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      box.focus();
+      box.select();
+    };
+    label.title = "Type a colour in the box below (the OS picker closes while typing RGB)";
+    label.setAttribute("aria-label", "Type a colour");
+    label.tabIndex = 0;
+    colorInput.tabIndex = -1;
+    colorInput.style.pointerEvents = "none";
+    ["pointerdown", "mousedown", "click"].forEach((type) => {
+      label.addEventListener(type, openBox, true);
+      colorInput.addEventListener(type, openBox, true);
+    });
+    label.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); openBox(); }
+    });
+    if (typeof colorInput.showPicker === "function") colorInput.showPicker = () => openBox();
+
     const current = () => colorInput.value || "";
     const paint = (bad) => { box.style.borderColor = bad ? "#c0442b" : "var(--vela-border)"; };
     const sync = () => { if (document.activeElement !== box) { box.value = current(); paint(false); } };
@@ -102,6 +104,15 @@
 
     sync();
     row.appendChild(box);
+    // The value mirrors Vela's native hex field, so a user who only looks at the box assumes hex-only input.
+    // Put the accepted formats right under it instead of relying on a hover tooltip.
+    if (!popover.querySelector("[data-tx-hex-hint]")) {
+      const hint = document.createElement("div");
+      hint.setAttribute("data-tx-hex-hint", "1");
+      hint.textContent = "rgb(...), hsl(...), #hex or name";
+      hint.style.cssText = "margin:3px 0 1px;color:var(--vela-fg);opacity:.72;font:10px/1.3 ui-monospace,Consolas,monospace";
+      row.after(hint);
+    }
   }
 
   function scan() {
@@ -112,7 +123,9 @@
   const kick = () => {
     if (queued) return;
     queued = true;
-    requestAnimationFrame(() => { queued = false; scan(); });
+    // setTimeout, not requestAnimationFrame: a background/headless tab does not paint frames, so a rAF-only
+    // scan could leave a newly opened popover with no text box until the next click.
+    setTimeout(() => { queued = false; scan(); }, 0);
   };
   new MutationObserver(kick).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener("click", () => setTimeout(scan, 0), true);   // popovers mount on click

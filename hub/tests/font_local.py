@@ -131,9 +131,9 @@ async def run(s):
     await reload(s)
     await s.eval("document.querySelector('[data-panel=settings]').click(); 'ok'")
     await asyncio.sleep(0.4)
-    opts = await s.eval("[...document.querySelectorAll('#dock select option')].map(o => o.value)")
+    opts = await s.eval("[...document.querySelectorAll('#dock select[data-tx-font-select] option')].map(o => o.value)")
     check("dropdown lists the local faces", all(k in (opts or []) for k in ("openmono", "berkeley", "f3270", "custom")), str(opts))
-    await s.eval("(() => { const q = document.querySelector('#dock select'); q.value = 'custom';"
+    await s.eval("(() => { const q = document.querySelector('#dock select[data-tx-font-select]'); q.value = 'custom';"
                  " q.dispatchEvent(new Event('change', {bubbles:true})); return 'ok'; })()")
     await asyncio.sleep(0.4)
     has_input = await s.eval("!!document.querySelector('#dock input[placeholder^=\"Family name\"]')")

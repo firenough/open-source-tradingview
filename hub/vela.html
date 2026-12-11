@@ -25,6 +25,10 @@
   .vela-dialog--settings .vela-dialog-body { min-height: 0 !important; }
   .vela-dialog--settings div:has(> .vela-sd-pane) { min-height: 0 !important; max-height: none !important; }
   .vela-dialog--settings .vela-sd-pane, .vela-dialog--settings .vela-sd-rail { min-height: 0; }
+  /* Indicator settings window (2026-12-11): Vela hard-codes it to 640px. Scripts with long input labels
+     (e.g. ICT Unicorn M1D) push their controls past the right edge; the dialog clips overflow-x, so the
+     value boxes were cut off. Widen it and cap to the chart frame; the body already scrolls vertically. */
+  .vela-ind-dialog { width: 760px !important; max-width: calc(100vw - 24px) !important; }
   /* Symbol watermark (2026-11-25): Vela lays it OVER the candles (z-index 1). The script below moves it into the plot,
      right after the backdrop layer, so it sits behind the candles; strength comes from Settings (theme.js --tx-wm). */
   .vela-watermark { z-index: auto !important; opacity: var(--tx-wm, 0.05) !important; }
@@ -47,6 +51,7 @@
 <script src="vela.bundle.js"></script>
 <!-- P1-a: host-side Pine patches (symbolInfo, local libraries, drawing protection) live here, not inline. -->
 <script src="pine-host-extension.js"></script>
+<script src="color_parse.js"></script>
 <script src="color-hex-input.js"></script>
 <script src="theme.js"></script>
 <script src="lab.js"></script>
@@ -226,28 +231,39 @@ function velaTheme() { const t = HubTheme; return { background: t.bg, textColor:
 // Candle colours: one saved value (TradeX Settings, theme overrides "up"/"down"), editable in TWO places that stay in
 // step (2026-11-25): the Settings panel on the right and Vela's own Chart settings (Symbol > Candles body / bar colours).
 // Border and wick rows stay hidden: they always follow the body colours.
-const CANDLE_COLOUR_ROWS = ["symbol.style.candles.borders", "symbol.style.candles.wick"];
 let resettingColours = 0;
 function guardCandleColours(chart) {
-  if (!LabEmbedded || chart.hubGuarded) return;
+  if (chart.hubGuarded) return;
   chart.hubGuarded = true;
   // Web: TradeX logo in the chart corner instead of Vela's mark (licence kept: "Charts: Vela" link in the status bar,
   // web/api_shim.js). Desktop keeps Vela's own mark.
   if (window.TRADEX_WEB) try { chart.renderer.set("attribution", '<span style="display:flex;align-items:center;gap:7px;opacity:.9;pointer-events:none">' +
     '<svg viewBox="0 0 32 32" aria-hidden="true" style="width:22px;height:22px;border-radius:5px;display:block"><rect width="32" height="32" rx="7" fill="#e8a33d"/><path d="M11,8v16M21,8v16M11,16h10" fill="none" stroke="#161b21" stroke-width="4.5" stroke-linecap="round"/></svg>' +
     '<span style="font:600 13px var(--font,system-ui,sans-serif);letter-spacing:.02em">TradeH</span></span>'); } catch (e) { console.warn("attribution", e); }
-  try { chart.renderer.setSettingsVisibility({ hidden: CANDLE_COLOUR_ROWS }); } catch (e) { console.warn("settings rows", e); }
+  // 2026-12-11: `CANDLE_COLOUR_ROWS` named rows that this Vela build no longer has (the candle section is Body and
+  // Spacing now; borders/wick colours are gone), so hiding them was a no-op. Removed instead of pretending.
   try { chart.renderer.onConfigChanged(() => {
+    // Until colorChart() has painted the hub theme once, the chart still holds Vela's own candle colours; recording
+    // those as overrides pinned the theme to Vela's defaults for ever (2026-12-11: up came out #96454c, not the
+    // preset's #5F9E82). Only a change made after that first paint is a user choice.
+    if (!chart.hubThemeApplied) return;
     const cfg = chart.renderer.getConfig(), c = cfg.candles || {}, b = cfg.bars || {};
     let up = c.upColor, down = c.downColor;
-    if (b.upColor && b.upColor !== HubTheme.up && up === HubTheme.up) up = b.upColor;
-    if (b.downColor && b.downColor !== HubTheme.down && down === HubTheme.down) down = b.downColor;
-    if ((!up || up === HubTheme.up) && (!down || down === HubTheme.down)) return;
-    const cur = HubSettingsLoad();
-    if (Date.now() - resettingColours < 1500) { delete cur.overrides.up; delete cur.overrides.down; }   // Vela "Reset defaults" = back to the theme
-    else { if (up) cur.overrides.up = up.slice(0, 7); if (down) cur.overrides.down = down.slice(0, 7); }
-    HubSettingsSave(cur); HubThemeApply(); applyTheme();   // every chart in the grid
-    try { parent.postMessage({ evt: "theme:changed" }, location.origin); } catch (_) {}
+    if (b.upColor && b.upColor !== chart.hubThemeUp && up === chart.hubThemeUp) up = b.upColor;
+    if (b.downColor && b.downColor !== chart.hubThemeDown && down === chart.hubThemeDown) down = b.downColor;
+    const changedUp = up && up !== chart.hubThemeUp, changedDown = down && down !== chart.hubThemeDown;
+    if (!changedUp && !changedDown) return;
+    // Per-preset overrides, the same store the Settings panel writes: the chart and the panel now share one answer
+    // (the old code wrote a field that nothing reads, so a colour picked here was silently dropped).
+    const preset = HubSettingsLoad().preset;
+    if (Date.now() - resettingColours < 1500) {          // Vela "Reset defaults" = back to the theme
+      HubPresetOverrideDelete(preset, "up"); HubPresetOverrideDelete(preset, "down");
+    } else {
+      if (changedUp) HubPresetOverrideSet(preset, "up", up.slice(0, 7));
+      if (changedDown) HubPresetOverrideSet(preset, "down", down.slice(0, 7));
+    }
+    HubThemeApply(); applyTheme();                       // every chart in the grid
+    if (LabEmbedded) try { parent.postMessage({ evt: "theme:changed" }, location.origin); } catch (_) {}
   }); } catch (e) { console.warn("config guard", e); }
 }
 document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest(".vela-dialog--settings .vela-sd-btn"); if (b) resettingColours = Date.now(); }, true);
@@ -263,6 +279,9 @@ function volAlpha(c) {
 function colorChart(chart) {
   const t = HubTheme;
   guardCandleColours(chart);
+  // Set the baseline BEFORE applyConfig: it fires onConfigChanged synchronously, and a guard that still held the
+  // previous theme's colours would read this theme pass as a user edit and pin it as an override.
+  chart.hubThemeUp = t.up; chart.hubThemeDown = t.down;
   try {
     chart.renderer.applyConfig({
       layout: { background: t.bg, textColor: t.text, fontFamily: t.font },
@@ -275,6 +294,7 @@ function colorChart(chart) {
       baseline: { topLineColor: t.up, bottomLineColor: t.down, topFillColor: hexA(t.up, 0.25), bottomFillColor: hexA(t.down, 0.25) },
       trades: { longColor: t.up, shortColor: t.down },
     });
+    chart.hubThemeApplied = true;
   } catch (e) { console.warn("theme config", e); }
   try { // built-in volume: colour follows the candle colours, OPACITY stays what the person set in its settings
     // (bug 2026-11-25: every theme pass forced 42% and wiped the person's opacity). First time = 42%.
@@ -312,6 +332,10 @@ function build(layout) {
     // Pine Script runs in its own worker per chart (PineTS via @luxalgo/vela-pinets), so heavy scripts never freeze the chart.
     engines: { pine: () => new HubPineEngine() },
   });
+  // Install the candle-colour guard immediately. The initial theme is passed to the constructor, so the old
+  // 1.5 s applyTheme() delay left a window where a colour picked in Chart settings changed the chart but never
+  // reached HubTheme; the next hub theme pass then reset it. Early guard makes the two editors stay in step.
+  (ws.cells ? ws.cells() : [ws.active]).forEach((c) => c && c.chart && guardCandleColours(c.chart));
   // Cross-chart time sync: the hub's switch survives a layout rebuild.
   try { if (window.__hubCrosshairSync) ws.sync?.set("crosshair", true); } catch (_) {}
   replayHook();

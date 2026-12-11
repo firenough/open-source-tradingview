@@ -37,7 +37,9 @@ const contrast = (a, b) => {
 // --- 1. Both modes of every preset stay readable ----------------------------------------------------------
 const MIN = { text: 4.5, dim: 2.6, faint: 1.9, accent: 3.0, up: 3.0, down: 3.0 };
 const presets = Object.keys(W.HubPresets);
-ok("ten presets", presets.length === 10, `got ${presets.length}`);
+ok("ten built-in presets kept in source", presets.length === 10, `got ${presets.length}`);
+ok("panel shows only kyoto", JSON.stringify(W.HubVisibleBuiltins) === '["kyoto"]', JSON.stringify(W.HubVisibleBuiltins));
+ok("visible keys are a subset", JSON.stringify(W.HubVisiblePresetKeys()) === '["kyoto"]', JSON.stringify(W.HubVisiblePresetKeys()));
 for (const key of presets) {
   for (const mode of ["light", "dark"]) {
     const p = W.HubPalette(key, mode);

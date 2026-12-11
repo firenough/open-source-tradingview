@@ -130,6 +130,14 @@ async def main():
             if await s.eval("!!window.TradeXColorHex") is True:
                 break
             await asyncio.sleep(0.5)
+        # Start from the default theme: a previous suite in this browser profile may have left an override
+        # on the current preset (or a custom preset), which would make the colour-guard check below ambiguous.
+        await s.eval("['chartHubTheme','chartHubCustomPresets','chartHubPresetOverrides'].forEach(k=>localStorage.removeItem(k)); location.reload(); true")
+        await asyncio.sleep(2.0)
+        for _ in range(60):
+            if await s.eval("!!window.TradeXColorHex && !!window.HubTheme") is True:
+                break
+            await asyncio.sleep(0.5)
 
         check("shim loaded", await s.eval("!!window.TradeXColorHex") is True)
 
@@ -145,6 +153,26 @@ async def main():
         again = await s.eval("document.querySelectorAll('#tx-test-pop [data-tx-hex]').length")
         check("idempotent scan", again == 1, f"count={again}")
 
+        # The box mirrors Vela's hex field, so it must advertise the other accepted formats in plain sight.
+        fmt = json.loads(await s.eval("""(() => { const b=document.querySelector('#tx-test-pop input[data-tx-hex]');
+          const h=document.querySelector('#tx-test-pop [data-tx-hex-hint]');
+          return JSON.stringify({placeholder:b && b.placeholder, hint:h && h.textContent}); })()""") or "{}")
+        check("value box advertises rgb()", "rgb" in str(fmt.get("placeholder", "")).lower()
+              and "hsl" in str(fmt.get("hint", "")).lower(), str(fmt))
+
+        # The "+" tile must not open the OS colour chooser (its RGB spin fields commit on every digit).
+        plus = await s.eval("""(() => {
+          const n = document.querySelector('#tx-test-pop input[type=color]');
+          const ev = new MouseEvent('click', { bubbles: true, cancelable: true });
+          n.dispatchEvent(ev);
+          const b = document.querySelector('#tx-test-pop input[data-tx-hex]');
+          return JSON.stringify({ prevented: ev.defaultPrevented, focused: document.activeElement === b,
+                                  disabled: getComputedStyle(n).pointerEvents });
+        })()""")
+        d = json.loads(plus or "{}")
+        check("+ focuses the value box, not the OS picker",
+              d.get("prevented") and d.get("focused") and d.get("disabled") == "none", str(d))
+
         cases = [
             ("#FF0000", "#ff0000", None),
             ("00ff7f", "#00ff7f", None),
@@ -157,7 +185,10 @@ async def main():
         ]
         for raw, want, want_alpha in cases:
             await s.eval("(() => { window.__seen = []; const b = document.querySelector('#tx-test-pop input[data-tx-hex]'); b.focus(); b.value = " + json.dumps(raw) + "; })()")
-            await s.eval("document.querySelector('#tx-test-pop input[data-tx-hex]').blur()")  # blur commits
+            # A headless tab is not always "focused", so element.blur() may be a no-op there. Dispatch the
+            # same blur event the browser sends when the user tabs/clicks away; that is what commits the value.
+            await s.eval("document.querySelector('#tx-test-pop input[data-tx-hex]')"
+                         ".dispatchEvent(new FocusEvent('blur'))")
             await asyncio.sleep(0.12)
             seen = await s.eval("JSON.stringify(window.__seen)") or "[]"
             events = json.loads(seen)
@@ -170,7 +201,8 @@ async def main():
 
         # Garbage must leave the colour untouched and flag the box.
         await s.eval("(() => { window.__seen = []; const b = document.querySelector('#tx-test-pop input[data-tx-hex]'); b.focus(); b.value = 'not-a-colour'; })()")
-        await s.eval("document.querySelector('#tx-test-pop input[data-tx-hex]').blur()")
+        await s.eval("document.querySelector('#tx-test-pop input[data-tx-hex]')"
+                     ".dispatchEvent(new FocusEvent('blur'))")
         await asyncio.sleep(0.12)
         events = json.loads(await s.eval("JSON.stringify(window.__seen)") or "[]")
         restored = await s.eval("document.querySelector('#tx-test-pop input[data-tx-hex]').value")
@@ -229,6 +261,45 @@ async def main():
                 d = json.loads(real or "{}")
                 check("real popover gets the text box", d.get("popped") and d.get("injected"), str(d))
                 check("real box mirrors the current colour", bool(d.get("mirrored")), str(d))
+
+                plus = await s.eval("""(() => {
+                  const pop = document.querySelector('[data-slot~=color-picker-content]');
+                  const lab = [...pop.querySelectorAll('label')].find((l) => l.textContent.trim() === '+');
+                  if (!lab) return null;
+                  const r = lab.getBoundingClientRect();
+                  return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2,
+                                          disabled: getComputedStyle(lab.querySelector('input[type=color]')).pointerEvents });
+                })()""")
+                p = json.loads(plus or "{}")
+                if not p:
+                    check("real + focuses the value box", False, "no + label")
+                else:
+                    await s.click(p["x"], p["y"])
+                    await asyncio.sleep(0.15)
+                    active = await s.eval("""(() => ({ focused: !!document.activeElement && document.activeElement.hasAttribute('data-tx-hex'),
+                                                       pop: !!document.querySelector('[data-slot~=color-picker-content]') }))()""")
+                    check("real + focuses the value box",
+                          active.get("focused") and active.get("pop") and p.get("disabled") == "none",
+                          f"{active} {p}")
+
+                # 2026-12-11: a colour changed in Vela's Body swatch must also become the hub theme colour,
+                # otherwise the next applyTheme() silently restores the old K-line colour.
+                guard = await s.eval("!!(ws.chart && ws.chart.hubGuarded)")
+                check("colour guard installed at startup", guard is True, str(guard))
+                typed = await s.eval("""(() => {
+                  const pop = document.querySelector('[data-slot~=color-picker-content]');
+                  const b = pop && pop.querySelector('[data-tx-hex]');
+                  if (!b) return false;
+                  b.value = 'rgb(0, 255, 0)';
+                  b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+                  return true;
+                })()""")
+                await asyncio.sleep(0.5)
+                state = json.loads(await s.eval("""JSON.stringify({
+                  theme: HubTheme.up, cfg: ws.chart.renderer.getConfig().candles.upColor
+                })""") or "{}")
+                check("typed rgb recolours candles and hub theme", bool(typed)
+                      and state.get("theme") == "#00ff00" and state.get("cfg") == "#00ff00", str(state))
             await s.eval("ws.chart.renderer.closeDialogs(); 'closed'")
 
     print("\n" + ("PASS" if not failures else "FAIL: " + ", ".join(failures)))

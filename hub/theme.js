@@ -104,10 +104,58 @@ window.HubVariant = (t, want) => {
   out.mode = want;
   return out;
 };
+// ---- User presets and per-preset overrides (2026-12-11) ----
+// Built-ins stay in this file. Uploaded palettes and colour tweaks live in localStorage, so the source tree is
+// never rewritten and every change can be undone by clearing the matching entry.
+const STORE_THEME = "chartHubTheme", STORE_CUSTOM = "chartHubCustomPresets", STORE_OVERRIDE = "chartHubPresetOverrides";
+function txRead(key) { try { const o = JSON.parse(localStorage.getItem(key) || "{}"); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch (_) { return {}; } }
+function txWrite(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) {} }
+window.HubCustomPresets = () => txRead(STORE_CUSTOM);
+window.HubPresetOverrides = () => txRead(STORE_OVERRIDE);
+window.HubAllPresets = () => Object.assign({}, window.HubPresets, window.HubCustomPresets());
+// Settings visibility (2026-12-11): all ten original built-ins stay defined above, untouched. This only filters
+// which ones the Settings panel offers. Set HUB_VISIBLE_BUILTINS = null to show every built-in again.
+// User-imported custom presets are never filtered — they are always listed so a new theme can be picked.
+const HUB_VISIBLE_BUILTINS = window.HubVisibleBuiltins = ["kyoto"];
+// A visible built-in can carry a display mode so its chip and the chart agree on the look. It applies only while
+// the global mode preference is "auto"; an explicit Dark/Light choice from the user still wins.
+const HUB_BUILTIN_VIEW_MODE = window.HubBuiltinViewMode = { kyoto: "light" };
+window.HubVisiblePresetKeys = () => (HUB_VISIBLE_BUILTINS || Object.keys(window.HubPresets))
+  .concat(Object.keys(window.HubCustomPresets()));
+window.HubCustomPresetSave = (preset) => {
+  if (!preset || !preset.key || !/^custom_[a-z0-9_-]+$/i.test(preset.key)) return false;
+  const all = window.HubCustomPresets(); all[preset.key] = preset; txWrite(STORE_CUSTOM, all); return true;
+};
+window.HubCustomPresetDelete = (key) => {
+  const all = window.HubCustomPresets(); if (!all[key]) return false;
+  delete all[key]; txWrite(STORE_CUSTOM, all);
+  const ov = window.HubPresetOverrides();              // its colour pins go with it, or they would linger unseen
+  if (ov[key]) { delete ov[key]; txWrite(STORE_OVERRIDE, ov); }
+  const s = txRead(STORE_THEME);
+  if (s.preset === key) { s.preset = (HUB_VISIBLE_BUILTINS || Object.keys(window.HubPresets))[0] || "graphite"; txWrite(STORE_THEME, s); }
+  return true;
+};
+window.HubPresetOverrideSet = (preset, key, value) => {
+  if (!preset || !window.HubThemeKeys.includes(key)) return false;
+  const all = window.HubPresetOverrides(), one = all[preset] || {};
+  one[key] = value; all[preset] = one; txWrite(STORE_OVERRIDE, all); return true;
+};
+window.HubPresetOverrideDelete = (preset, key) => {
+  const all = window.HubPresetOverrides(), one = all[preset];
+  if (!one || !(key in one)) return false;
+  delete one[key];
+  if (Object.keys(one).length) all[preset] = one; else delete all[preset];
+  txWrite(STORE_OVERRIDE, all); return true;
+};
+window.HubPresetOverrideClear = (preset) => {
+  const all = window.HubPresetOverrides(); if (!all[preset]) return false;
+  delete all[preset]; txWrite(STORE_OVERRIDE, all); return true;
+};
+
 // The colours a preset really has under a mode preference: "auto" = as designed. Used by Settings chips and by
 // HubThemeApply, so the button and the chart can never disagree.
 window.HubPalette = (key, modePref) => {
-  const p = window.HubPresets[key] || window.HubPresets.graphite;
+  const p = window.HubAllPresets()[key] || window.HubPresets.graphite;
   const want = !modePref || modePref === "auto" ? p.mode : modePref;
   const v = window.HubVariant(p, want);
   return Object.assign({}, p, v || {}, { mode: want, ramp: p.ramp });
@@ -142,6 +190,44 @@ window.HubFontCss = (key, custom) => {
   const f = window.HubFonts[key] || window.HubFonts.system, n = window.HubFontSafeName(custom);
   return key === "custom" && n ? `"${n}", ${f.css}` : f.css;
 };
+
+// UI font size (2026-12-11). The old CSS has ~100 hard-coded px font sizes, including Vela's injected styles,
+// so setting only the root font-size did nothing. Rewrite each px declaration once into calc(px *
+// var(--tx-font-scale)); afterwards changing the variable resizes text live without touching zoom, padding or
+// candle geometry. Idempotent: already-rewritten values no longer match the plain-px test.
+window.HubFontScaleNormalise = (raw) => {
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.max(75, Math.min(200, Math.round(n))) : 100;
+};
+window.HubFontScaleRefresh = () => {
+  let changed = 0;
+  const walk = (rules) => {
+    for (const r of rules) {
+      if (r.style) {
+        const v = r.style.getPropertyValue("font-size").trim();
+        const m = /^(\d+(?:\.\d+)?)px$/.exec(v);
+        if (m) {
+          const priority = r.style.getPropertyPriority("font-size");
+          r.style.setProperty("font-size", `calc(${m[1]}px * var(--tx-font-scale, 1))`, priority);
+          changed++;
+        }
+      }
+      if (r.cssRules && r.cssRules.length) walk(r.cssRules);   // @media / @supports / CSS nesting
+    }
+  };
+  const sheets = document.styleSheets;   // Node-based tests use a minimal document stub with no styleSheets.
+  if (!sheets || typeof sheets.length !== "number") return 0;
+  for (let i = 0; i < sheets.length; i++) { try { walk(sheets[i].cssRules); } catch (_) {} }
+  return changed;
+};
+let fontScaleTimersDone = false;
+const scheduleFontScaleRefresh = () => {
+  if (fontScaleTimersDone || typeof setTimeout !== "function") return;
+  fontScaleTimersDone = true;
+  [0, 150, 600, 1500, 3000].forEach((ms) => setTimeout(() => window.HubFontScaleRefresh(), ms));
+};
+scheduleFontScaleRefresh();   // Vela injects part of its CSS after this script runs
+
 const HubThemeKeys = window.HubThemeKeys = ["bg", "panel", "raised", "line", "grid", "text", "dim", "faint", "accent", "accentInk", "up", "down", "ok", "bad"];
 
 function hexA(hex, a) { // "#rrggbb" + alpha -> rgba()
@@ -150,19 +236,37 @@ function hexA(hex, a) { // "#rrggbb" + alpha -> rgba()
 }
 window.HubSettingsLoad = () => {
   let s = {};
-  try { s = JSON.parse(localStorage.getItem("chartHubTheme") || "{}"); } catch (_) {}
+  try { s = JSON.parse(localStorage.getItem(STORE_THEME) || "{}"); } catch (_) {}
+  const all = window.HubAllPresets();
+  // A saved built-in that the panel no longer shows falls back to the first visible one, so the chart and the
+  // theme buttons always agree. Custom presets are always visible, so a saved custom theme is kept.
+  const shown = window.HubVisiblePresetKeys();
+  const wanted = s.preset || window.TX_DEFAULT_PRESET || "graphite";
+  const preset = shown.includes(wanted) ? wanted : (shown[0] || "graphite");
+  // Migrate the old single `overrides` blob into a per-preset one. Kept as a one-time move so an existing
+  // user's tweaks do not vanish; from now on each preset owns its own overrides and "Reset" clears only that one.
+  const legacy = s.overrides && typeof s.overrides === "object" && !Array.isArray(s.overrides) ? s.overrides : null;
+  if (legacy && Object.keys(legacy).length) {
+    const ov = window.HubPresetOverrides();
+    ov[preset] = Object.assign({}, ov[preset] || {}, legacy);   // legacy is the newer write: it must win
+    txWrite(STORE_OVERRIDE, ov);
+    delete s.overrides;
+    txWrite(STORE_THEME, s);
+  }
   // watermark = strength of the symbol name behind the candles, 0-40 (%); Vela's own default is 5.
   const wm = Number.isFinite(+s.watermark) && s.watermark !== null && s.watermark !== "" ? Math.max(0, Math.min(40, +s.watermark)) : 5;
-  return { preset: window.HubPresets[s.preset] ? s.preset : (window.TX_DEFAULT_PRESET || "graphite"), font: window.HubFonts[s.font] ? s.font : "system", fontCustom: window.HubFontSafeName(s.fontCustom), fontNums: s.fontNums !== false, overrides: s.overrides || {}, indicatorBars: !!s.indicatorBars, watermark: wm, candleLook: ["flat", "lift", "matte", "matte_lift"].includes(s.candleLook) ? s.candleLook : "matte_lift", mode: ["auto", "light", "dark"].includes(s.mode) ? s.mode : "auto" };
+  return { preset, font: window.HubFonts[s.font] ? s.font : "system", fontCustom: window.HubFontSafeName(s.fontCustom), fontNums: s.fontNums !== false, fontScale: window.HubFontScaleNormalise(s.fontScale), overrides: {}, indicatorBars: !!s.indicatorBars, watermark: wm, candleLook: ["flat", "lift", "matte", "matte_lift"].includes(s.candleLook) ? s.candleLook : "matte_lift", mode: ["auto", "light", "dark"].includes(s.mode) ? s.mode : "auto" };
 };
 window.HubSettingsSave = (s) => { try { localStorage.setItem("chartHubTheme", JSON.stringify(s)); } catch (_) {} if (window.layoutsDirty) window.layoutsDirty(); };  // layouts.js autosave
 
 // Build window.HubTheme from the saved settings and push it into CSS variables. Returns the theme.
 window.HubThemeApply = () => {
-  const s = window.HubSettingsLoad(), base = window.HubPresets[s.preset], f = window.HubFonts[s.font];
-  const want = s.mode === "auto" ? base.mode : s.mode;   // one preset, both modes: derived palette in the other one
+  const s = window.HubSettingsLoad(), base = window.HubAllPresets()[s.preset] || window.HubPresets.graphite, f = window.HubFonts[s.font];
+  // A visible built-in may pin a display mode (Kyoto dusk -> light); only while the user has not picked a mode.
+  const viewMode = s.mode === "auto" && HUB_BUILTIN_VIEW_MODE[s.preset];
+  const want = viewMode || (s.mode === "auto" ? base.mode : s.mode);   // one preset, both modes: derived palette
   const variant = window.HubVariant(base, want);
-  const t = Object.assign({}, base, variant || {}, s.overrides);
+  const t = Object.assign({}, base, variant || {}, window.HubPresetOverrides()[s.preset] || {});
   t.preset = s.preset; t.fontKey = s.font; t.fontCustom = s.fontCustom; t.font = window.HubFontCss(s.font, s.fontCustom); t.modePref = s.mode; t.mode = want;
   // A local face takes over the numbers too (ticker, OHLC, prices) unless the user turns that off; the bundled
   // Google faces are proportional, so they only cover the interface text and Cascadia keeps the numerals.
@@ -173,6 +277,8 @@ window.HubThemeApply = () => {
   const st = document.documentElement.style;
   for (const k of window.HubThemeKeys) st.setProperty("--" + k, t[k]);
   st.setProperty("--font", t.font); st.setProperty("--mono", t.mono);
+  st.setProperty("--tx-font-scale", String(s.fontScale / 100));   // CSSOM font-size rewrite above
+  window.HubFontScaleRefresh();
   st.setProperty("--tx-wm", String(s.watermark / 100));   // vela.html: symbol watermark strength
   window.__txCandle = s.candleLook;   // web chart bundle: candle look (build_web.py patch_candles)
   document.documentElement.style.colorScheme = t.mode;

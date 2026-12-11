@@ -65,14 +65,45 @@ Baostock 与新浪同为不复权口径（同一根 15 分钟线 OHLC/成交量�
   没有文本输入，而且取色器里的数字框每敲一个字符就重新格式化并提交，看起来像"自动回车"。
   该脚本在弹层里注入一个文本框，接受 `#4a7` / `#46a76f` / `#46a76f80` / `rgb()` / `rgba()` / `hsl()` /
   CSS 颜色名，然后通过 Vela 自己的 `input`+`change` 提交路径写回（预览、最近使用色、已保存设置行为一致）；
-  键盘事件就地拦截，不会被图表快捷键（数字切周期等）抢走。所有颜色字段共用，含蜡烛颜色。
-- `hub/theme.js`：新增 6 个主题预设（Harbor dawn / Moon haze / Cedar smoke / Tottori dunes / Kyoto dusk /
-  Moss light），色值取自 5 档渐变配色（0/25/50/75/100%）；`ramp` 字段保留色阶，
-  设置面板把它们渲染成渐变按钮，文字颜色按中间档亮度自动取深/浅。
+  键盘事件就地拦截，不会被图表快捷键（数字切周期等）抢走。点击 `+` 现在聚焦这个文本框而不是打开
+  Windows 原生取色器——原生取色器的 RGB 数字框每敲一位就提交，会在输入中途关掉；色板仍然可用于点选。
+  输入框下方明确提示可输 `rgb(...)` / `hsl(...)` / `#hex` / 颜色名，不再只看得到 `#RRGGBB`；
+  弹层扫描改用 `setTimeout`（后台/无头标签页不跑 `requestAnimationFrame`，否则新弹层不会带文本框）。
+  所有颜色字段共用，含蜡烛 Body 颜色。
+- **Vela Body 改色同步（2026-12-11）**：颜色守卫原先要等图表加载 1.5 秒后才安装，若在这之前改 Body 颜色，
+  图表变了但 `HubTheme` 没跟着变，下一次主题刷新又把 K 线恢复成旧色。现在工作区一创建就装守卫，
+  `onConfigChanged` 同步到所有图表；改动由真实 Chart settings 的 `rgb()` 输入测试覆盖。
+- **界面字号（2026-12-11）**：Settings → Font → Font size 滑块（80%–150%，默认 100%），
+  同时放大右侧设置面板与图表页里的 Vela 菜单、弹窗和提示文字。数值存在 `chartHubTheme.fontScale`；
+  `hub/theme.js` 把样式表里的 px 字号改写成 `calc(原px * var(--tx-font-scale))`，刷新页面后仍生效。
+- **指标设置窗口加宽（2026-12-11）**：Vela 把指标设置弹窗（`.vela-ind-dialog`）写死为 640px，
+  ICT Unicorn (M1D) 这类长标签脚本会把右侧数值框挤出边界（`overflow-x:hidden` 直接裁掉），
+  且这个问题在 100% 字号下同样存在。`vela.html` 把它加宽到 760px 并限制不超过图表框宽度，
+  Properties 页不受影响（它本来就没有长标签）。回归：`hub/tests/indicator_dialog_width.py`
+  （自带长标签脚本，验证数值框完整落在弹窗内）。
+  它只缩放文字，不改蜡烛、价格轴和面板间距（不是页面缩放）。回归测试：`hub/tests/font_size_ui.py`。
+- **主题导入（2026-12-11）**：Settings → Import palette 接受 JSON（`colors/roles/hub`）或 CSS（`:root` 自定义属性），
+  先预览再选“覆盖当前主题”或“另存为自定义主题”。`hub/color_parse.js` 是两者共用的颜色解析器，
+  `hub/palette_import.js` 只按白名单读取颜色，不注入样式、不执行脚本。导入后不写 `theme.js`：
+  `chartHubPresetOverrides` 存每个预设的覆盖，`chartHubCustomPresets` 存自定义预设，
+  “Reset colours to theme”只清掉当前预设的覆盖，删除自定义主题会退回面板可见的第一个内置主题，全部可逆。
+  未指定的涨跌/OK/错误色继承当前主题，JSON 可用 `hub` 段显式指定。
+  `hub/theme.js` 的 `HubAllPresets()` 把内置与自定义预设合并给设置面板和图表使用。
+- `hub/theme.js`：源码里保留项目**原始自带的全部 10 个**预设（TradeH brand / Graphite & amber / Pure black /
+  Light (white) / Harbor dawn / Moon haze / Cedar smoke / Tottori dunes / Kyoto dusk / Moss light），
+  不新增、不删除。设置面板只显示其中一个——`HUB_VISIBLE_BUILTINS`（2026-12-11）目前是 `["kyoto"]`，
+  并以浅色呈现（`HUB_BUILTIN_VIEW_MODE = { kyoto: "light" }`，仅在全局模式为 auto 时生效，手动 Dark/Light 优先）。
+  想恢复显示全部内置主题，把 `HUB_VISIBLE_BUILTINS` 改成 `null` 即可，源码一行都不用改回去。
+  **自定义导入的主题不受白名单限制**，始终出现在面板里：用 Settings → Import palette 导入并“另存为自定义主题”，
+  存在浏览器 localStorage（`chartHubCustomPresets`），刷新后仍在，随时可删除。
+  其中 6 个预设由 5 档渐变（0/25/50/75/100%）派生，设置面板把 `ramp` 渲染成渐变按钮，
+  文字颜色按中间档亮度自动取深/浅。
 - **明暗配对**：每个预设只有一套手写配色，另一套由 `HubVariant()` 按"保色相、只挪亮度"派生
   （accent 夹到对比安全区而不是简单反相，反相的橙色会变成棕色）。设置面板多了 `As designed / Dark / Light`
   三个按钮，所以"Kyoto 的浅色版"不用另做一个预设；纯黑/纯白这类无色调主题派生后仍是中性灰。
-  回归测试：`node hub/tests/theme_variants.mjs`（10 个预设 × 2 种模式逐项算对比度）。
+  回归测试：`node hub/tests/theme_variants.mjs`（10 个内置预设 × 2 种模式逐项算对比度）、
+  `node hub/tests/palette_import.mjs`（JSON/CSS 解析与本地存储可逆性）、
+  `hub/tests/palette_import_ui.py`（真实设置面板的上传、另存、覆盖与恢复）。
 
 ### 7. Strategy Tester（回测面板）
 

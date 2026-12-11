@@ -1,6 +1,8 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><title>TradeH</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e8a33d'/%3E%3Cpath d='M11,8v16M21,8v16M11,16h10' stroke='%23161b21' stroke-width='4.5' stroke-linecap='round'/%3E%3C/svg%3E">
 <script src="theme.js"></script>
+<script src="color_parse.js"></script>
+<script src="palette_import.js"></script>
 <style>
   * { box-sizing: border-box }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:13px/1.2 var(--font) }
@@ -533,7 +535,12 @@ function renderSettings() {
   d.innerHTML = "<h3>Settings</h3>";
   const sec = (title) => { const x = document.createElement("div"); x.className = "set"; x.innerHTML = `<h4>${title}</h4>`; d.appendChild(x); return x; };
   const pre = sec("Theme"), row = document.createElement("div"); row.className = "presets"; pre.appendChild(row);
-  Object.entries(HubPresets).forEach(([k, orig]) => { const p = HubPalette(k, s.mode); const b = document.createElement("button"); b.textContent = p.label;
+  const allPresets = HubAllPresets(), visible = HubVisiblePresetKeys(), shown = {};
+  visible.forEach((k) => { if (allPresets[k]) shown[k] = allPresets[k]; });
+  Object.entries(shown).forEach(([k, orig]) => {
+    // A visible built-in may pin a display mode (Kyoto dusk -> light), so the chip matches the chart.
+    const chipPref = s.mode === "auto" && window.HubBuiltinViewMode[k] ? window.HubBuiltinViewMode[k] : s.mode;
+    const p = HubPalette(k, chipPref); const b = document.createElement("button"); b.textContent = p.label;
     // Mood presets carry their 5-stop ramp: show it as a gradient chip and pick ink from the mid stop.
     // A preset shown in its derived mode has no ramp for that mode, so the chip falls back to bg -> panel -> accent.
     const flipped = p.mode !== orig.mode, mid = flipped ? p.bg : (p.ramp ? p.ramp[2] : p.bg);
@@ -542,7 +549,7 @@ function renderSettings() {
       : p.ramp ? `linear-gradient(160deg, ${p.ramp[0]}, ${p.ramp[2]} 58%, ${p.ramp[4]})` : p.bg;
     b.style.cssText = `background:${bg};color:${lum > 0.55 ? "#141414" : "#f2f2f2"};border-color:${p.line};text-shadow:0 1px 2px rgba(0,0,0,.28)`;
     b.className = s.preset === k ? "on" : "";
-    b.onclick = () => { HubSettingsSave({ ...s, preset: k, overrides: {} }); themeChanged(); }; row.appendChild(b); });
+    b.onclick = () => { HubSettingsSave({ ...s, preset: k }); themeChanged(); }; row.appendChild(b); });
   // Light / dark: every preset also exists in the other mode (derived in theme.js), so this is one switch for all.
   const md = document.createElement("div"); md.className = "presets"; md.style.margin = "7px 0 0";
   [["auto", "As designed"], ["dark", "Dark"], ["light", "Light"]].forEach(([k, label]) => {
@@ -551,16 +558,84 @@ function renderSettings() {
     b.title = k === "auto" ? "Each preset keeps the mode it was designed in" : `Show every preset in ${k} mode`;
     b.onclick = () => { HubSettingsSave({ ...s, mode: k }); themeChanged(); }; md.appendChild(b); });
   pre.appendChild(md);
-  const fs = sec("Font"), sel = document.createElement("select"); fs.appendChild(sel);
+
+  // Uploaded palettes (2026-12-11): preview first, then either override this preset (reversible) or save a new
+  // custom preset. Nothing here writes to theme.js or to the server; all of it lives in localStorage.
+  const im = sec("Import palette");
+  const imNote = document.createElement("div"); imNote.className = "note"; imNote.style.padding = "0 0 6px";
+  imNote.textContent = "JSON (colors/roles/hub) or CSS (:root custom properties). Unspecified colours keep the current theme.";
+  im.appendChild(imNote);
+  const file = document.createElement("input"); file.type = "file"; file.accept = ".json,.css,application/json,text/css";
+  file.style.cssText = "font:inherit;font-size:11px;max-width:100%"; im.appendChild(file);
+  const chips = document.createElement("div"); chips.style.cssText = "display:flex;gap:4px;flex-wrap:wrap;margin-top:6px"; im.appendChild(chips);
+  const nm = document.createElement("input"); nm.type = "text"; nm.placeholder = "Theme name"; nm.setAttribute("aria-label", "Theme name");
+  nm.style.cssText = "flex:1;min-width:90px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:3px;padding:4px 6px;font:inherit;font-size:11px";
+  const ms = document.createElement("select"); ms.setAttribute("aria-label", "Designed mode");
+  [["dark", "Dark"], ["light", "Light"]].forEach(([v, label]) => ms.add(new Option(label, v)));
+  const mkBtn = (label) => { const b = document.createElement("button"); b.className = "btn"; b.textContent = label; return b; };
+  const ovBtn = mkBtn("覆盖当前主题"), svBtn = mkBtn("另存为自定义主题"), delBtn = mkBtn("删除自定义主题");
+  ovBtn.title = "Apply every colour of the uploaded palette to the current preset. Reset colours to theme restores it.";
+  svBtn.title = "Add the palette as a new preset in the list above.";
+  const row2 = document.createElement("div"); row2.style.cssText = "display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:6px";
+  row2.append(nm, ms, ovBtn, svBtn, delBtn); im.appendChild(row2);
+  delBtn.hidden = !String(s.preset).startsWith("custom_");
+  let pending = null;
+  ovBtn.disabled = svBtn.disabled = true;
+  file.onchange = async () => {
+    pending = null; ovBtn.disabled = svBtn.disabled = true; chips.textContent = "";
+    const f = file.files && file.files[0]; if (!f) return;
+    try {
+      const parsed = window.TradeXPaletteImport.parse(await f.text(), f.name, HubPalette(s.preset, s.mode));
+      pending = parsed; nm.value = parsed.label; ms.value = parsed.mode;
+      (parsed.ramp || []).forEach((c) => { const sp = document.createElement("span"); sp.title = c;
+        sp.style.cssText = `width:20px;height:20px;border-radius:3px;border:1px solid var(--line);background:${c}`; chips.appendChild(sp); });
+      imNote.textContent = `已解析 ${parsed.label}：${HubThemeKeys.length} 个颜色键，${(parsed.ramp || []).length} 档色阶。`;
+      ovBtn.disabled = svBtn.disabled = false;
+    } catch (e) { imNote.textContent = `导入失败：${e.message}`; }
+  };
+  ovBtn.onclick = () => {
+    if (!pending) return;
+    // Only the colours the file names are pinned. Pinning all 14 (the old behaviour) froze the preset: its Dark/Light
+    // switch then changed nothing, because the override still held the other mode's colours.
+    const keys = pending.keys && pending.keys.length ? pending.keys : HubThemeKeys;
+    window.HubPresetOverrideClear(s.preset);          // a new upload replaces the previous pins, no leftovers
+    keys.forEach((k) => window.HubPresetOverrideSet(s.preset, k, pending.theme[k]));
+    imNote.textContent = `已覆盖 ${keys.length} 个颜色；未指定的颜色继续跟随主题，Reset colours to theme 可还原。`;
+    themeChanged();
+  };
+  svBtn.onclick = () => {
+    if (!pending) return;
+    const preset = { key: pending.key, label: (nm.value.trim() || pending.label).slice(0, 48), mode: ms.value, ramp: pending.ramp, ...pending.theme };
+    if (!window.HubCustomPresetSave(preset)) { imNote.textContent = "保存失败：主题 key 无效"; return; }
+    const cur = HubSettingsLoad(); cur.preset = preset.key; cur.mode = "auto"; HubSettingsSave(cur); themeChanged();
+  };
+  delBtn.onclick = () => { if (window.HubCustomPresetDelete(s.preset)) themeChanged(); };
+
+  const fs = sec("Font"), sel = document.createElement("select"); sel.setAttribute("data-tx-font-select", ""); fs.appendChild(sel);
   Object.entries(HubFonts).forEach(([k, f]) => sel.add(new Option(f.label, k))); sel.value = s.font;
   sel.onchange = () => { HubSettingsSave({ ...s, font: sel.value }); themeChanged(); };
   // Fonts only change what is drawn, not the layout, so they apply without re-rendering the panel (which would
   // steal focus from the name field below).
   const applyFont = () => { window.HubThemeApply(); const w = $("frame").contentWindow; if (w) w.postMessage({ cmd: "theme" }, location.origin); paintPreview(); };
+  // Font size (2026-12-11): scales text in this page and in the chart UI (Settings, menus, tooltips).
+  // It rewrites px font-size declarations in CSS, so it does not zoom the canvas, candles or panel padding.
+  const fz = document.createElement("label"), fzr = document.createElement("input"), fzv = document.createElement("span");
+  fzr.type = "range"; fzr.min = "80"; fzr.max = "150"; fzr.step = "5"; fzr.value = String(s.fontScale);
+  fzr.setAttribute("data-tx-font-size", ""); fzv.textContent = s.fontScale + "%";
+  fz.append("Font size", fzr, fzv);
+  fz.title = "Scales interface text here and in the chart UI. Candles, prices and panel spacing are unchanged.";
+  fs.appendChild(fz);
+  fzr.oninput = () => {
+    const v = window.HubFontScaleNormalise(fzr.value);
+    fzv.textContent = v + "%";
+    HubSettingsSave({ ...HubSettingsLoad(), fontScale: v });
+    applyFont();
+  };
   const pv = document.createElement("div");
+  pv.setAttribute("data-tx-font-preview", "");
   pv.style.cssText = "margin-top:7px;padding:7px 9px;border:1px solid var(--line);border-radius:3px;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
   pv.textContent = "Ag 0123.45";
-  function paintPreview() { const cur = HubSettingsLoad(); pv.style.fontFamily = window.HubFontCss(cur.font, cur.fontCustom); }
+  function paintPreview() { const cur = HubSettingsLoad(); pv.style.fontFamily = window.HubFontCss(cur.font, cur.fontCustom); pv.style.fontSize = `calc(15px * ${cur.fontScale / 100})`; }
   fs.appendChild(pv); paintPreview();
   if (s.font === "custom") {
     // A page cannot read the font list on its own: queryLocalFonts() asks the user once per browser profile.
@@ -602,7 +677,7 @@ function renderSettings() {
   const colors = (title, items) => { const x = sec(title);
     items.forEach(([key, label]) => { const l = document.createElement("label"), i = document.createElement("input");
       i.type = "color"; i.value = t[key]; l.append(label, i); x.appendChild(l);
-      i.oninput = () => { const cur = HubSettingsLoad(); cur.overrides[key] = i.value; HubSettingsSave(cur); HubThemeApply();
+      i.oninput = () => { window.HubPresetOverrideSet(HubSettingsLoad().preset, key, i.value); HubThemeApply();
         const w = $("frame").contentWindow; if (w) w.postMessage({ cmd: "theme" }, location.origin); }; });
     return x; };
   const cs = colors("Candles", [["up", "Rising candle"], ["down", "Falling candle"]]);
@@ -624,7 +699,7 @@ function renderSettings() {
     const w = $("frame").contentWindow; if (w) w.postMessage({ cmd: "theme" }, location.origin); };
   const ui = colors("Interface", [["bg", "Chart background"], ["panel", "Panels and bars"], ["text", "Text"], ["dim", "Secondary text"], ["line", "Borders"], ["grid", "Grid lines"], ["accent", "Accent (selection, price)"]]);
   const r = document.createElement("button"); r.className = "reset"; r.textContent = "Reset colours to theme";
-  r.onclick = () => { HubSettingsSave({ ...HubSettingsLoad(), overrides: {} }); themeChanged(); }; ui.appendChild(r);
+  r.onclick = () => { window.HubPresetOverrideClear(HubSettingsLoad().preset); themeChanged(); }; ui.appendChild(r);
 }
 let openPanel = null;
 // Candle colours changed inside a chart's own Chart settings: same saved theme, refresh here (2026-11-25).

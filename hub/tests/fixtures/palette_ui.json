@@ -1,0 +1,13 @@
+{
+  "name": "UI Test Amber",
+  "colors": ["#101010", "#202020", "#78716C", "#F59E0B", "#E7E5E4", "#FAFAF9"],
+  "roles": {
+    "bg": "#101010",
+    "surface": "#202020",
+    "text": "#FAFAF9",
+    "primary": "#F59E0B",
+    "accent": "#78716C",
+    "muted": "#E7E5E4"
+  },
+  "hub": { "up": "#FB4934", "down": "#5E8C31" }
+}
