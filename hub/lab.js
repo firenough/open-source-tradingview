@@ -257,16 +257,26 @@ window.LabTF = {
   // Turn anything like "1", "60", "240", "1D", "1h", "15m" into our code.
   // strict=true (the data path) returns null for a timeframe this app has no series for, instead of silently
   // answering M1: `request.security(sym, "W", close)` used to be handed 1-minute candles and the chart looked fine.
+  //
+  // Case matters and must NOT be normalised: our own codes use an upper M for minutes (M15 = 15 minutes), while
+  // TradingView/Pine use a lower m for minutes and an upper M for months (1M = 1 month, 15M = 15 months). The old
+  // toUpperCase() collapsed the two: `request.security(sym, "1M", ...)` on a daily chart fetched a ONE-MINUTE series
+  // for months, and the indicator drew a "monthly" candle that closed every minute (2026-12-16 diagnostic).
   fromAny(v, strict) {
-    const s = String(v == null ? "" : v).trim().toUpperCase();
+    const raw = String(v == null ? "" : v).trim();
     const direct = { M1: "M1", M5: "M5", M15: "M15", M30: "M30", H1: "H1", H4: "H4", D1: "D1" };
-    if (direct[s]) return direct[s];                    // our own codes ("M15", "H4") round-trip too
-    if (!s) return strict ? null : "M1";                // nothing asked for
-    const map = { 1: "M1", 5: "M5", 15: "M15", 30: "M30", 60: "H1", 240: "H4", 1440: "D1" };
-    const m = s.match(/^(\d*)\s*([SMHDW]?)$/);
+    if (direct[raw]) return direct[raw];                // our own codes, exact case ("M15" = 15 minutes)
+    if (!raw) return strict ? null : "M1";              // nothing asked for
+    const m = /^(\d+)?\s*([A-Za-z])?$/.exec(raw);
     if (!m) return strict ? null : "M1";
-    const n = parseInt(m[1] || "1", 10), u = (m[2] || "").toLowerCase();
-    const minutes = u === "h" ? n * 60 : u === "d" ? n * 1440 : u === "w" ? n * 10080 : u === "s" ? 1 : n;
+    const n = parseInt(m[1] || "1", 10);
+    const u = m[2] || "m";                              // a bare number is minutes (TV): "60" -> 1 hour
+    const map = { 1: "M1", 5: "M5", 15: "M15", 30: "M30", 60: "H1", 240: "H4", 1440: "D1" };
+    let minutes;
+    if (u === "m") minutes = n;                         // m = minutes
+    else if (u === "h" || u === "H") minutes = n * 60;
+    else if (u === "d" || u === "D") minutes = n * 1440;
+    else minutes = NaN;                                 // M = months, W/w = weeks, S/s = seconds: no series for these
     return map[minutes] || (strict ? null : "M1");
   },
 };

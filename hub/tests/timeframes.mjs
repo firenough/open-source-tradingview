@@ -24,6 +24,23 @@ for (const bad of ["W", "1W", "12H", "3m", "D2", "abc", "", null]) {
 }
 ok("strict keeps the known ones", LabTF.fromAny("240", true) === "H4" && LabTF.fromAny("1D", true) === "D1");
 
+// --- month vs minute: TradingView's upper M is MONTHS, lower m is minutes (2026-12-16 diagnostic) ----------
+// `request.security(sym, "1M", ...)` on a D1 chart used to be mapped to M1, so the "monthly" candle was a
+// one-minute series. Week / N-day / N-week have no series here either: strict must say no, not hand back M1.
+for (const bad of ["1M", "15M", "1W", "15W", "15D", "45D", "30S"]) {
+  ok(`strict ${JSON.stringify(bad)} (month/week/N-day) -> null`, LabTF.fromAny(bad, true) === null,
+    String(LabTF.fromAny(bad, true)));
+}
+ok("lower-case m is still minutes", LabTF.fromAny("1m", true) === "M1" && LabTF.fromAny("15m", true) === "M15");
+ok("our own M15 is minutes, not months", LabTF.fromAny("M15", true) === "M15");
+ok("15M and 15m are different things", LabTF.fromAny("15M", true) === null && LabTF.fromAny("15m", true) === "M15");
+ok("a bare number is minutes", LabTF.fromAny("60", true) === "H1" && LabTF.fromAny("240", true) === "H4");
+ok("hours and days accept either case", LabTF.fromAny("1h", true) === "H1" && LabTF.fromAny("1H", true) === "H1"
+  && LabTF.fromAny("1d", true) === "D1" && LabTF.fromAny("1D", true) === "D1");
+ok("N hours / N days are refused when there is no series", LabTF.fromAny("3h", true) === null
+  && LabTF.fromAny("2D", true) === null);
+ok("4h is our H4", LabTF.fromAny("4h", true) === "H4");
+
 // --- the lenient mode is unchanged for the UI (a chart always needs a code) --------------------------------
 ok("lenient still falls back to M1", LabTF.fromAny("W") === "M1" && LabTF.fromAny("nonsense") === "M1");
 
