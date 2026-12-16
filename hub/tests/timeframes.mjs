@@ -19,7 +19,7 @@ for (const [input, want] of [["1", "M1"], ["5", "M5"], ["15", "M15"], ["30", "M3
 }
 
 // --- strict mode: no series -> null, never a silent M1 ----------------------------------------------------
-for (const bad of ["W", "1W", "12H", "3m", "D2", "abc", "", null]) {
+for (const bad of ["12H", "3m", "D2", "abc", "", null]) {
   ok(`strict ${JSON.stringify(bad)} -> null`, LabTF.fromAny(bad, true) === null, String(LabTF.fromAny(bad, true)));
 }
 ok("strict keeps the known ones", LabTF.fromAny("240", true) === "H4" && LabTF.fromAny("1D", true) === "D1");
@@ -27,10 +27,15 @@ ok("strict keeps the known ones", LabTF.fromAny("240", true) === "H4" && LabTF.f
 // --- month vs minute: TradingView's upper M is MONTHS, lower m is minutes (2026-12-16 diagnostic) ----------
 // `request.security(sym, "1M", ...)` on a D1 chart used to be mapped to M1, so the "monthly" candle was a
 // one-minute series. Week / N-day / N-week have no series here either: strict must say no, not hand back M1.
-for (const bad of ["1M", "15M", "1W", "15W", "15D", "45D", "30S"]) {
-  ok(`strict ${JSON.stringify(bad)} (month/week/N-day) -> null`, LabTF.fromAny(bad, true) === null,
+for (const bad of ["15M", "15W", "15D", "45D", "30S"]) {
+  ok(`strict ${JSON.stringify(bad)} (multi-month / N-day / N-week / seconds) -> null`, LabTF.fromAny(bad, true) === null,
     String(LabTF.fromAny(bad, true)));
 }
+// Week and month are now folded from D1 by the data layer (2026-12-16); the parser maps TradingView's names to
+// our derived codes. 1M = 1 month, 1W = 1 week, 15M = 15 months (still no series).
+ok("1M / M are months", LabTF.fromAny("1M", true) === "MO1" && LabTF.fromAny("M", true) === "MO1");
+ok("W / 1W are weeks", LabTF.fromAny("W", true) === "W1" && LabTF.fromAny("1W", true) === "W1");
+ok("derived codes round-trip", LabTF.fromAny("W1", true) === "W1" && LabTF.fromAny("MO1", true) === "MO1");
 ok("lower-case m is still minutes", LabTF.fromAny("1m", true) === "M1" && LabTF.fromAny("15m", true) === "M15");
 ok("our own M15 is minutes, not months", LabTF.fromAny("M15", true) === "M15");
 ok("15M and 15m are different things", LabTF.fromAny("15M", true) === null && LabTF.fromAny("15m", true) === "M15");
@@ -42,7 +47,7 @@ ok("N hours / N days are refused when there is no series", LabTF.fromAny("3h", t
 ok("4h is our H4", LabTF.fromAny("4h", true) === "H4");
 
 // --- the lenient mode is unchanged for the UI (a chart always needs a code) --------------------------------
-ok("lenient still falls back to M1", LabTF.fromAny("W") === "M1" && LabTF.fromAny("nonsense") === "M1");
+ok("lenient keeps the known week and falls back to M1 for nonsense", LabTF.fromAny("W") === "W1" && LabTF.fromAny("nonsense") === "M1");
 
 // --- the vocabulary is complete and consistent -------------------------------------------------------------
 ok("list matches sec", LabTF.list.every((tf) => LabTF.sec[tf] > 0), JSON.stringify(LabTF.list));

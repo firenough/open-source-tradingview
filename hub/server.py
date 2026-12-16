@@ -904,6 +904,24 @@ async def handler(ws):
     finally:
         await _stop_stream(task)
 
+def derived_history(src, symbol, tf, limit, to_ms=None):
+    """Week/month bars folded from D1 (2026-12-16).
+
+    Ask for W1/MO1 (or TradingView's W / 1W / M / 1M) and the daily series is aggregated in the source's local
+    calendar (see feeds/base.py aggregate_daily). The result is not written to bars.db: the forming week/month
+    changes with every bar. Mirrors TradingView: a bar starts on the first trading day of its calendar week/month.
+    """
+    unit = feeds.base.DERIVED_TF.get(tf)
+    if not unit:
+        return history_with_store(src, symbol, tf, limit, to_ms)
+    try:
+        n = max(1, int(limit))
+    except (TypeError, ValueError):
+        n = HISTORY
+    days = min(60000, n * (10 if unit == "W1" else 35) + 60)
+    d1 = history_with_store(src, symbol, "D1", days, to_ms)
+    return feeds.base.aggregate_daily(d1, unit, src)[-n:]
+
 def history_fn(src):
     """Candle history function for a source id: a plugin's history(), else the built-in feeds (Binance default)."""
     if src in STORE_ONLY_SOURCES:
@@ -1474,9 +1492,15 @@ class LabHandler(SimpleHTTPRequestHandler):
             return super().do_GET()
         q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
         try:
-            fn = history_fn(q.get("source"))
-            bars = history_with_store(q.get("source"), q.get("symbol", "BTCUSD"), q.get("tf", "M1"),
-                                      q.get("limit", HISTORY), q.get("to"))
+            src = q.get("source")
+            tf = q.get("tf", "M1")
+            if tf in feeds.base.DERIVED_TF:                 # week / month folded from D1 (2026-12-16)
+                fn = None
+                bars = derived_history(src, q.get("symbol", "BTCUSD"), tf, q.get("limit", HISTORY), q.get("to"))
+            else:
+                fn = history_fn(src)
+                bars = history_with_store(src, q.get("symbol", "BTCUSD"), tf,
+                                          q.get("limit", HISTORY), q.get("to"))
             if fn is arm_history and not bars and not q.get("to"):
                 raise RuntimeError("no candles")
             body, code = json.dumps(bars).encode(), 200
@@ -1655,6 +1679,12 @@ async def main():
     # The rows written by the old rule cannot stay in the same key, so drop that derived key once.
     if bars_store.purge_derived("sina_cn", "H4", 2):
         print("bars_store: dropped the A-share H4 rows written by the old UTC-grid rule (they are re-fetched from the feed)",
+              flush=True)
+    # 2026-12-16: Sina daily rows used the last trade as close. TradingView (and the Exchange's daily file) closes a
+    # completed day at the settlement price, so _parse now reads "s" once the session is done. Rows already in the
+    # store keep the old close (the store is insert-only for settled bars), so drop the key once; the feed refills it.
+    if bars_store.purge_derived("sina", "D1", 2):
+        print("bars_store: dropped the Sina D1 rows that closed at the last trade (now re-read at the settlement close)",
               flush=True)
     feedlog.RECORDER = bars_store.record_stream           # every bar a chart receives is kept on disk
     feedlog.start(FEED_HEALTH, ARM_PORT if REMOTE_ON else None, feed_status)

@@ -164,3 +164,73 @@ async def poll_stream(ws, history_fn, symbol, tf, source, history=1000, every=2.
             last = dict(b)
             now = int(time.time() * 1000)
             await ws.send(json.dumps({"type": "bar", "bar": b, "sent": now, "trade_ms": now, "lag_ms": None}))
+
+# ---------------------------------------------------------------- week / month bars built from D1 ---------------
+# 2026-12-16: Pine `request.security(sym, "1M", ...)` on a daily chart needs monthly candles. The feeds only serve
+# intraday and daily bars, so week and month are DERIVED from D1 here. The rules below were checked against
+# TradingView's own MAF2027 1W/1M table exports: a bar starts on the first trading day of its calendar week
+# (Monday, or the next trading day after a holiday) / calendar month, open = first day's open, high/low = extremes,
+# close = last day's close. 33 of 33 weeks and 7 of 7 months matched exactly wherever both sides had the days.
+from datetime import datetime, timedelta, timezone
+
+try:
+    from zoneinfo import ZoneInfo
+except Exception:                     # very old Python without tzdata: fixed offsets below still work for our feeds
+    ZoneInfo = None
+
+DERIVED_TF = {"W": "W1", "1W": "W1", "W1": "W1", "M": "MO1", "1M": "MO1", "MO1": "MO1"}
+
+# The timezone whose local calendar date a daily bar is stamped with. A D1 bar here is at local midnight, so the
+# session date (not the UTC date) decides its week and month. 24-hour markets (crypto, FX) bucket in UTC, which is
+# also what TradingView does for them.
+DAY_TZ = {
+    "sina": 8, "sina_cn": 8, "sina_cn_adj": 8,           # Chinese futures / A-shares: Asia/Shanghai (no DST)
+    "binance": 0, "bybit": 0, "okx": 0, "coinbase": 0, "kraken": 0, "deriv": 0, "oanda": 0,
+}
+DAY_ZONE = {"sina_us": "America/New_York"}               # US equities: wall-clock midnight with DST
+
+
+def day_tz(src, bars=None):
+    """tzinfo for the local session date of `src`'s daily bars."""
+    src = (src or "binance").lower()
+    if src in DAY_ZONE and ZoneInfo is not None:
+        return ZoneInfo(DAY_ZONE[src])
+    if src in DAY_TZ:
+        return timezone(timedelta(hours=DAY_TZ[src]))
+    # Unknown feed (e.g. the remote MT5 bridge): its D1 bars sit at the broker's local midnight. Read the most
+    # common time-of-day off the bars and turn it into the offset. A broker with DST needs revisiting in the other
+    # half of the year; a fixed offset is still the right calendar date on every non-boundary day.
+    if bars:
+        counts = {}
+        for b in bars:
+            h = int(b["time"]) % 86400
+            counts[h] = counts.get(h, 0) + 1
+        if counts:
+            h = max(counts, key=counts.get) / 3600.0
+            return timezone(timedelta(hours=round(24 - h if h > 12 else -h)))
+    return timezone.utc
+
+
+def aggregate_daily(bars, unit, src=None):
+    """Fold D1 bars into week (`W1`) or month (`MO1`) bars, in the source's local calendar.
+
+    The bar's `time` is its first trading day's D1 time (what TradingView shows as the bar's date), volume is the
+    sum. The current (forming) week/month keeps the D1 bars fetched so far, so it is a partial bar, as on TV.
+    """
+    if unit not in ("W1", "MO1"):
+        return bars
+    tz = day_tz(src, bars)
+    out, key = [], None
+    for b in sorted(bars, key=lambda x: int(x["time"])):
+        d = datetime.fromtimestamp(int(b["time"]), tz)
+        k = d.isocalendar()[:2] if unit == "W1" else (d.year, d.month)
+        if k != key:
+            key = k
+            out.append({**b, "volume": float(b.get("volume") or 0)})
+        else:
+            g = out[-1]
+            g["high"] = max(g["high"], b["high"])
+            g["low"] = min(g["low"], b["low"])
+            g["close"] = b["close"]
+            g["volume"] += float(b.get("volume") or 0)
+    return out

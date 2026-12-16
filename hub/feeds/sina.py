@@ -168,10 +168,22 @@ def _get(api, **params):
 
 def _parse(rows):
     out = []
+    now8 = datetime.now(TZ8)
     for r in rows:
-        fmt = "%Y-%m-%d" if len(r["d"]) == 10 else "%Y-%m-%d %H:%M:%S"
-        t = datetime.strptime(r["d"], fmt).replace(tzinfo=TZ8).timestamp()
-        out.append(bar(int(t), r["o"], r["h"], r["l"], r["c"], r.get("v", 0)))
+        is_day = len(r["d"]) == 10
+        fmt = "%Y-%m-%d" if is_day else "%Y-%m-%d %H:%M:%S"
+        t = datetime.strptime(r["d"], fmt).replace(tzinfo=TZ8)
+        close = r["c"]
+        if is_day:
+            # Sina's daily row carries two closes: "c" is the last trade (what its minute bars end at) and "s" is
+            # the settlement price the Exchange publishes after the day session. TradingView's DAILY bar closes at
+            # "s" once the session is done (checked against MAF2027: TV 2026-12-16 C 3281 = s, last trade c 3323;
+            # O/H/L agreed exactly). Keep "c" while the day is still trading, and for a bar dated in the future (the
+            # night session belongs to the next trading day).
+            settled = t.date() < now8.date() or (t.date() == now8.date() and now8.hour >= 16)
+            if settled and r.get("s") and float(r["s"]) > 0:
+                close = r["s"]
+        out.append(bar(int(t.timestamp()), r["o"], r["h"], r["l"], close, r.get("v", 0)))
     return out
 
 
