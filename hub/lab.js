@@ -171,7 +171,16 @@ window.srcOf = (t) => {
       }
     } catch (_) { /* keep the old list and fall back */ }
   }
-  return s ? s.source : (window.LabSymbols[0] ? window.LabSymbols[0].source : "sina");
+  if (s) return s.source;
+  // A ticker that dropped out of the list (an expired month contract in a saved layout) still belongs to its feed:
+  // resolve it by its prefix (SINA_MA2612 -> sina via any other SINA_ symbol) instead of guessing the first source.
+  const us = t.indexOf("_");
+  if (us > 0) {
+    const pre = t.slice(0, us + 1);
+    const same = window.LabSymbols.find((x) => x.ticker.startsWith(pre));
+    if (same) return same.source;
+  }
+  return window.LabSymbols[0] ? window.LabSymbols[0].source : "sina";
 };
 window.LabDefaultSymbol = (LabSymbols.find((s) => s.source === "arm" && /_XAUUSD$/.test(s.ticker)) || LabSymbols.find((s) => s.ticker === "frxXAUUSD") || LabSymbols.find((s) => /^XAUUSD/.test(s.ticker) && s.source === "mt5") || LabSymbols.find((s) => s.ticker === "BTCUSD") || LabSymbols[0] || { ticker: "BTCUSD" }).ticker;
 

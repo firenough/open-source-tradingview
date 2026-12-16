@@ -17,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.environ.get("TRADEX_DATA") or os.path.join(HERE, "..", "..", "data")
 CFG = os.path.join(DATA, "sources.json")
 _plugins, _syms, _status = {}, {}, {}
+_ver = 0                # bumped on every symbol-list refresh, so caches keyed on it see same-size swaps (monthly expiry)
 _lock = threading.Lock()
 
 def _load_all():
@@ -59,15 +60,22 @@ def manifests():
     return [dict(mod.MANIFEST, enabled=cfg[pid], status=_status.get(pid)) for pid, mod in sorted(_plugins.items())]
 
 def _refresh(pid, mod):
+    global _ver
     try:
         s = mod.symbols()
         for x in s:
             x["source"] = pid
         with _lock:
             _syms[pid] = s
+            _ver += 1
         _status[pid] = {"ok": True, "msg": f"{len(s)} charts"}
     except Exception as e:
         _status[pid] = {"ok": False, "msg": f"symbol list failed: {e.__class__.__name__}"}
+
+
+def version():
+    """Changes whenever any plugin's symbol list was refreshed (even with the same number of symbols)."""
+    return _ver
 
 def symbols_loop():
     """Background: refresh every enabled plugin's symbol list each hour (and soon after one is switched on)."""

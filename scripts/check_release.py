@@ -43,6 +43,7 @@ OFFLINE_PY = [
     "store_conflict.py",
     "store_only_source.py",
     "resample_session.py",
+    "sina_months.py",
     "orderflow_vision.py",
     "own_scripts.py",
 ]

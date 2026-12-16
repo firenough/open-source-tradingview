@@ -1,9 +1,15 @@
 """Sina domestic futures plugin for TradeX (public JSONP feeds, no key).
 
-Ticker format: SINA_RB0 (continuous/main) or SINA_RB2701 (fixed month).
+Ticker format: SINA_RB0 (continuous/main) or SINA_RB2701 / SINA_MA2703 (listed month contract; Sina uses a
+four-digit year for CZCE too). The plain code (RB0, MA2703) is the search key.
+The 36 main contracts are fixed; currently listed month contracts are discovered from Sina's per-product
+listings once a day and cached under <data>/sina_futures_symbols.json. When a refresh fails the list falls back
+to the 36 main contracts only.
 The JSONP wrapper looks like: /*<script>...</script>*/\nvar t=([{...},{...}]);
 """
+import concurrent.futures
 import json
+import os
 import re
 import time
 import urllib.request
@@ -18,19 +24,24 @@ MANIFEST = {
     "needs": "none",
     "official": False,
     "default_on": True,
-    "markets": "国内商品期货连续合约",
+    "markets": "国内商品期货（主连 + 当前挂牌各月合约）",
     "terms": "https://finance.sina.com.cn/futures/",
     "notice": "第三方行情，可能有延迟，仅供看图，不作为交易依据。",
 }
 
 BASE = ("https://stock2.finance.sina.com.cn/futures/api/jsonp_v2.php/"
         "var%20t=/InnerFuturesNewService.")
+LIST_API = ("https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/"
+            "Market_Center.getHQFuturesData")
 HDR = {"User-Agent": "Mozilla/5.0", "Referer": "https://finance.sina.com.cn/"}
 TZ8 = timezone(timedelta(hours=8))
 TF_TYPE = {"M1": 1, "M5": 5, "M15": 15, "M30": 30, "H1": 60}
 POLL_EVERY = 5          # the minute endpoint returns the whole day, so poll slower than the 2 s default
 _DAILY = {}             # symbol -> (fetched_at, bars); the daily endpoint returns the full history every call
 DAILY_TTL = 60
+DATA_DIR = os.environ.get("TRADEX_DATA") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data")
+CACHE = os.path.join(DATA_DIR, "sina_futures_symbols.json")
+CACHE_TTL = 86400       # the listed months change rarely: refresh the listing once a day
 
 # 交易所品种代码 -> (名称, 分组)。分组必须用前端识别的英文类别，否则会被归到 Stocks。
 # 后缀 0 = 主力连续；也可换成具体月份如 RB2701。
@@ -55,10 +66,93 @@ SYMS = [
     ("UR0", "尿素连续", "commodity"), ("PF0", "短纤连续", "commodity"),
 ]
 
+# 品种 -> 新浪行情页“各月份合约列表”的 node（品种专属，如 zc_qh 是甲醇）。
+# Market_Center.getHQFuturesData?node=<node>&base=futures 返回该品种当前挂牌的 主连 + 各月合约。
+NODES = {
+    "RB": "lwg_qh", "HC": "rzjb_qh", "I": "tks_qh", "JM": "jm_qh", "J": "jt_qh",
+    "CU": "tong_qh", "AL": "lv_qh", "ZN": "xing_qh", "NI": "ni_qh", "AU": "hj_qh",
+    "AG": "by_qh", "SC": "yy_qh", "FU": "ry_qh", "LU": "lu_qh", "TA": "pta_qh",
+    "MA": "zc_qh", "PP": "jbx_qh", "L": "lldpe_qh", "V": "pvc_qh", "RU": "xj_qh",
+    "FG": "bl_qh", "SA": "cj_qh", "M": "dp_qh", "Y": "dy_qh", "P": "zly_qh",
+    "C": "hym_qh", "CS": "ymdf_qh", "SR": "bst_qh", "CF": "mh_qh", "JD": "jd_qh",
+    "LH": "lh_qh", "AP": "xpg_qh", "RM": "czp_qh", "OI": "czy_qh", "UR": "ns_qh",
+    "PF": "pf_qh",
+}
+_MONTH_RE = re.compile(r"^([A-Z]+)(\d{4})$")
+
+
+def _listing(code):
+    """Currently listed month contracts of one product, e.g. ['MA2701', ..., 'MA2712']."""
+    req = urllib.request.Request(f"{LIST_API}?node={NODES[code]}&base=futures", headers=HDR)
+    with urllib.request.urlopen(req, timeout=15) as r:
+        rows = json.loads(r.read().decode("utf-8", "replace"))
+    syms = [str(x.get("symbol") or "").upper() for x in (rows or []) if isinstance(x, dict)]
+    if (code + "0") not in syms:        # the node no longer points at this product
+        raise RuntimeError(f"{code}: listing has no {code}0")
+    months = sorted({s for s in syms if (m := _MONTH_RE.match(s)) and m.group(1) == code})
+    if not months:
+        raise RuntimeError(f"{code}: listing has no month contracts")
+    return months
+
+
+def _fetch_months():
+    """One request per product; every product must answer or the whole refresh returns [] (main contracts only)."""
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+            got = dict(zip(NODES, pool.map(_listing, NODES)))
+    except Exception as e:
+        print(f"sina: month contract list failed ({e.__class__.__name__}: {e}); keeping the 36 main contracts only",
+              flush=True)
+        return []
+    return [m for s, _, _ in SYMS for m in got[s[:-1]]]
+
+
+def _cache_ok(rows):
+    """A complete listing of all 36 products and nothing else (a truncated / corrupt cache is refetched)."""
+    if not isinstance(rows, list) or not rows:
+        return False
+    seen = set()
+    for s in rows:
+        m = _MONTH_RE.match(s) if isinstance(s, str) else None
+        if not m or m.group(1) not in NODES:
+            return False
+        seen.add(m.group(1))
+    return seen == set(NODES)
+
+
+def _month_symbols():
+    """Listed month contracts, cached for one day. [] when the listing cannot be fetched (never stale months)."""
+    try:
+        if time.time() - os.stat(CACHE).st_mtime < CACHE_TTL:
+            with open(CACHE, encoding="utf-8") as f:
+                cached = json.load(f)
+            if _cache_ok(cached):
+                return cached
+    except (OSError, ValueError):
+        pass
+    rows = _fetch_months()
+    if not rows:
+        return []
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        tmp = CACHE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(rows, f, ensure_ascii=False)
+        os.replace(tmp, CACHE)
+    except OSError as e:
+        print(f"sina: could not write symbol cache {CACHE}: {e}", flush=True)
+    return rows
+
 
 def symbols():
-    return [{"ticker": "SINA_" + s, "name": n, "group": g, "key": s}
-            for s, n, g in SYMS]
+    out = [{"ticker": "SINA_" + s, "name": n, "group": g, "key": s}
+           for s, n, g in SYMS]
+    label = {s[:-1]: (n[:-2] if n.endswith("连续") else n, g) for s, n, g in SYMS}
+    for sym in _month_symbols():
+        code, tail = _MONTH_RE.match(sym).groups()
+        name, group = label[code]
+        out.append({"ticker": "SINA_" + sym, "name": name + tail, "group": group, "key": sym})
+    return out
 
 
 def _get(api, **params):

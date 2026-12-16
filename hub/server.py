@@ -1235,7 +1235,8 @@ def build_instruments():
     dead = arm_nodata_live()
     arm_ok = [x for x in arm_symbols_cache if arm_raw(x["ticker"]) not in dead]
     syms = arm_ok + bybit_symbols_cache + deriv_symbols_cache + mt5_symbol_list()[0] + (binance_cache["list"] if BINANCE_ON else []) + feeds.all_symbols()
-    if _instr_cache["n"] == (len(syms), len(dead)):
+    cache_key = (len(syms), len(dead), feeds.version())   # version: a monthly contract can expire and another list with the same count
+    if _instr_cache["n"] == cache_key:
         return _instr_cache["data"]
     inst = {}
     for s in syms:
@@ -1261,7 +1262,7 @@ def build_instruments():
     rank = {"commodity": 0, "crypto": 1, "forex": 2, "index": 3, "fund": 5, "stock": 6}
     out.sort(key=lambda i: (-len(i["brokers"]), rank.get(i["cat"], 4), i["key"]))
     data = {"brokers": [{"id": b, "name": n, "short": SHORTS.get(b) or (REMOTE_SHORT if b == "arm" else None)} for b, n in BROKERS], "cats": [{"id": c, "name": n} for c, n in CATS], "instruments": out}
-    _instr_cache.update(n=(len(syms), len(dead)), data=data)
+    _instr_cache.update(n=cache_key, data=data)
     return data
 
 _status_cache = {"at": 0, "data": None}
