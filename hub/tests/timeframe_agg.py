@@ -37,20 +37,17 @@ def iso(ts):
 
 fails = []
 d1 = read("tv-maf2027-d1.csv")
-for unit, fname, skip in (("W1", "tv-maf2027-w1.csv", ("2026-05-18", "2026-08-17")),
-                          ("MO1", "tv-maf2027-1m.csv", ("2026-05", "2026-08"))):
+for unit, fname, skip in (("W1", "tv-maf2027-w1.csv", None),
+                          ("MO1", "tv-maf2027-1m.csv", ("2026-01",))):
     tv = read(fname)
     ours = {iso(b["time"]): b for b in aggregate_daily(d1, unit, "sina")}
     checked = 0
     for t in tv:
         key = iso(t["time"])
-        if unit == "W1":
-            if "2026-05-18" <= key <= "2026-08-17":
-                continue
-        else:
-            # January starts before the D1 export does; May..August is the hole.
-            if key[:7] == "2026-01" or "2026-05" <= key[:7] <= "2026-08":
-                continue
+        # The D1 export now covers every trading day; only January is partial (TV has it from Jan 5, Sina's
+        # history starts Jan 19).
+        if unit == "MO1" and key[:7] == "2026-01":
+            continue
         o = ours.get(key)
         checked += 1
         if o is None:
