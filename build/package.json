@@ -3,7 +3,7 @@
   "private": true,
   "config": {
     "pinetsTag": "v0.13.1",
-    "pinetsCommit": "100357e4297209e4693a75b3f56005ce6a73b259",
+    "pinetsCommit": "57d4da3852d0f11207e6c077a110e9db98045337",
     "velaPinetsTag": "v0.3.5",
     "velaPinetsCommit": "95936d46dcd432b4d90f0a944b22d971a01eadcd"
   },
