@@ -905,20 +905,21 @@ async def handler(ws):
         await _stop_stream(task)
 
 def derived_history(src, symbol, tf, limit, to_ms=None):
-    """Week/month bars folded from D1 (2026-12-16).
+    """Week/month/N-day/N-week bars folded from D1 (2026-12-16; N-day/N-week 2026-12-18).
 
-    Ask for W1/MO1 (or TradingView's W / 1W / M / 1M) and the daily series is aggregated in the source's local
-    calendar (see feeds/base.py aggregate_daily). The result is not written to bars.db: the forming week/month
-    changes with every bar. Mirrors TradingView: a bar starts on the first trading day of its calendar week/month.
+    Ask for W1/MO1/D15/W15 (or TradingView's W / 1W / M / 1M / 15D / 15W) and the daily series is aggregated in
+    the source's local calendar (see feeds/base.py aggregate_daily). The result is not written to bars.db: the
+    forming bar changes with every tick. Week/month bars start on the first trading day of their calendar
+    week/month; N-day/N-week buckets use fixed local-calendar epochs so paging stays aligned.
     """
-    unit = feeds.base.DERIVED_TF.get(tf)
+    unit = feeds.base.derived_unit(tf)
     if not unit:
         return history_with_store(src, symbol, tf, limit, to_ms)
     try:
         n = max(1, int(limit))
     except (TypeError, ValueError):
         n = HISTORY
-    days = min(60000, n * (10 if unit == "W1" else 35) + 60)
+    days = min(60000, n * feeds.base.derived_days(unit) + 60)
     d1 = history_with_store(src, symbol, "D1", days, to_ms)
     return feeds.base.aggregate_daily(d1, unit, src)[-n:]
 
@@ -1494,7 +1495,7 @@ class LabHandler(SimpleHTTPRequestHandler):
         try:
             src = q.get("source")
             tf = q.get("tf", "M1")
-            if tf in feeds.base.DERIVED_TF:                 # week / month folded from D1 (2026-12-16)
+            if feeds.base.derived_unit(tf):                  # week/month/N-day/N-week folded from D1 (2026-12-16)
                 fn = None
                 bars = derived_history(src, q.get("symbol", "BTCUSD"), tf, q.get("limit", HISTORY), q.get("to"))
             else:

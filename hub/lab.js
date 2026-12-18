@@ -253,7 +253,7 @@ window.labBackoff = (n) => Math.min(30000, 500 * Math.pow(2, Math.max(0, (Number
 // Timeframe helpers shared by the pages.
 window.LabTF = {
   list: ["M1", "M5", "M15", "M30", "H1", "H4", "D1"],
-  sec: { M1: 60, M5: 300, M15: 900, M30: 1800, H1: 3600, H4: 14400, D1: 86400, W1: 604800, MO1: 2592000 },
+  sec: { M1: 60, M5: 300, M15: 900, M30: 1800, H1: 3600, H4: 14400, D1: 86400, D2: 172800, D3: 259200, D4: 345600, D15: 1296000, D45: 3888000, W1: 604800, W2: 1209600, W3: 1814400, W15: 9072000, MO1: 2592000 },
   // Turn anything like "1", "60", "240", "1D", "1h", "15m" into our code.
   // strict=true (the data path) returns null for a timeframe this app has no series for, instead of silently
   // answering M1: `request.security(sym, "W", close)` used to be handed 1-minute candles and the chart looked fine.
@@ -264,7 +264,7 @@ window.LabTF = {
   // for months, and the indicator drew a "monthly" candle that closed every minute (2026-12-16 diagnostic).
   fromAny(v, strict) {
     const raw = String(v == null ? "" : v).trim();
-    const direct = { M1: "M1", M5: "M5", M15: "M15", M30: "M30", H1: "H1", H4: "H4", D1: "D1", W1: "W1", MO1: "MO1" };
+    const direct = { M1: "M1", M5: "M5", M15: "M15", M30: "M30", H1: "H1", H4: "H4", D1: "D1", D2: "D2", D3: "D3", D4: "D4", D15: "D15", D45: "D45", W1: "W1", W2: "W2", W3: "W3", W15: "W15", MO1: "MO1" };
     if (direct[raw]) return direct[raw];                // our own codes, exact case ("M15" = 15 minutes)
     if (!raw) return strict ? null : "M1";              // nothing asked for
     const m = /^(\d+)?\s*([A-Za-z])?$/.exec(raw);
@@ -275,10 +275,15 @@ window.LabTF = {
     let minutes;
     if (u === "m") minutes = n;                         // m = minutes
     else if (u === "h" || u === "H") minutes = n * 60;
-    else if (u === "d" || u === "D") minutes = n * 1440;
-    else if (u === "W" || u === "w") return n === 1 ? "W1" : (strict ? null : "M1");   // week, folded from D1
+    else if (u === "d" || u === "D") {                  // days; N>1 folded from D1
+      if (n === 1) return "D1";
+      return [2, 3, 4, 15, 45].includes(n) ? `D${n}` : (strict ? null : "M1");
+    }
+    else if (u === "W" || u === "w") {                  // weeks; N>=1 folded from D1
+      return [1, 2, 3, 15].includes(n) ? `W${n}` : (strict ? null : "M1");
+    }
     else if (u === "M") return n === 1 ? "MO1" : (strict ? null : "M1");               // month (M = months, m = minutes)
-    else minutes = NaN;                                 // S/s = seconds, N-day/N-week: no series for these
+    else minutes = NaN;                                 // S/s = seconds: no series for these
     return map[minutes] || (strict ? null : "M1");
   },
 };

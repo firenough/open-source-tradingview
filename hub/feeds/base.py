@@ -1,5 +1,5 @@
 """Shared helpers for chart-source plugins (see feeds/__init__.py for the plugin contract)."""
-import asyncio, json, ssl, time, urllib.request
+import asyncio, json, re, ssl, time, urllib.request
 
 TF_SEC = {"M1": 60, "M5": 300, "M15": 900, "M30": 1800, "H1": 3600, "H4": 14400, "D1": 86400}
 UA = {"User-Agent": "TradeX/1.0 (+https://github.com/saifullahshafin/open-source-tradingview)"}
@@ -179,6 +179,40 @@ except Exception:                     # very old Python without tzdata: fixed of
     ZoneInfo = None
 
 DERIVED_TF = {"W": "W1", "1W": "W1", "W1": "W1", "M": "MO1", "1M": "MO1", "MO1": "MO1"}
+# N-day / N-week bars (2026-12-18): fxraptor's automatic HTF on D1 asks for W, 15D, 45D and 15W; FM's
+# autoHTF asks for 2D/3D/2W/3W on 2H/3H/8H/12H charts. Accept Pine's `15D` / `2W` and our own `D15` / `W2`.
+_DERIVED_RE = re.compile(r"^(?:(\d+)([DW])|([DW])(\d+))$", re.I)
+
+
+def derived_unit(tf):
+    """Resolve a Pine or TradeX timeframe string to a D1-derived unit (`W1`, `MO1`, `D15`, `W15`, ...).
+
+    Only the folded series exist here: `D1` is a native series, not derived, and other timeframes return None.
+    """
+    tf = str(tf or "").strip()
+    if tf in DERIVED_TF:
+        return DERIVED_TF[tf]
+    m = _DERIVED_RE.fullmatch(tf)
+    if not m:
+        return None
+    n = int(m.group(1) or m.group(4))
+    unit = (m.group(2) or m.group(3)).upper()
+    if (unit == "D" and n not in (2, 3, 4, 15, 45)) or (unit == "W" and n not in (1, 2, 3, 15)):
+        return None
+    return f"{unit}{n}"
+
+
+def derived_days(unit):
+    """Approximate D1 calendar days needed for one derived bar (for history depth)."""
+    if unit == "W1":
+        return 10
+    if unit == "MO1":
+        return 35
+    if unit[:1] == "D" and unit[1:].isdigit():
+        return int(unit[1:])
+    if unit[:1] == "W" and unit[1:].isdigit():
+        return 7 * int(unit[1:])
+    return 35
 
 # The timezone whose local calendar date a daily bar is stamped with. A D1 bar here is at local midnight, so the
 # session date (not the UTC date) decides its week and month. 24-hour markets (crypto, FX) bucket in UTC, which is
@@ -211,19 +245,36 @@ def day_tz(src, bars=None):
     return timezone.utc
 
 
-def aggregate_daily(bars, unit, src=None):
-    """Fold D1 bars into week (`W1`) or month (`MO1`) bars, in the source's local calendar.
+_EPOCH_DAY = datetime(1970, 1, 1).date().toordinal()
+_EPOCH_MONDAY = datetime(1969, 12, 29).date().toordinal()   # Monday of the week containing 1970-01-01
 
-    The bar's `time` is its first trading day's D1 time (what TradingView shows as the bar's date), volume is the
-    sum. The current (forming) week/month keeps the D1 bars fetched so far, so it is a partial bar, as on TV.
+
+def aggregate_daily(bars, unit, src=None):
+    """Fold D1 bars into week/month or N-day/N-week bars, in the source's local calendar.
+
+    Calendar weeks/months mirror TradingView's own bars: a bar starts on the first trading day of its week/month.
+    N-day/N-week buckets are aligned to fixed local-calendar epochs (1970-01-01 and its Monday) so paging with
+    `to` keeps the same bucket boundaries. The bar's `time` is its first trading day's D1 time (what TradingView
+    shows as the bar's date), volume is the sum. The current (forming) bucket keeps the D1 bars fetched so far,
+    so it is a partial bar, as on TV.
     """
-    if unit not in ("W1", "MO1"):
+    unit = str(unit or "")
+    weeks = unit.startswith("W") and unit[1:].isdigit()
+    days = unit.startswith("D") and unit[1:].isdigit()
+    if unit not in ("W1", "MO1") and not weeks and not days:
         return bars
     tz = day_tz(src, bars)
     out, key = [], None
     for b in sorted(bars, key=lambda x: int(x["time"])):
         d = datetime.fromtimestamp(int(b["time"]), tz)
-        k = d.isocalendar()[:2] if unit == "W1" else (d.year, d.month)
+        if unit == "W1":
+            k = d.isocalendar()[:2]
+        elif unit == "MO1":
+            k = (d.year, d.month)
+        elif days:
+            k = (d.date().toordinal() - _EPOCH_DAY) // int(unit[1:])
+        else:
+            k = (d.date().toordinal() - _EPOCH_MONDAY) // (7 * int(unit[1:]))
         if k != key:
             key = k
             out.append({**b, "volume": float(b.get("volume") or 0)})
