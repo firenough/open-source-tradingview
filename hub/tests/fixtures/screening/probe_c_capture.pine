@@ -1,0 +1,9 @@
+//@version=6
+indicator("Probe fixture C")
+
+// Class C: the event is "this if block ran"; there is no plot column and no alertcondition.
+// Decoy text in this comment: request.security( alertcondition( must not be counted.
+var int fixtureEvents = 0
+if close > open and ta.crossover(close, ta.sma(close, 3))
+    fixtureEvents += 1
+    label.new(bar_index, high, "decoy request.security( alertcondition( in a string")

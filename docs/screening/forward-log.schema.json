@@ -1,0 +1,536 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tradex.local/schema/screening-forward-log-v1.json",
+  "title": "TradeX Screen forward log record v1 (S0 frozen)",
+  "description": "One JSON object per JSONL line. kind=run is written once per completed run (idempotent by runId); kind=trigger is written for each matched row; kind=outcome is appended/updated by the T+N evaluator (S6). Pending outcomes never enter the hit-rate denominator.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/runRecord"
+    },
+    {
+      "$ref": "#/$defs/triggerRecord"
+    },
+    {
+      "$ref": "#/$defs/outcomeRecord"
+    }
+  ],
+  "$defs": {
+    "barRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "time",
+        "close"
+      ],
+      "properties": {
+        "time": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "close": {
+          "type": "number"
+        }
+      }
+    },
+    "condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "op"
+      ],
+      "properties": {
+        "field": {
+          "type": "string",
+          "minLength": 1
+        },
+        "op": {
+          "enum": [
+            "is_true",
+            "eq",
+            "neq",
+            "gt",
+            "gte",
+            "lt",
+            "lte",
+            "between"
+          ]
+        },
+        "value": {},
+        "within": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 8,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "v1.2 same-script signal group; trigger.field identifies the concrete matched signal."
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "field"
+          ]
+        },
+        {
+          "required": [
+            "fields"
+          ]
+        }
+      ],
+      "not": {
+        "required": [
+          "field",
+          "fields"
+        ]
+      }
+    },
+    "scriptConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scriptId",
+        "scriptHash",
+        "parameters",
+        "parametersHash"
+      ],
+      "properties": {
+        "scriptId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scriptHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "parameters": {
+          "type": "object"
+        },
+        "parametersHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total",
+        "processed",
+        "succeeded",
+        "skipped",
+        "failed"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "processed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "succeeded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "targetBar": {
+      "title": "per-target bar window recorded on the run record",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "symbol",
+        "barsCount",
+        "firstBarTime",
+        "lastBarTime",
+        "barsHash"
+      ],
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1
+        },
+        "barsCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "firstBarTime": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "lastBarTime": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "barsHash": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "runRecord": {
+      "title": "run record (run-level denominator and configuration)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "runId",
+        "loggedAt",
+        "source",
+        "contractType",
+        "fallbackReason",
+        "poolVersion",
+        "exchanges",
+        "poolActiveTotal",
+        "timeframe",
+        "lookback",
+        "conditions",
+        "scriptConfigs",
+        "engineVersion",
+        "dataCutoff",
+        "startedAt",
+        "endedAt",
+        "counts",
+        "targetBars",
+        "denominator"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "screen-forward-log-v1"
+        },
+        "kind": {
+          "const": "run"
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "loggedAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source": {
+          "const": "sina"
+        },
+        "contractType": {
+          "enum": [
+            "listed_month",
+            "main_continuous"
+          ]
+        },
+        "fallbackReason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "month_list_unavailable",
+            null
+          ]
+        },
+        "poolVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "exchanges": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Selected exchanges (de-duplicated, sorted); always non-empty, including zero-target runs",
+          "items": {
+            "enum": [
+              "SHFE",
+              "INE",
+              "DCE",
+              "CZCE",
+              "CFFEX",
+              "GFEX"
+            ]
+          }
+        },
+        "poolActiveTotal": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of active instruments in the pool (unique symbols, before exchange filtering). counts.total is the target count after exchange filtering and de-duplication."
+        },
+        "timeframe": {
+          "enum": [
+            "M1",
+            "M5",
+            "M15",
+            "M30",
+            "H1",
+            "H4",
+            "D1",
+            "W1",
+            "MO1"
+          ]
+        },
+        "lookback": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "conditions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/condition"
+          }
+        },
+        "scriptConfigs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/scriptConfig"
+          }
+        },
+        "engineVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dataCutoff": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "startedAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "endedAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "counts": {
+          "$ref": "#/$defs/counts"
+        },
+        "targetBars": {
+          "type": "array",
+          "description": "One entry per completed target row in results order (all evaluated targets, including skipped/failed rows); barsHash is null when no evaluated bar window exists",
+          "items": {
+            "$ref": "#/$defs/targetBar"
+          }
+        },
+        "denominator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scanned",
+            "passed",
+            "pendingOutcomes"
+          ],
+          "properties": {
+            "scanned": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "passed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pendingOutcomes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "triggerRecord": {
+      "title": "trigger record (one per matched row)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "triggerId",
+        "runId",
+        "loggedAt",
+        "symbol",
+        "code",
+        "exchange",
+        "field",
+        "condition",
+        "matchedBar",
+        "evaluatedBar",
+        "triggerPrice",
+        "direction",
+        "directionRule",
+        "barsHash"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "screen-forward-log-v1"
+        },
+        "kind": {
+          "const": "trigger"
+        },
+        "triggerId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "runId + ':' + symbol + ':' + field + ':' + matchedBar.time"
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "loggedAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 1
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "exchange": {
+          "enum": [
+            "SHFE",
+            "INE",
+            "DCE",
+            "CZCE",
+            "CFFEX",
+            "GFEX"
+          ]
+        },
+        "field": {
+          "type": "string",
+          "minLength": 1
+        },
+        "condition": {
+          "$ref": "#/$defs/condition"
+        },
+        "matchedBar": {
+          "$ref": "#/$defs/barRef"
+        },
+        "evaluatedBar": {
+          "$ref": "#/$defs/barRef"
+        },
+        "triggerPrice": {
+          "type": "number"
+        },
+        "direction": {
+          "enum": [
+            "bullish",
+            "bearish",
+            "neutral",
+            "unknown"
+          ]
+        },
+        "directionRule": {
+          "type": "string",
+          "minLength": 1
+        },
+        "barsHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "outcomeRecord": {
+      "title": "T+N outcome record",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "kind",
+        "triggerId",
+        "runId",
+        "horizon",
+        "status",
+        "evaluatedAt",
+        "bar",
+        "returnPct",
+        "reason"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "screen-forward-log-v1"
+        },
+        "kind": {
+          "const": "outcome"
+        },
+        "triggerId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "runId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "horizon": {
+          "enum": [
+            "T+1",
+            "T+5",
+            "T+10"
+          ]
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "ready",
+            "unavailable"
+          ]
+        },
+        "evaluatedAt": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "bar": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/barRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "returnPct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

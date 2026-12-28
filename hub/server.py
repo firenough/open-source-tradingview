@@ -16,7 +16,8 @@ Client -> server: {"source": "mt5"|"binance"|"deriv"|"arm"|"bybit", "symbol": "X
 Server -> client: {"type": "history", "bars": [...]}, then {"type": "bar", "bar": {...}, "sent": epoch_ms}
                   {"type": "error", "msg": "..."}
 """
-import asyncio, json, re, subprocess, threading, time, urllib.request, functools, os, sys
+import asyncio, importlib.util, json, math, re, subprocess, threading, time, urllib.request, functools, os, sys
+from datetime import datetime, timedelta, timezone
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 import websockets
 try:
@@ -43,6 +44,13 @@ import logbus, feedlog
 import bars_store  # local bar DB: deep history the free feeds cannot page back to (data/bars.db)
 import own_scripts  # the user's own Pine scripts as files in a folder (Indicators > Personal)
 import feeds  # chart-source plugins (hub/feeds/)
+from feeds import sina as sina_feed  # screening pool (S1 /api/screening/pool)
+
+# S6 forward log: local JSONL store + T+N evaluator live in hub/screen/forward.py (stdlib only). Loaded by path
+# because hub/screen is not a python package; POST /api/screening/log is the only route that calls it.
+_sf_spec = importlib.util.spec_from_file_location("screen_forward", os.path.join(HERE, "screen", "forward.py"))
+screen_forward = importlib.util.module_from_spec(_sf_spec)
+_sf_spec.loader.exec_module(screen_forward)
 
 HTTP_PORT = int(os.environ.get("HUB_HTTP_PORT", "8770"))
 WS_PORT = int(os.environ.get("HUB_WS_PORT", "8765"))
@@ -1313,6 +1321,9 @@ def feed_status():
 # Public-ready file serving (2026-11-23): only the app's own pages and libraries. Never logs, user data, caches, code,
 # backups or screenshots (they used to be served: every file in this folder answered 200).
 _STATIC_RE = re.compile(r"^/(?:vendor/)?[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:html|js|css|png|svg|ico|woff|woff2)$")
+# S6: the screening drawer's own modules live in hub/screen/ (screen/ui.js, screen/ui.css, ...) and are loaded by
+# hub.html as relative paths -> /screen/<file>.js|css. Only that one folder with the same safe file name shape.
+_SCREEN_ASSET_RE = re.compile(r"^/screen/[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:js|css)$")
 _PRIV_JS_RE = re.compile(r"^/private/([A-Za-z0-9_-]+\.js)$")   # private/web/<name>.js, only when private/ exists
 def static_allowed(path):
     from urllib.parse import urlparse, unquote
@@ -1321,7 +1332,106 @@ def static_allowed(path):
         return True
     if any(part.startswith(".") for part in p.split("/") if part):   # no dotfiles or dot-folders
         return False
-    return bool(_STATIC_RE.match(p)) and ".bak" not in p and ".." not in p and "\\" not in p
+    return bool(_STATIC_RE.match(p) or _SCREEN_ASSET_RE.match(p)) and ".bak" not in p and ".." not in p and "\\" not in p
+
+# ---- screening closed-bar filter (S1, contract.md section 6) ------------------------------------------------
+# GET /api/bars?...&closed=1&now=<unix-ms> keeps only bars proven closed at `now`; without `closed=1` the chart
+# path is byte-for-byte the old behaviour (forming bar included). Rules frozen by S0 in docs/screening/contract.md
+# section 6 and covered by docs/screening/fixtures/closed_cases.json (34 fixed-clock cases).
+SCREEN_OPEN_PERIODS = ("M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1", "MO1")
+_TZ8 = timezone(timedelta(hours=8))
+_DAY_MS = 86400 * 1000
+_H4_MS = 4 * 3600 * 1000
+_D1_CLOSE_MS = 16 * 3600 * 1000
+_OPEN_TF = ("M1", "M5", "M15", "M30", "H1")
+
+
+def _closed_bj_midnight_ms(t_ms):
+    """True when t_ms is 00:00:00.000 Beijing time."""
+    return (t_ms + 8 * 3600 * 1000) % _DAY_MS == 0
+
+
+def _closed_bj_date(t_ms):
+    return datetime.fromtimestamp(t_ms / 1000, _TZ8).date()
+
+
+def _closed_next_monday_ms(t_ms):
+    d = _closed_bj_date(t_ms)
+    monday = d - timedelta(days=d.weekday())
+    start = datetime(monday.year, monday.month, monday.day, tzinfo=_TZ8)
+    return int((start + timedelta(days=7)).timestamp() * 1000)
+
+
+def _closed_next_month_ms(t_ms):
+    d = _closed_bj_date(t_ms)
+    y, m = (d.year + 1, 1) if d.month == 12 else (d.year, d.month + 1)
+    return int(datetime(y, m, 1, tzinfo=_TZ8).timestamp() * 1000)
+
+
+def closed_reason(tf, t_ms, now_ms):
+    """Return (closed, reason) for one bar timestamp (ms) at clock now_ms (ms)."""
+    if tf in _OPEN_TF:
+        return (t_ms <= now_ms, "closed" if t_ms <= now_ms else "end_time_after_now")
+    if tf == "H4":
+        if t_ms % _H4_MS != 0:
+            return (False, "unaligned_h4_bucket")
+        return (t_ms + _H4_MS <= now_ms, "closed" if t_ms + _H4_MS <= now_ms else "bucket_end_after_now")
+    if tf == "D1":
+        if not _closed_bj_midnight_ms(t_ms):
+            return (False, "unaligned_d1_midnight")
+        ok = t_ms + _D1_CLOSE_MS <= now_ms
+        return (ok, "closed" if ok else "day_settlement_after_now")
+    if tf == "W1":
+        if not _closed_bj_midnight_ms(t_ms):
+            return (False, "unaligned_week_midnight")
+        ok = _closed_next_monday_ms(t_ms) <= now_ms
+        return (ok, "closed" if ok else "week_end_after_now")
+    if tf == "MO1":
+        if not _closed_bj_midnight_ms(t_ms):
+            return (False, "unaligned_month_midnight")
+        ok = _closed_next_month_ms(t_ms) <= now_ms
+        return (ok, "closed" if ok else "month_end_after_now")
+    raise ValueError(f"unsupported timeframe for closed filter: {tf}")
+
+
+def closed_tf(tf):
+    """Canonical v1 period for the closed filter (W/1W -> W1, M/1M -> MO1); only the 9 open periods pass."""
+    canon = feeds.base.derived_unit(tf) or tf
+    if canon not in SCREEN_OPEN_PERIODS:
+        raise ValueError(f"unsupported timeframe for closed filter: {tf}")
+    return canon
+
+
+def closed_filter_clock(tf, now_raw=None):
+    """(canonical tf, now_ms) for a closed=1 request.
+    Screening callers pass now=dataCutoff (the run's closed-judgment business clock; contract §5/§6).
+    Omitting now keeps the server clock for ad-hoc/manual closed=1 reads; invalid values raise ValueError."""
+    canon = closed_tf(tf)
+    if now_raw in (None, ""):
+        now_ms = int(time.time() * 1000)
+    else:
+        try:
+            now_ms = int(now_raw)
+        except (TypeError, ValueError):
+            raise ValueError("invalid now")
+        if now_ms < 0:
+            raise ValueError("invalid now")
+    return canon, now_ms
+
+
+def filter_closed_bars(tf, bars, now_ms):
+    """Keep only bars proven closed at now_ms; unaligned / unprovable bars are dropped (never treated as closed)."""
+    canon = closed_tf(tf)
+    kept = []
+    for b in bars or []:
+        t = b.get("time") if isinstance(b, dict) else None
+        if not isinstance(t, (int, float)) or isinstance(t, bool) or not math.isfinite(t):
+            continue
+        ok, _why = closed_reason(canon, int(t) * 1000, int(now_ms))
+        if ok:
+            kept.append(b)
+    return kept
+
 
 class LabHandler(SimpleHTTPRequestHandler):
     def parse_request(self):
@@ -1475,6 +1585,23 @@ class LabHandler(SimpleHTTPRequestHandler):
                 return self._json(bars_store.stats(int(q.get("limit", 40))), 200)
             except Exception as e:
                 return self._json({"error": f"{e.__class__.__name__}: {e}"}, 500)
+        if self.path.startswith("/api/screening/pool"):
+            # S1 pool snapshot (docs/screening/contract.md section 4): default = currently listed month contracts
+            # filtered by the company-basis margin rule (3 lots <= 20,000 CNY); main continuous only as a fallback
+            # when both the month list and its 24 h disk cache are unavailable. One response never mixes both.
+            q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+            want = q.get("contractType") or None
+            if want not in (None, "listed_month", "main_continuous"):
+                return self._json({"error": f"invalid contractType: {want}"}, 400)
+            try:
+                pool = sina_feed.pool_snapshot(requested_type=want)
+            except sina_feed.PoolUnavailable as e:
+                code = 409 if str(e) == "month_list_available" else 503
+                return self._json({"error": f"pool unavailable: {e}", "reason": str(e)}, code)
+            except Exception as e:
+                logbus.ev("server", "warn", f"screening pool: {e.__class__.__name__}: {e}", every=30)
+                return self._json({"error": f"{e.__class__.__name__}: {e}"}, 500)
+            return self._json(pool, 200)
         if not self.path.startswith("/api/bars"):
             page = urlparse(self.path).path
             m = _PRIV_JS_RE.match(page)
@@ -1492,6 +1619,13 @@ class LabHandler(SimpleHTTPRequestHandler):
                 return self._bytes(html.encode("utf-8"), "text/html; charset=utf-8")
             return super().do_GET()
         q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+        closed_on = q.get("closed") in ("1", "true")
+        closed_tf_canon, closed_now_ms = None, None
+        if closed_on:
+            try:
+                closed_tf_canon, closed_now_ms = closed_filter_clock(q.get("tf", "M1"), q.get("now"))
+            except ValueError as e:   # bad tf or now: refuse before touching any feed
+                return self._json({"error": str(e)}, 400)
         try:
             src = q.get("source")
             tf = q.get("tf", "M1")
@@ -1502,6 +1636,8 @@ class LabHandler(SimpleHTTPRequestHandler):
                 fn = history_fn(src)
                 bars = history_with_store(src, q.get("symbol", "BTCUSD"), tf,
                                           q.get("limit", HISTORY), q.get("to"))
+            if closed_on:                                    # S1 closed=1: drop forming / unprovable bars
+                bars = filter_closed_bars(closed_tf_canon, bars, closed_now_ms)
             if fn is arm_history and not bars and not q.get("to"):
                 raise RuntimeError("no candles")
             body, code = json.dumps(bars).encode(), 200
@@ -1550,12 +1686,15 @@ class LabHandler(SimpleHTTPRequestHandler):
         return self._json(obj, code)
 
     def do_POST(self):
-        """Only /api/restart (Restart button), /api/layouts/* (saved layouts), /api/own-scripts/* (the script folder)
-        and the private extension's routes. Same-origin JSON only, so another web page open in the browser cannot
-        act through this local server."""
+        """Only /api/restart (Restart button), /api/layouts/* (saved layouts), /api/own-scripts/* (the script folder),
+        POST /api/screening/log (S6 forward log) and the private extension's routes. Same-origin JSON only, so
+        another web page open in the browser cannot act through this local server."""
+        from urllib.parse import urlparse
+        post_path = urlparse(self.path).path
         allowed = ("/api/restart", "/api/layouts/", "/api/own-scripts/") + (tuple(PRIV.post_prefixes()) if PRIV and hasattr(PRIV, "post_prefixes") else ())
         n = int(self.headers.get("Content-Length") or 0)
-        if not self.path.startswith(allowed):
+        is_log = post_path == "/api/screening/log"
+        if not (is_log or self.path.startswith(allowed)):
             return self._refuse({"error": "not found"}, 404)
         origin = self.headers.get("Origin", "")
         if not origin_allowed(origin):
@@ -1563,9 +1702,23 @@ class LabHandler(SimpleHTTPRequestHandler):
             return self._refuse({"error": "forbidden origin"}, 403)
         if "application/json" not in self.headers.get("Content-Type", ""):
             return self._refuse({"error": "JSON only"}, 415)
-        if n > (2_100_000 if self.path.startswith(("/api/layouts/", "/api/own-scripts/")) else 300000):
+        if is_log:
+            limit = screen_forward.MAX_BODY_BYTES
+        elif self.path.startswith(("/api/layouts/", "/api/own-scripts/")):
+            limit = 2_100_000
+        else:
+            limit = 300000
+        if n > limit:
             return self._refuse({"error": "too large"}, 413)
         body = self.rfile.read(n)
+        if is_log:
+            code, obj = screen_forward.handle_post(body)
+            if code == 200:
+                logbus.ev("server", "info", "screening log: run %s %s (%d record(s))" % (
+                    obj.get("runId"), "duplicate" if obj.get("duplicate") else "stored", obj.get("records", 0)))
+            else:
+                logbus.ev("server", "warn", "screening log rejected: %s (%s)" % (obj.get("error"), obj.get("detail")), every=10)
+            return self._json(obj, code)
         if self.path.startswith("/api/own-scripts/"):
             code, obj = own_scripts.handle_post(self.path, body)
             return self._json(obj, code)

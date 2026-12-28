@@ -1,0 +1,9 @@
+//@version=6
+indicator("TradeX Screen S3 test fixture")
+
+// Self-written S3 unit-test fixture (not a production script and not derived from third-party source).
+// Emits one event, one state and one metric column for executor semantics tests.
+isUp = close > open
+plot(isUp ? 1 : 0, "SIG_TEST", display = display.data_window)
+plot(isUp, "ST_OPEN", display = display.data_window)
+plot(ta.sma(close, 3), "MET_MA3", display = display.data_window)

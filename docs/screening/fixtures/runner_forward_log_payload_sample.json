@@ -1,0 +1,109 @@
+{
+  "schemaVersion": "screen-forward-log-v1",
+  "runId": "run-sample-1",
+  "records": [
+    {
+      "schemaVersion": "screen-forward-log-v1",
+      "kind": "run",
+      "runId": "run-sample-1",
+      "loggedAt": 1767260000000,
+      "source": "sina",
+      "contractType": "listed_month",
+      "fallbackReason": null,
+      "poolVersion": "sample-pv-1",
+      "exchanges": [
+        "CZCE"
+      ],
+      "poolActiveTotal": 2,
+      "timeframe": "M15",
+      "lookback": 30,
+      "conditions": [
+        {
+          "field": "script:breaker-fvg#SIG_UNI_FORM",
+          "op": "is_true",
+          "within": 3
+        },
+        {
+          "field": "bar.close",
+          "op": "gt",
+          "value": 0
+        }
+      ],
+      "scriptConfigs": [
+        {
+          "scriptId": "breaker-fvg",
+          "scriptHash": "22ed64fbb1b3be6037140b711dae07ee48df7925d76179adb6e7f670d54d0256",
+          "parameters": {
+            "pivLen": 5,
+            "minSweep": 0.1,
+            "fvgWait": 5,
+            "minZone": 0.15,
+            "maxWait": 60,
+            "maxRun": 120
+          },
+          "parametersHash": "553a9354679f964ea42a0546b91d5085becaa75d01f7caa38f363f4b491f0822"
+        }
+      ],
+      "engineVersion": "vela-0.10.19/vela-pinets-0.3.5/pinets-0.13.1/bundle-4161e267a3aa",
+      "dataCutoff": 1767255000000,
+      "startedAt": 1767260000000,
+      "endedAt": 1767260000000,
+      "counts": {
+        "total": 2,
+        "processed": 2,
+        "succeeded": 2,
+        "skipped": 0,
+        "failed": 0
+      },
+      "targetBars": [
+        {
+          "symbol": "SINA_AP2704",
+          "barsCount": 30,
+          "firstBarTime": 1767225600000,
+          "lastBarTime": 1767251700000,
+          "barsHash": "ab5e9aa8a3dd6eff8c078f2520cec98825f91e8acae8e2a866d0fa3dcbbff46f"
+        },
+        {
+          "symbol": "SINA_MA2703",
+          "barsCount": 30,
+          "firstBarTime": 1767225600000,
+          "lastBarTime": 1767251700000,
+          "barsHash": "ab5e9aa8a3dd6eff8c078f2520cec98825f91e8acae8e2a866d0fa3dcbbff46f"
+        }
+      ],
+      "denominator": {
+        "scanned": 2,
+        "passed": 1,
+        "pendingOutcomes": 1
+      }
+    },
+    {
+      "schemaVersion": "screen-forward-log-v1",
+      "kind": "trigger",
+      "triggerId": "run-sample-1:SINA_AP2704:script:breaker-fvg#SIG_UNI_FORM:1767250800000",
+      "runId": "run-sample-1",
+      "loggedAt": 1767260000000,
+      "symbol": "SINA_AP2704",
+      "code": "AP2704",
+      "exchange": "CZCE",
+      "field": "script:breaker-fvg#SIG_UNI_FORM",
+      "condition": {
+        "field": "script:breaker-fvg#SIG_UNI_FORM",
+        "op": "is_true",
+        "within": 3
+      },
+      "matchedBar": {
+        "time": 1767250800000,
+        "close": 105.7
+      },
+      "evaluatedBar": {
+        "time": 1767251700000,
+        "close": 106.3
+      },
+      "triggerPrice": 105.7,
+      "direction": "unknown",
+      "directionRule": "event_direction_not_exported_v1",
+      "barsHash": "ab5e9aa8a3dd6eff8c078f2520cec98825f91e8acae8e2a866d0fa3dcbbff46f"
+    }
+  ]
+}

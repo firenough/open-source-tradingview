@@ -9,7 +9,14 @@ What it runs by default: everything that needs no network, no browser and no run
 Two opt-in groups, because they need something running:
 
   --live      smoke_deploy.py, against the hub at 127.0.0.1:8770 (skipped if it is down);
-  --browser   the headless-Chrome suites (need CDP on 9222; skipped if the port is closed).
+  --browser   the headless-Chrome suites. The existing ones need CDP on 9222 (skipped if the port is
+              closed); screening_ui_unicorn.py is self-contained (it starts its own headless Chrome on a spare
+              debug port with a throwaway profile) and only needs a local Chrome binary (CHROME env or a
+              standard install path), so it runs even when 9222 is closed.
+
+Screening suites registered with S6 (screening_closed.py, screening_pool.py, screening_forward.py are
+offline; screening_ui_unicorn.py is in the --browser group; the screening_*.mjs suites are picked up by the
+*.mjs glob above).
 
 The third-party version guard (hub/tests/third_party_versions.mjs) is part of the default set: a release built from
 a tree whose THIRD_PARTY_NOTICES.md disagrees with build/engine-baseline.json must not ship.
@@ -47,6 +54,10 @@ OFFLINE_PY = [
     "timeframe_agg.py",
     "orderflow_vision.py",
     "own_scripts.py",
+    # S6: screening suites (offline: throwaway TRADEX_DATA + spare port; screening_forward also runs forward.py CLI)
+    "screening_closed.py",
+    "screening_pool.py",
+    "screening_forward.py",
 ]
 LIVE_PY = ["smoke_deploy.py"]
 BROWSER_PY = [
@@ -61,6 +72,10 @@ BROWSER_PY = [
     "palette_import_ui.py",
     "font_size_ui.py",
     "font_local.py",
+]
+# Self-launching browser suites: they start their own headless Chrome (no CDP on 9222 needed) and clean up.
+BROWSER_SELF_PY = [
+    "screening_ui_unicorn.py",  # v1.1: Unicorn A/B, OR, result filter, real bundle + worker + HTF
 ]
 
 
@@ -78,6 +93,20 @@ def cdp_up():
             return True
     except OSError:
         return False
+
+
+def chrome_bin():
+    """A local Chrome/Chromium binary for self-launching browser suites (CHROME env or standard install path)."""
+    env = os.environ.get("CHROME", "").strip()
+    if env and os.path.isfile(env):
+        return env
+    for p in (r"C://Program Files//Google//Chrome//Application//chrome.exe",
+              r"C://Program Files (x86)//Google//Chrome//Application//chrome.exe",
+              "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+              "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"):
+        if os.path.isfile(p):
+            return p
+    return shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chrome")
 
 
 def run(name, cmd, timeout):
@@ -125,6 +154,12 @@ def main():
             py_tests += BROWSER_PY
         else:
             skipped.append(("--browser", "no headless Chrome listening on 9222"))
+        chrome = chrome_bin()
+        if chrome:
+            os.environ.setdefault("CHROME", chrome)
+            py_tests += BROWSER_SELF_PY
+        else:
+            skipped.append(("--browser(self-launch)", "no Chrome binary found (set CHROME to chrome.exe)"))
 
     if args.only:
         node_tests = [n for n in node_tests if args.only in n]

@@ -1,0 +1,7 @@
+//@version=5
+indicator("Probe fixture D")
+
+// Class D: an external library import that is not available offline -> compile/run fails.
+import TradeX/NoSuchLibrary/1
+
+plot(close, "SHOULD_NOT_RUN")

@@ -1,0 +1,954 @@
+{
+  "version": "s0-closed-v1",
+  "frozenAt": "2026-12-21",
+  "timezone": "Asia/Shanghai (fixed UTC+8, no DST)",
+  "rules": {
+    "M1/M5/M15/M30/H1": "Sina bars are end-labelled (bar.time = bar end, Beijing). Closed iff bar.time_ms <= now_ms.",
+    "H4": "Bar.time is the UTC-epoch 4h bucket start. Closed iff bar.time % 4h == 0 and bar.time_ms + 4h <= now_ms.",
+    "D1": "Bar.time is Beijing 00:00 of the trading day. Closed iff bar.time_ms + 16h <= now_ms (settlement close available; 15:00-16:00 window conservatively excluded).",
+    "W1": "Bar.time is Beijing 00:00 of the first trading day of the ISO week. Closed iff next Monday 00:00 Beijing <= now_ms.",
+    "MO1": "Bar.time is Beijing 00:00 of the first trading day of the calendar month. Closed iff first day of next month 00:00 Beijing <= now_ms.",
+    "uncertain": "Unaligned timestamps and any bar that cannot be proven closed are excluded; never treated as closed."
+  },
+  "cases": [
+    {
+      "id": "m1_intraday_forming",
+      "tf": "M1",
+      "nowMs": 1797834397000,
+      "nowBeijing": "2026-12-21 14:26:37.000",
+      "bars": [
+        {
+          "time": 1797834300,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797834360,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797834420,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1797834300,
+        1797834360
+      ],
+      "note": "Sina M1 bar end-labelled; 14:27 bar is forming at 14:26:37 and must be excluded"
+    },
+    {
+      "id": "m1_boundary_exact",
+      "tf": "M1",
+      "nowMs": 1797834420000,
+      "nowBeijing": "2026-12-21 14:27:00.000",
+      "bars": [
+        {
+          "time": 1797834360,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797834420,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1797834360,
+        1797834420
+      ],
+      "note": "bar with time == now is closed"
+    },
+    {
+      "id": "m5_forming",
+      "tf": "M5",
+      "nowMs": 1797834599999,
+      "nowBeijing": "2026-12-21 14:29:59.999",
+      "bars": [
+        {
+          "time": 1797834300,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797834600,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1797834300
+      ],
+      "note": "M5 14:30 bar still forming 1 ms before its end"
+    },
+    {
+      "id": "m5_boundary_exact",
+      "tf": "M5",
+      "nowMs": 1797834600000,
+      "nowBeijing": "2026-12-21 14:30:00.000",
+      "bars": [
+        {
+          "time": 1797834300,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797834600,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1797834300,
+        1797834600
+      ],
+      "note": "M5 boundary inclusive"
+    },
+    {
+      "id": "m15_forming",
+      "tf": "M15",
+      "nowMs": 1797834599999,
+      "nowBeijing": "2026-12-21 14:29:59.999",
+      "bars": [
+        {
+          "time": 1797833700,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797834600,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1797833700
+      ],
+      "note": "M15 forming excluded"
+    },
+    {
+      "id": "m15_boundary_exact",
+      "tf": "M15",
+      "nowMs": 1797834600000,
+      "nowBeijing": "2026-12-21 14:30:00.000",
+      "bars": [
+        {
+          "time": 1797833700,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797834600,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1797833700,
+        1797834600
+      ],
+      "note": "M15 boundary inclusive"
+    },
+    {
+      "id": "m30_forming",
+      "tf": "M30",
+      "nowMs": 1797835499999,
+      "nowBeijing": "2026-12-21 14:44:59.999",
+      "bars": [
+        {
+          "time": 1797833700,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797835500,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1797833700
+      ],
+      "note": "M30 forming excluded"
+    },
+    {
+      "id": "m30_boundary_exact",
+      "tf": "M30",
+      "nowMs": 1797835500000,
+      "nowBeijing": "2026-12-21 14:45:00.000",
+      "bars": [
+        {
+          "time": 1797833700,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797835500,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1797833700,
+        1797835500
+      ],
+      "note": "M30 boundary inclusive"
+    },
+    {
+      "id": "m30_night_cross_day",
+      "tf": "M30",
+      "nowMs": 1797618599999,
+      "nowBeijing": "2026-12-19 02:29:59.999",
+      "bars": [
+        {
+          "time": 1797606000,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797611400,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797613200,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797615000,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797616800,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797618600,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1797606000,
+        1797611400,
+        1797613200,
+        1797615000,
+        1797616800
+      ],
+      "note": "SC night session crosses midnight; 02:30 bar forming at 02:29:59.999"
+    },
+    {
+      "id": "m30_night_close_exact",
+      "tf": "M30",
+      "nowMs": 1797618600000,
+      "nowBeijing": "2026-12-19 02:30:00.000",
+      "bars": [
+        {
+          "time": 1797616800,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797618600,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1797616800,
+        1797618600
+      ],
+      "note": "SC 02:30 night close boundary"
+    },
+    {
+      "id": "m30_weekend_holiday",
+      "tf": "M30",
+      "nowMs": 1797739200000,
+      "nowBeijing": "2026-12-20 12:00:00.000",
+      "bars": [
+        {
+          "time": 1797604200,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797606000,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1797604200,
+        1797606000
+      ],
+      "note": "Sunday: Friday night bars stay closed"
+    },
+    {
+      "id": "m30_lunch_break",
+      "tf": "M30",
+      "nowMs": 1797827400000,
+      "nowBeijing": "2026-12-21 12:30:00.000",
+      "bars": [
+        {
+          "time": 1797822900,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797831900,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1797822900
+      ],
+      "note": "lunch break: afternoon 13:45 bar is in the future"
+    },
+    {
+      "id": "h1_day_close",
+      "tf": "H1",
+      "nowMs": 1797836399999,
+      "nowBeijing": "2026-12-21 14:59:59.999",
+      "bars": [
+        {
+          "time": 1797833700,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797836400,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1797833700
+      ],
+      "note": "H1 15:00 bar is still forming before 15:00"
+    },
+    {
+      "id": "h1_day_close_exact",
+      "tf": "H1",
+      "nowMs": 1797836400000,
+      "nowBeijing": "2026-12-21 15:00:00.000",
+      "bars": [
+        {
+          "time": 1797833700,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797836400,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1797833700,
+        1797836400
+      ],
+      "note": "H1 close boundary inclusive"
+    },
+    {
+      "id": "h1_night_cross_day",
+      "tf": "H1",
+      "nowMs": 1797611400000,
+      "nowBeijing": "2026-12-19 00:30:00.000",
+      "bars": [
+        {
+          "time": 1797602400,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797606000,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797613200,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797616800,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1797602400,
+        1797606000
+      ],
+      "note": "SC H1 night bars across midnight"
+    },
+    {
+      "id": "h4_bucket_forming",
+      "tf": "H4",
+      "nowMs": 1797839999999,
+      "nowBeijing": "2026-12-21 15:59:59.999",
+      "bars": [
+        {
+          "time": 1797811200,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797825600,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1797811200
+      ],
+      "note": "H4 UTC-grid bucket [12:00,16:00) excluded until its grid end"
+    },
+    {
+      "id": "h4_bucket_boundary_exact",
+      "tf": "H4",
+      "nowMs": 1797840000000,
+      "nowBeijing": "2026-12-21 16:00:00.000",
+      "bars": [
+        {
+          "time": 1797811200,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797825600,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1797811200,
+        1797825600
+      ],
+      "note": "H4 bucket end boundary inclusive"
+    },
+    {
+      "id": "h4_night_cross_day",
+      "tf": "H4",
+      "nowMs": 1797868800000,
+      "nowBeijing": "2026-12-22 00:00:00.000",
+      "bars": [
+        {
+          "time": 1797854400,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1797854400
+      ],
+      "note": "H4 bucket [20:00,24:00) closes at next calendar day 00:00"
+    },
+    {
+      "id": "h4_night_forming",
+      "tf": "H4",
+      "nowMs": 1797868799999,
+      "nowBeijing": "2026-12-21 23:59:59.999",
+      "bars": [
+        {
+          "time": 1797854400,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [],
+      "note": "H4 night bucket still forming 1 ms before midnight"
+    },
+    {
+      "id": "d1_intraday_prev_session_only",
+      "tf": "D1",
+      "nowMs": 1797834397000,
+      "nowBeijing": "2026-12-21 14:26:37.000",
+      "bars": [
+        {
+          "time": 1797523200,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797782400,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1797523200
+      ],
+      "note": "even if a D1 row dated today were present intraday it must be excluded; last closed is 2026-12-18"
+    },
+    {
+      "id": "d1_settlement_window",
+      "tf": "D1",
+      "nowMs": 1797838200000,
+      "nowBeijing": "2026-12-21 15:30:00.000",
+      "bars": [
+        {
+          "time": 1797523200,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797782400,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1797523200
+      ],
+      "note": "15:00-16:00 excluded: feed close is last trade c, not settlement s"
+    },
+    {
+      "id": "d1_closed_at_16",
+      "tf": "D1",
+      "nowMs": 1797840000000,
+      "nowBeijing": "2026-12-21 16:00:00.000",
+      "bars": [
+        {
+          "time": 1797523200,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797782400,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1797523200,
+        1797782400
+      ],
+      "note": "D1 closes at 16:00 Beijing (settlement switch)"
+    },
+    {
+      "id": "d1_boundary_before",
+      "tf": "D1",
+      "nowMs": 1797580799999,
+      "nowBeijing": "2026-12-18 15:59:59.999",
+      "bars": [
+        {
+          "time": 1797523200,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [],
+      "note": "D1 boundary 1 ms before 16:00"
+    },
+    {
+      "id": "w1_week_boundary",
+      "tf": "W1",
+      "nowMs": 1797782399999,
+      "nowBeijing": "2026-12-20 23:59:59.999",
+      "bars": [
+        {
+          "time": 1796572800,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797177600,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1796572800
+      ],
+      "note": "week of 2026-12-14 still open on Sunday 2026-12-20"
+    },
+    {
+      "id": "w1_week_closed_monday",
+      "tf": "W1",
+      "nowMs": 1797782400000,
+      "nowBeijing": "2026-12-21 00:00:00.000",
+      "bars": [
+        {
+          "time": 1796572800,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1797177600,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1796572800,
+        1797177600
+      ],
+      "note": "week of 2026-12-14 closes at Monday 2026-12-21 00:00 Beijing"
+    },
+    {
+      "id": "w1_holiday_first_day_tuesday",
+      "tf": "W1",
+      "nowMs": 1791734399999,
+      "nowBeijing": "2026-10-11 23:59:59.999",
+      "bars": [
+        {
+          "time": 1791388800,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [],
+      "note": "holiday week: bar starts on first trading day Thu 2026-10-08; ISO week ends Mon 2026-10-12"
+    },
+    {
+      "id": "w1_holiday_week_closed",
+      "tf": "W1",
+      "nowMs": 1791734400000,
+      "nowBeijing": "2026-10-12 00:00:00.000",
+      "bars": [
+        {
+          "time": 1791388800,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1791388800
+      ],
+      "note": "holiday week closes at Mon 2026-10-12 00:00"
+    },
+    {
+      "id": "mo1_month_boundary",
+      "tf": "MO1",
+      "nowMs": 1798732799999,
+      "nowBeijing": "2026-12-31 23:59:59.999",
+      "bars": [
+        {
+          "time": 1793548800,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1796054400,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1793548800
+      ],
+      "note": "December 2026 month bar still forming on 2026-12-31"
+    },
+    {
+      "id": "mo1_month_closed",
+      "tf": "MO1",
+      "nowMs": 1798732800000,
+      "nowBeijing": "2027-01-01 00:00:00.000",
+      "bars": [
+        {
+          "time": 1793548800,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1796054400,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1793548800,
+        1796054400
+      ],
+      "note": "December 2026 closes at 2027-01-01 00:00 Beijing"
+    },
+    {
+      "id": "mo1_intraday_december",
+      "tf": "MO1",
+      "nowMs": 1797834397000,
+      "nowBeijing": "2026-12-21 14:26:37.000",
+      "bars": [
+        {
+          "time": 1793548800,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        },
+        {
+          "time": 1796054400,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [
+        1793548800
+      ],
+      "note": "on 2026-12-21 the last closed MO1 is November 2026"
+    },
+    {
+      "id": "unaligned_h4_excluded",
+      "tf": "H4",
+      "nowMs": 1797840000000,
+      "nowBeijing": "2026-12-21 16:00:00.000",
+      "bars": [
+        {
+          "time": 1797827400,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [],
+      "note": "H4 bar time not on UTC 4h grid cannot be proven closed"
+    },
+    {
+      "id": "unaligned_d1_excluded",
+      "tf": "D1",
+      "nowMs": 1797868800000,
+      "nowBeijing": "2026-12-22 00:00:00.000",
+      "bars": [
+        {
+          "time": 1797786000,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [],
+      "note": "D1 bar time not Beijing midnight cannot be proven closed"
+    },
+    {
+      "id": "unaligned_mo1_excluded",
+      "tf": "MO1",
+      "nowMs": 1801411200000,
+      "nowBeijing": "2027-02-01 00:00:00.000",
+      "bars": [
+        {
+          "time": 1796088600,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [],
+      "note": "MO1 bar time not Beijing midnight cannot be proven closed"
+    },
+    {
+      "id": "empty_window",
+      "tf": "M1",
+      "nowMs": 1797834000000,
+      "nowBeijing": "2026-12-21 14:20:00.000",
+      "bars": [
+        {
+          "time": 1797834060,
+          "open": 99.0,
+          "high": 101.0,
+          "low": 98.0,
+          "close": 100.0,
+          "volume": 10.0
+        }
+      ],
+      "expectedClosedTimes": [],
+      "note": "only forming bars -> empty closed window -> insufficient_bars"
+    }
+  ]
+}

@@ -1,0 +1,1318 @@
+{
+  "contractVersion": "screen-v1-g0-accepted-single-script",
+  "status": "g0-accepted-2026-12-21-17:20-single-script-v1-s1-open",
+  "generatedAt": "2026-12-21",
+  "sources": {
+    "plan": "筛选面板任务计划书_v1.4.md",
+    "handoff": "筛选面板子任务交接说明_v2.md",
+    "schema": "contract.schema.json",
+    "forwardLogSchema": "forward-log.schema.json",
+    "fields": "fields.json",
+    "hashVectors": "hash-vectors.json",
+    "report": "P0_report.md",
+    "htfReport": "P0_htf.md",
+    "evidenceDir": ".verify-1221/s0"
+  },
+  "source": "sina",
+  "contractTypes": [
+    "listed_month",
+    "main_continuous"
+  ],
+  "fallback": {
+    "rule": "default listed_month; main_continuous only when month-list request fails AND no valid TTL cache exists; never mix in one run; single-symbol bars failure never triggers pool fallback",
+    "fallbackReasonByContractType": {
+      "listed_month": null,
+      "main_continuous": "month_list_unavailable"
+    }
+  },
+  "exchanges": [
+    "SHFE",
+    "INE",
+    "DCE",
+    "CZCE",
+    "CFFEX",
+    "GFEX"
+  ],
+  "periods": {
+    "enabled": [
+      "M1",
+      "M5",
+      "M15",
+      "M30",
+      "H1",
+      "H4",
+      "D1",
+      "W1",
+      "MO1"
+    ],
+    "hidden": {
+      "N-day / N-week": "no TV export parity data; excluded from v1 catalog"
+    },
+    "source": {
+      "M1": "sina native",
+      "M5": "sina native",
+      "M15": "sina native",
+      "M30": "sina native",
+      "H1": "sina native",
+      "H4": "resample(H1) UTC epoch 4h buckets",
+      "D1": "sina daily",
+      "W1": "aggregate(D1) Beijing week",
+      "MO1": "aggregate(D1) Beijing month"
+    }
+  },
+  "limits": {
+    "maxConditions": 2,
+    "minConditions": 1,
+    "conditionEvaluation": "independent, no short-circuit; every condition returns status/value/evaluatedBar; event also matchedBar",
+    "eqNeqNumericRelTolerance": 1e-9,
+    "barsStrictlyAscendingUniqueTime": true,
+    "ohlcFiniteAndConsistent": "low <= min(open,close) <= max(open,close) <= high; volume >= 0",
+    "sinaPerInstrumentLookbackCap": 1023
+  },
+  "conditionKinds": {
+    "event": {
+      "ops": [
+        "is_true"
+      ],
+      "within": "required integer 1..1000"
+    },
+    "state": {
+      "ops": [
+        "eq",
+        "neq",
+        "gt",
+        "gte",
+        "lt",
+        "lte"
+      ],
+      "within": "forbidden"
+    },
+    "metric": {
+      "ops": [
+        "eq",
+        "neq",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "between"
+      ],
+      "between": "two finite endpoints, min <= max",
+      "within": "forbidden"
+    }
+  },
+  "issueCodes": [
+    "fetch_error",
+    "insufficient_bars",
+    "eval_error",
+    "missing_column",
+    "data_error",
+    "invalid_bars",
+    "timeout",
+    "cancelled"
+  ],
+  "runEvents": [
+    "run.started",
+    "run.progress",
+    "symbol.done",
+    "symbol.issue",
+    "run.done",
+    "run.error",
+    "run.cancelled"
+  ],
+  "hash": {
+    "algorithm": "SHA-256 lowercase hex over UTF-8 canonical bytes",
+    "canonicalization": "RFC 8785 (JCS) subset: no whitespace; object keys sorted recursively by UTF-16 code units; ECMAScript Number::toString formatting; -0 -> 0; integral numbers without decimal point; NaN/Infinity forbidden",
+    "pythonWarning": "json.dumps differs for -0.0, 10.0, 1e-7; normalize via RFC 8785 serializer before hashing",
+    "barsHashInput": "array of [time,open,high,low,close,volume] tuples for the full evaluated closed-bar window in strictly ascending time order",
+    "barsHashWindow": "bars fetched -> filtered by closed rules at dataCutoff -> sliced to last lookback bars; never first/last only, never sampled",
+    "parametersHashInput": "scriptConfigs[].parameters normalized by same canonicalizer",
+    "emptyObjectParametersHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "vectors": "hash-vectors.json (4 vectors, recomputed by Node v24.15.0 crypto and Python hashlib)"
+  },
+  "lookback": {
+    "definition": "max number of closed bars in the evaluated window (positive integer)",
+    "order": "closed-filter first (clock=dataCutoff), then take last up to lookback bars",
+    "formingBars": "never passed to script"
+  },
+  "dataCutoff": {
+    "unit": "unix ms",
+    "definition": "closing-judgment clock for the run; equivalent to /api/bars?closed=1&now=dataCutoff",
+    "constraints": [
+      "same for all symbols in a run",
+      "dataCutoff <= startedAt",
+      "recorded in run request and snapshot",
+      "changing dataCutoff or lookback makes results stale"
+    ]
+  },
+  "emptyOrInsufficientWindow": {
+    "execution": "script is NOT executed",
+    "status": "issue",
+    "issueCode": "insufficient_bars",
+    "barsCount": "0 for empty window, else actual available closed bars",
+    "firstBarTime": "actual or null",
+    "lastBarTime": "actual or null",
+    "barsHash": null,
+    "conditions": [],
+    "matched": "omitted (must not be recorded as not_matched)"
+  },
+  "closedBar": {
+    "api": "GET /api/bars?...&closed=1&now=<unix-ms>",
+    "nowDefault": "server current time when omitted",
+    "withoutClosedParam": "keep existing chart behavior (forming bar included)",
+    "unalignedPolicy": "exclude bars that cannot be aligned/proven; reason unaligned_*; never treat weekend/holiday as universal close rule",
+    "rules": {
+      "M1": {
+        "timeSemantics": "end-of-interval label",
+        "closedWhen": "time <= now"
+      },
+      "M5": {
+        "timeSemantics": "end-of-interval label",
+        "closedWhen": "time <= now"
+      },
+      "M15": {
+        "timeSemantics": "end-of-interval label",
+        "closedWhen": "time <= now"
+      },
+      "M30": {
+        "timeSemantics": "end-of-interval label",
+        "closedWhen": "time <= now"
+      },
+      "H1": {
+        "timeSemantics": "end-of-interval label",
+        "closedWhen": "time <= now"
+      },
+      "H4": {
+        "timeSemantics": "UTC epoch bucket start",
+        "closedWhen": "time % 14400000 == 0 && time + 14400000 <= now"
+      },
+      "D1": {
+        "timeSemantics": "Beijing 00:00 (UTC 16:00 previous day)",
+        "closedWhen": "time aligned to Beijing 00:00 && time + 57600000 <= now",
+        "note": "15:00-16:00 conservatively excluded until settlement price active"
+      },
+      "W1": {
+        "timeSemantics": "first trading day of week Beijing 00:00",
+        "closedWhen": "next natural week Monday Beijing 00:00 <= now"
+      },
+      "MO1": {
+        "timeSemantics": "first trading day of month Beijing 00:00",
+        "closedWhen": "first day of next month Beijing 00:00 <= now"
+      }
+    },
+    "evidence": {
+      "fixedClockCases": 34,
+      "fixture": "fixtures/closed_cases.json",
+      "referenceImplementation": ".verify-1221/s0/closed_ref.py",
+      "liveCheck": ".verify-1221/s0/closed_live.json (2026-12-21 14:28:38 Beijing)"
+    }
+  },
+  "evaluationHost": {
+    "decision": "shell loads vela.bundle.js and creates VelaLab.PineWorkerEngine on demand only when the screening panel opens",
+    "closedPanelRequirement": "no bundle load, no worker creation, no new screening requests",
+    "measured": {
+      "hubBaseline": {
+        "topVelaLab": "undefined",
+        "topBundleResources": 0,
+        "frameBundleResources": 1,
+        "frameBundleDecodedBytes": 3812583
+      },
+      "shellDynamicInject": {
+        "loadMs": 54.1,
+        "jsHeapDeltaBytes": 7644432,
+        "workerTargetsDelta": 0
+      },
+      "engineCreate": {
+        "workerTargetsDelta": 1,
+        "fixturePrepareMs": 46.9,
+        "fixtureExecuteMs": [
+          25.5,
+          5.4
+        ]
+      },
+      "fixturePage": {
+        "readySec": 0.25,
+        "navDurationMs": 106,
+        "jsHeapUsedBytes": 7506644
+      }
+    },
+    "fallbackOption": "separate hidden vela.html iframe + controlled postMessage (not measured)",
+    "s0CodeBoundary": "no production hub/vela/feeds/scripts/pine changes"
+  },
+  "htfPoc": {
+    "script": "ict unicorn model clean pro.pine",
+    "scriptSha256": "2aec39af8c0ac246a4d21e22396233d3fa0930eb3bbfdcc95ca39a1916e8e9a8",
+    "call": "request.security(syminfo.tickerid, tf, f_unicorn(), lookahead=barmerge.lookahead_off)",
+    "tfDefault": "1",
+    "tfMapping": "Pine timeframe string passed through (e.g. \"15\",\"60\",\"240\",\"D\")",
+    "fetchSeries": "Worker postMessage gateway; host fetchSeries(symbol,timeframe,{from,to}) returns bars with ms timestamps clipped to from/to; cache hit => 0 calls",
+    "threePathParity": "3 boxes / 3 labels identical on 1023 M15 bars (ms) + 505 H1 bars (ms); chart runScript ms 4933; worker first 176ms/warm 68.7-85ms; node first 56.89ms/warm 56.01-58.38ms",
+    "decision": "path feasible only; NOT in v1; inclusion requires scope change and user confirmation (plus S2 screening copy outputting plots fields)"
+  },
+  "forwardLog": {
+    "schema": "forward-log.schema.json",
+    "schemaVersion": "screen-forward-log-v1",
+    "records": [
+      "run",
+      "trigger",
+      "outcome"
+    ],
+    "sample": "fixtures/forward_log_sample.json",
+    "horizons": [
+      "T+1",
+      "T+5",
+      "T+10"
+    ],
+    "outcomeStatus": [
+      "pending",
+      "ready",
+      "unavailable"
+    ],
+    "denominatorRule": "pending outcomes never enter completed-sample denominator",
+    "runRecordScope": "G4 rework 2026-12-22: kind=run also requires exchanges (sorted unique non-empty), poolActiveTotal (unique active symbols in the pool before exchange filtering; counts.total is the filtered target count <= poolActiveTotal), and targetBars [{symbol,barsCount,firstBarTime,lastBarTime,barsHash}] one entry per completed target row in results order (barsHash null when no evaluated window). Added in place under screen-forward-log-v1: S6 endpoint/storage is not implemented yet and no stored logs exist; S6 must implement against the extended schema.",
+    "storage": "<data_dir>/screening_log.jsonl where data_dir = explicit path -> TRADEX_DATA -> <repo>/data (append-only, locked via screening_log.lock, idempotent by runId fingerprint); plan v1.4 section 9 proposal implemented in S6, still pending user confirmation of the path",
+    "sampleNote": "sample updated to margin-filtered pool counts (176), poolVersion with margin table version, engineVersion bundle-4161e267a3aa"
+  },
+  "fieldCatalog": {
+    "file": "fields.json",
+    "status": "draft-g0-scope-locked",
+    "warning": "defaultCondition entries remain placeholders pending user confirmation; v1 script scope locks script fields to breaker-fvg (planned until S2 official copy); update-m1d/flux-charts marked deferred_v1_5; agpro-series is a candidate and not in the v1 catalog yet"
+  },
+  "schemaValidation": {
+    "validator": "S0 lightweight draft 2020-12 subset (.verify-1221/s0/validate_schemas.py)",
+    "standardLibraryUsed": false,
+    "limitation": "not an official jsonschema/ajv validator; semantic rules enforced by S3 contract.js and tests",
+    "contractSchema": {
+      "valid": 8,
+      "invalid": 30,
+      "passed": 38
+    },
+    "forwardLogSchema": {
+      "valid": 5,
+      "invalid": 16,
+      "passed": 21
+    },
+    "total": "59/59",
+    "evidence": ".verify-1221/s0/schema_check.json"
+  },
+  "benchmark": {
+    "input": {
+      "tf": "M15",
+      "limit": 600,
+      "symbols": 359,
+      "file": ".verify-1221/s0/pool_bars_M15_600.json",
+      "fetchedAt": "2026-12-21 14:29:05",
+      "marginFilter": "two subsets generated from 筛选池_保证金测算明细_2026-12-21.csv: company176 and exchange226; same M15x600 bars snapshot (14:29)"
+    },
+    "runner": "Node v24.15.0 PineEngine single thread",
+    "target": "actual available month pool x 2 conditions (excluding network) < 10s",
+    "results": {
+      "update-m1d": {
+        "prepareMs": 133.29,
+        "coldMs": 1157.54,
+        "warmMeanMs": 606.48,
+        "warmMedianMs": 635.21,
+        "warmP95Ms": 757,
+        "warmMaxMs": 895.35,
+        "worstSymbol": "AG2706",
+        "totalMs": 218277.14,
+        "wallMs": 218415.99,
+        "plotKeys": 0,
+        "errors": 0
+      },
+      "breaker-fvg": {
+        "prepareMs": 32.17,
+        "coldMs": 228.27,
+        "warmMeanMs": 114.54,
+        "warmMedianMs": 119.39,
+        "warmP95Ms": 141.01,
+        "warmMaxMs": 151.61,
+        "worstSymbol": "I2704",
+        "totalMs": 41234.66,
+        "wallMs": 41271.45,
+        "plotKeys": 7,
+        "errors": 0
+      },
+      "flux-charts": {
+        "prepareMs": 121.19,
+        "coldMs": 736.6,
+        "warmMeanMs": 416.46,
+        "warmMedianMs": 427.14,
+        "warmP95Ms": 587.79,
+        "warmMaxMs": 865.01,
+        "worstSymbol": "RU2707",
+        "totalMs": 149829.1,
+        "wallMs": 149955.99,
+        "plotKeys": 4,
+        "errors": 0
+      },
+      "agpro-series": {
+        "prepareMs": 74.89,
+        "coldMs": 368.72,
+        "warmMeanMs": 116.12,
+        "warmMedianMs": 116.35,
+        "warmP95Ms": 170.13,
+        "warmMaxMs": 209.52,
+        "worstSymbol": "FU2708",
+        "totalMs": 41940.41,
+        "wallMs": 42020.37,
+        "plotKeys": 0,
+        "errors": 0
+      }
+    },
+    "totalWallMs": 451663.8,
+    "symbolsWithLessThan600Bars": 51,
+    "verdict": "both margin-filtered pools fail <10s target on single-thread Node; even ideal 8-worker linear estimate is ~26.7s (company176) / ~32.2s (exchange226); real browser multi-worker throughput and condition evaluation cost not measured; user decision required",
+    "evidence": ".verify-1221/s0/p0_bench.json",
+    "byPool": {
+      "company176": {
+        "basis": "company",
+        "symbols": 176,
+        "barsLimit": 600,
+        "fetchedAt": "2026-12-21 14:29:05",
+        "executionsPerScript": 176,
+        "errors": 0,
+        "totalWallMs": 213544,
+        "results": {
+          "update-m1d": {
+            "prepareMs": 124.65,
+            "coldMs": 1147.42,
+            "warmMeanMs": 592.98,
+            "warmMedianMs": 621.8,
+            "warmP95Ms": 712.5,
+            "warmMaxMs": 1033.21,
+            "worstSymbol": "MA2709",
+            "totalMs": 104919.79,
+            "wallMs": 105098.2,
+            "plotKeys": 0
+          },
+          "breaker-fvg": {
+            "prepareMs": 25.77,
+            "coldMs": 219.67,
+            "warmMeanMs": 112.92,
+            "warmMedianMs": 120.1,
+            "warmP95Ms": 140.59,
+            "warmMaxMs": 164.46,
+            "worstSymbol": "SA2702",
+            "totalMs": 19980.39,
+            "wallMs": 20073.95,
+            "plotKeys": 7
+          },
+          "flux-charts": {
+            "prepareMs": 63,
+            "coldMs": 736.97,
+            "warmMeanMs": 389.57,
+            "warmMedianMs": 408.63,
+            "warmP95Ms": 527.22,
+            "warmMaxMs": 681.25,
+            "worstSymbol": "V2706",
+            "totalMs": 68911.17,
+            "wallMs": 69034.72,
+            "plotKeys": 4
+          },
+          "agpro-series": {
+            "prepareMs": 46.63,
+            "coldMs": 221.57,
+            "warmMeanMs": 108.86,
+            "warmMedianMs": 105.81,
+            "warmP95Ms": 157.02,
+            "warmMaxMs": 189.29,
+            "worstSymbol": "CS2709",
+            "totalMs": 19271.96,
+            "wallMs": 19337.15,
+            "plotKeys": 0
+          }
+        },
+        "symbolsWithLessThan600Bars": 29,
+        "effectiveEvaluablePoolMax": 147,
+        "idealLinear8WorkerSec": 26.7,
+        "verdict": "not met (<10s target) on single-thread; browser multi-worker throughput not measured",
+        "evidence": ".verify-1221/s0/p0_bench_company176.json"
+      },
+      "exchange226": {
+        "basis": "exchange",
+        "symbols": 226,
+        "barsLimit": 600,
+        "fetchedAt": "2026-12-21 14:29:05",
+        "executionsPerScript": 226,
+        "errors": 0,
+        "totalWallMs": 257863.5,
+        "results": {
+          "update-m1d": {
+            "prepareMs": 122.55,
+            "coldMs": 1099.8,
+            "warmMeanMs": 558.11,
+            "warmMedianMs": 591.85,
+            "warmP95Ms": 655.69,
+            "warmMaxMs": 722.57,
+            "worstSymbol": "SA2703",
+            "totalMs": 126674.41,
+            "wallMs": 126801.21,
+            "plotKeys": 0
+          },
+          "breaker-fvg": {
+            "prepareMs": 33.54,
+            "coldMs": 240.97,
+            "warmMeanMs": 111.94,
+            "warmMedianMs": 119.81,
+            "warmP95Ms": 137.26,
+            "warmMaxMs": 151.49,
+            "worstSymbol": "CS2701",
+            "totalMs": 25427.87,
+            "wallMs": 25464.74,
+            "plotKeys": 7
+          },
+          "flux-charts": {
+            "prepareMs": 52.36,
+            "coldMs": 686.96,
+            "warmMeanMs": 361.26,
+            "warmMedianMs": 377.25,
+            "warmP95Ms": 470.49,
+            "warmMaxMs": 644.51,
+            "worstSymbol": "V2706",
+            "totalMs": 81971.46,
+            "wallMs": 82026.8,
+            "plotKeys": 4
+          },
+          "agpro-series": {
+            "prepareMs": 25.58,
+            "coldMs": 227.3,
+            "warmMeanMs": 103.62,
+            "warmMedianMs": 101.45,
+            "warmP95Ms": 158.46,
+            "warmMaxMs": 189.07,
+            "worstSymbol": "V2711",
+            "totalMs": 23542.76,
+            "wallMs": 23570.78,
+            "plotKeys": 0
+          }
+        },
+        "symbolsWithLessThan600Bars": 39,
+        "effectiveEvaluablePoolMax": 187,
+        "idealLinear8WorkerSec": 32.2,
+        "verdict": "not met (<10s target) on single-thread; browser multi-worker throughput not measured",
+        "evidence": ".verify-1221/s0/p0_bench_exchange226.json"
+      }
+    },
+    "old359": {
+      "symbols": 359,
+      "totalWallMs": 451663.8,
+      "errors": 0,
+      "note": "pre-margin-filter historical baseline; retained for comparison only",
+      "evidence": ".verify-1221/s0/p0_bench.json"
+    }
+  },
+  "poolSnapshot": {
+    "capturedAtBeijing": "2026-12-21 14:25:58",
+    "productsOk": 36,
+    "productsExpected": 36,
+    "listedMonthContracts": 359,
+    "exchangeCountsAll": {
+      "shfe": 113,
+      "dce": 126,
+      "ine": 18,
+      "czce": 102
+    },
+    "exchangeCountsMissing": [
+      "CFFEX",
+      "GFEX"
+    ],
+    "afterMarginFilter": {
+      "company": {
+        "pass": 176,
+        "exchanges": {
+          "shfe": 23,
+          "dce": 68,
+          "czce": 85,
+          "ine": 0
+        },
+        "products": [
+          "RB",
+          "HC",
+          "TA",
+          "MA",
+          "PP",
+          "L",
+          "V",
+          "FG",
+          "SA",
+          "M",
+          "C",
+          "CS",
+          "SR",
+          "JD",
+          "AP(2: AP2704,AP2705)",
+          "RM",
+          "UR",
+          "PF"
+        ]
+      },
+      "exchange": {
+        "pass": 226,
+        "exchanges": {
+          "shfe": 35,
+          "dce": 88,
+          "czce": 101,
+          "ine": 2
+        }
+      },
+      "selected": "company"
+    },
+    "zeroVolumeSymbols": 0,
+    "http429": 0,
+    "timeouts": 0,
+    "evidence": ".verify-1221/s0/p0_pool_snapshot.json"
+  },
+  "openDecisions": [
+    "S1 PASSED (G1 2026-12-22); S2 breaker-fvg formal screening copy, column catalog and license evidence delivered 2026-12-22; user confirmations applied 2026-12-22 (is_true+within=5, minBars=21, supportedPeriods=[\"M15\"], license released); awaiting lead G2",
+    "default thresholds: breaker-fvg 4 event columns confirmed 2026-12-22 (is_true + within=5, within counts closed bars, M15 ~= 75 min, not alert/display gating, allowed 1-1000); base field defaultCondition thresholds remain draft pending user confirmation (does not block S2 catalog)",
+    "agpro-series as second v1 script (needs user/lead confirmation and frozen column names)",
+    "breaker-fvg license/provenance RESOLVED 2026-12-22: LunqFX, TradingView script ncO5H2lB, published 2026-10-23T13:58:41Z, downloaded 2026-12-07 (local mtime), sha256 898aca543b8b17f5b4db0947f938fea98533fa83689178bedccffda85af5e646; OPEN-SOURCE SCRIPT page badge captured (screenshot+DOM); no other license declared in source; MPL-2.0 (TradingView open-source default); third-party source not committed to repo (local my-pine/screen only); off-v1 scripts (agpro/update-m1d/flux-charts) not delivered",
+    "forward-log storage format/path",
+    "H4 trade-session alignment (current: UTC epoch buckets) if exchange-session H4 desired",
+    "clean pro inclusion in v1 (scope change; default not included)",
+    "CFFEX/GFEX currently 0 listed month contracts in 36-product pool; INE 0 under company margin basis; accepted 2026-12-22 (no change)",
+    "N-day/N-week remain hidden; accepted 2026-12-22 (no change)",
+    "standard jsonschema/ajv cross-validation: self-written lightweight validator accepted for v1 (2026-12-22, no change)"
+  ],
+  "engine": {
+    "bundle": "hub/vela.bundle.js",
+    "bundleSizeBytes": 3812583,
+    "bundleSha256": "b46138552d8ce6f657ecc9e24ea82f3a5e354b78bda61ee077fed6356a7cfb60",
+    "engineVersionExample": "vela-0.10.19/vela-pinets-0.3.5/pinets-0.13.1/bundle-b46138552d8c",
+    "reportCorrection": "old P0_report values 3,811,815 / 636cec00... are outdated",
+    "worktreeNote": "pinets worktree contains lead uncommitted time_close fix (as of 2026-12-21); bundle reproducibility/pin to be verified before G0 sign-off; bundle not rebuilt in this round"
+  },
+  "marginFilter": {
+    "rule": "same contract, margin for 3 lots <= 20000 CNY",
+    "formula": "3 * latestPrice * contractMultiplier * marginRate <= 20000",
+    "lots": 3,
+    "maxMarginYuan": 20000,
+    "rateBasisOptions": {
+      "company": {
+        "count": 176,
+        "note": "SELECTED by user 2026-12-21; fixed v1 basis (359 -> 176 symbols)",
+        "selected": true
+      },
+      "exchange": {
+        "count": 226,
+        "note": "NOT used in v1; reference only (359 -> 226 symbols)",
+        "selected": false
+      }
+    },
+    "rateBasisStatus": "confirmed by user on 2026-12-21: company base margin rate is the fixed v1 basis (176 symbols); exchange base (226) is reference only and not selectable in v1",
+    "source": "国金期货《客户保证金基数表20261218》(2026-12-18 standard), exchange base and company base columns",
+    "marginSourceName": "国金期货《客户保证金基数表20261218》",
+    "marginTableDate": "2026-12-18",
+    "marginVersion": "2026-12-18-v1",
+    "priceField": "trade",
+    "priceSnapshotAtBeijing": "2026-12-21 14:25:58",
+    "precloseCrossCheck": "same pass counts (176/226), no boundary flips",
+    "detailCsv": "筛选池_保证金测算明细_2026-12-21.csv",
+    "poolFields": [
+      "contractMultiplier",
+      "marginRate",
+      "marginPerLot",
+      "margin3Lots",
+      "marginSource",
+      "marginVersion",
+      "turnover"
+    ],
+    "poolLevelPolicy": [
+      "lots",
+      "maxMarginYuan",
+      "rateBasis",
+      "marginSource",
+      "marginVersion",
+      "marginTableDate",
+      "priceField"
+    ],
+    "knownLimitations": [
+      "no near-delivery-month add-on",
+      "no holiday/limit-move temporary margin hikes",
+      "no additional broker markup for individual accounts beyond one company-level markup already in table"
+    ],
+    "missingDataPolicy": "missing multiplier/price/margin rate => issue or excluded; never silently pass",
+    "poolVersionRule": "poolVersion includes margin table version and price snapshot",
+    "rateBasis": "company",
+    "poolSymbolsAfterFilter": 176,
+    "poolSymbolsAfterFilterCounts": {
+      "shfe": 23,
+      "dce": 68,
+      "czce": 85,
+      "ine": 0
+    }
+  },
+  "screeningCopyFixtures": {
+    "dir": ".verify-1221/s0/screen_copies/ (local only, outside git repo; S0 source copies moved out 2026-12-22)",
+    "status": "S0 performance/output fixture only - not the S2 deliverable (my-pine/screen still required)",
+    "manifest": "docs/screening/fixtures/screen_copies/manifest.json",
+    "copyA": "original script + named plots appended (display.data_window); original visuals/alerts kept",
+    "copyB": "copy A + visual-only bool input defaults false + chart-only outputs removed (plotcandle/plotshape/alertcondition)",
+    "logicGatingFlagsKeptTrue": {
+      "update-m1d": [
+        "showUnicorn (gates unicorn confirmation: if showUnicorn and not b.isUni and uniFound -> sets b.isUni/confUni)",
+        "showSB",
+        "showMTF"
+      ]
+    },
+    "outputs": {
+      "update-m1d": [
+        "SIG_UNI_LONG_FORMED",
+        "SIG_UNI_SHORT_FORMED",
+        "SIG_UNI_LONG_TRIG",
+        "SIG_UNI_SHORT_TRIG"
+      ],
+      "breaker-fvg": [
+        "SIG_UNI_FORM",
+        "SIG_UNI_TAP",
+        "SIG_UNI_HIT",
+        "SIG_UNI_FAIL"
+      ],
+      "flux-charts": [
+        "SIG_BUY",
+        "SIG_SELL",
+        "SIG_TP",
+        "SIG_SL"
+      ],
+      "agpro-series": [
+        "SIG_NEW_BULL",
+        "SIG_NEW_BEAR",
+        "SIG_TRIG_BULL",
+        "SIG_TRIG_BEAR",
+        "SIG_TP",
+        "SIG_SL",
+        "ST_PENDING"
+      ]
+    },
+    "agproNote": "S0 temporary column names; final naming/metrics belong to S2",
+    "parity": {
+      "comparedSymbols": 176,
+      "comparedCells": {
+        "update-m1d": 392696,
+        "breaker-fvg": 392696,
+        "flux-charts": 392696,
+        "agpro-series": 687218
+      },
+      "mismatch": 0,
+      "method": "per-bar deep compare of time+value on all screen columns across 176 company-pool symbols x 600 M15 bars",
+      "evidence": ".verify-1221/s0/p0_screen_copies.json"
+    },
+    "nodeSingleThread": {
+      "copyA_total_s": 208.01,
+      "copyB_total_s": 147.68,
+      "reductionPct": 29,
+      "copyB": {
+        "update-m1d": 53.64,
+        "breaker-fvg": 12.77,
+        "flux-charts": 59.79,
+        "agpro-series": 21.48
+      },
+      "copyA": {
+        "update-m1d": 95.87,
+        "breaker-fvg": 20.63,
+        "flux-charts": 69.3,
+        "agpro-series": 22.21
+      }
+    },
+    "repoHoldsThirdPartySource": false,
+    "repoManifest": "docs/screening/fixtures/screen_copies/manifest.json"
+  },
+  "multiWorkerBenchmark": {
+    "env": {
+      "browser": "HeadlessChrome/158.0.8127.108",
+      "cdp": "9222",
+      "page": ".verify-1221/s0/bench_workers.html (temp, served on 127.0.0.1:8773)",
+      "cpu": "Intel i7-9700K 8 cores / 8 logical",
+      "bundle": "hub/vela.bundle.js 4161e267a3aa…"
+    },
+    "method": "N independent VelaLab.PineWorkerEngine (real Web Workers); prepare each of 4 copy B scripts once per worker; dynamic queue per script over pool symbols; execute -> getContext([plots]) -> stop; wall excludes page load and bars fetch",
+    "pool176": {
+      "1": {
+        "totalWallMs": 213855.2,
+        "prepareAllMs": 203.7,
+        "update-m1d": 78941.8,
+        "breaker-fvg": 20555.9,
+        "flux-charts": 82029.7,
+        "agpro-series": 32123.8
+      },
+      "2": {
+        "totalWallMs": 107968.5,
+        "prepareAllMs": 217,
+        "update-m1d": 39117.2,
+        "breaker-fvg": 11120.6,
+        "flux-charts": 41246.4,
+        "agpro-series": 16267.1
+      },
+      "4": {
+        "totalWallMs": 59431.1,
+        "prepareAllMs": 262.2,
+        "update-m1d": 21447.7,
+        "breaker-fvg": 5780.2,
+        "flux-charts": 23095.8,
+        "agpro-series": 8844.7
+      },
+      "6": {
+        "totalWallMs": 48929.6,
+        "prepareAllMs": 501.2,
+        "update-m1d": 18410.6,
+        "breaker-fvg": 4333.5,
+        "flux-charts": 18920.6,
+        "agpro-series": 6763.3
+      },
+      "8": {
+        "totalWallMs": 47707.1,
+        "prepareAllMs": 443,
+        "update-m1d": 17852.8,
+        "breaker-fvg": 4006,
+        "flux-charts": 18544.4,
+        "agpro-series": 6860.7
+      }
+    },
+    "evaluable147": {
+      "4": {
+        "totalWallMs": 56448.6,
+        "prepareAllMs": 324,
+        "update-m1d": 20556.3,
+        "breaker-fvg": 5441.8,
+        "flux-charts": 22539,
+        "agpro-series": 7587.4
+      },
+      "8": {
+        "totalWallMs": 43791.8,
+        "prepareAllMs": 453.2,
+        "update-m1d": 16896.4,
+        "breaker-fvg": 3877.3,
+        "flux-charts": 16781.9,
+        "agpro-series": 5782.5
+      },
+      "note": "symbols with >=600 bars in the M15 snapshot (29 of 176 are.short-history -> insufficient_bars in real screening)"
+    },
+    "errors": 0,
+    "executions": 4696,
+    "workerVsNodeDigestCheck": {
+      "symbols": [
+        "AP2704",
+        "AP2705",
+        "C2701"
+      ],
+      "update-m1d": 1741826886,
+      "breaker-fvg": 2980002980,
+      "flux-charts": 853064866,
+      "agpro-series": 263280431,
+      "match": true
+    },
+    "scalingObservation": "4->8 workers: 59.43s -> 47.71s (speedup 3.60x -> 4.48x); per-task median rises with workers (update 455->788ms); likely main-thread structured-clone bottleneck of 600-bar tasks over postMessage",
+    "evidence": [
+      ".verify-1221/s0/p0_multiworker.json",
+      ".verify-1221/s0/p0_multiworker_evaluable.json",
+      ".verify-1221/s0/bench_multiworker.log"
+    ]
+  },
+  "g0Acceptance": {
+    "file": "docs/screening/G0_acceptance_2026-12-21.md",
+    "decidedAt": "2026-12-21 17:20 Beijing",
+    "verdict": "G0 passed under revised v1 scope (single script source per run; first release breaker-fvg 4 event columns; v1 perf gate 8 workers <10s met by breaker-fvg 4.01s/3.88s); S1 open immediately; S2 after S1/G1"
+  },
+  "v1Scope": {
+    "decidedAt": "2026-12-21 17:20 Beijing (user decision; see docs/screening/G0_acceptance_2026-12-21.md)",
+    "singleScriptSourcePerRun": true,
+    "singleScriptSourceRule": "A/B fields may come from the same script's columns and/or base fields only; fields from two different scripts must be rejected by field catalog/UI/contract validation. Schema enforces scriptConfigs maxItems 1 and scriptId enum ['breaker-fvg']; S3 contract.js must cross-check every script:<id>#<key> field prefix against scriptConfigs[0].scriptId.",
+    "scripts": {
+      "breaker-fvg": {
+        "v1Status": "v1-first-release",
+        "eventColumns": [
+          "SIG_UNI_FORM",
+          "SIG_UNI_TAP",
+          "SIG_UNI_HIT",
+          "SIG_UNI_FAIL"
+        ],
+        "note": "S2 official copy and column catalog still required (my-pine/screen/)"
+      },
+      "agpro-series": {
+        "v1Status": "candidate-not-in-v1-yet",
+        "note": "single script 6.86s (176)/5.78s (147) at 8 workers <10s; needs user/lead confirmation and frozen column names"
+      },
+      "update-m1d": {
+        "v1Status": "deferred_v1_5"
+      },
+      "flux-charts": {
+        "v1Status": "deferred_v1_5"
+      }
+    },
+    "performanceGate": {
+      "scope": "v1 single script (first release breaker-fvg) + base fields, 2 conditions, company-basis pool 176 (evaluable 147), reference machine i7-9700K 8 logical cores",
+      "workers": 8,
+      "targetSec": 10,
+      "measured": {
+        "breaker-fvg": {
+          "176_s": 4.01,
+          "147_s": 3.88,
+          "pass": true
+        },
+        "agpro-series": {
+          "176_s": 6.86,
+          "147_s": 5.78,
+          "pass": true,
+          "note": "candidate, not v1 first release"
+        }
+      },
+      "verdict": "PASS for v1 scope (G0 accepted 2026-12-21 17:20)",
+      "supersededGate": "earlier four-script / any-two-different-scripts whole-pool <10s gate is historical only, no longer a v1 gate"
+    },
+    "v15Reference": {
+      "target": "four scripts on same reference machine, 8 workers, about <=60s as background task with progress/cancel; not a v1 gate",
+      "measured_s": 47.71
+    },
+    "concurrency": "S3/S4 product concurrency = available logical cores capped at 8; reference config 8 workers (old default 2 is not a pass configuration)"
+  },
+  "goNoGo": {
+    "status": "G0 PASSED 2026-12-21 17:20 under revised v1 single-script scope",
+    "gate": "v1 single script (first release breaker-fvg) + base fields, 2 conditions, company-basis pool 176 (evaluable 147), reference machine i7-9700K 8 logical cores, 8 workers < 10s",
+    "pool": "company basis 176 (evaluable 147 at M15 lookback=600)",
+    "fastestConfig": "8 workers, copy B",
+    "v1Results": {
+      "singleScript_breaker": {
+        "176_s": 4.01,
+        "147_s": 3.88,
+        "pass": true,
+        "evidence": [
+          ".verify-1221/s0/p0_multiworker.json",
+          ".verify-1221/s0/p0_multiworker_evaluable.json"
+        ]
+      },
+      "singleScript_agpro_candidate": {
+        "176_s": 6.86,
+        "147_s": 5.78,
+        "pass": true,
+        "note": "candidate only; not v1 first release"
+      },
+      "verdict": "PASS for v1 first release (breaker-fvg)"
+    },
+    "v15Reference": {
+      "allFourScripts": {
+        "176_s": 47.71,
+        "147_s": 43.79,
+        "target_s": "<=60",
+        "note": "background task target for v1.5; not a v1 gate"
+      }
+    },
+    "historicalFourScriptGate": {
+      "note": "superseded by 2026-12-21 17:20 user decision; retained for history only",
+      "gate": "actual available month pool x 2 conditions (excluding network) < 10s",
+      "results": {
+        "allFourScripts": {
+          "176_s": 47.71,
+          "147_s": 43.79,
+          "pass": false
+        },
+        "twoScriptsWorst_update_flux": {
+          "176_s": 36.39,
+          "147_s": 33.68,
+          "pass": false
+        },
+        "twoScriptsBest_breaker_agpro": {
+          "176_s": 10.87,
+          "147_s": 9.66,
+          "pass": "only 147 subset barely"
+        },
+        "singleScript_breaker": {
+          "176_s": 4.01,
+          "147_s": 3.88,
+          "pass": true
+        },
+        "singleScript_agpro": {
+          "176_s": 6.86,
+          "147_s": 5.78,
+          "pass": true
+        },
+        "singleScript_update": {
+          "176_s": 17.85,
+          "147_s": 16.9,
+          "pass": false
+        },
+        "singleScript_flux": {
+          "176_s": 18.54,
+          "147_s": 16.78,
+          "pass": false
+        },
+        "defaultConcurrency2_allFour": {
+          "176_s": 107.97,
+          "pass": false
+        }
+      },
+      "verdict": "historical: not met under the old general reading; no longer a v1 gate"
+    }
+  },
+  "s2Progress": {
+    "updatedAt": "2026-12-22",
+    "scriptId": "breaker-fvg",
+    "screenCopy": "my-pine/screen/unicorn-breaker-block.pine",
+    "scriptHash": "01c90444313367dd60b56b1cdefcf091c3d9cd03ee0c0e59525b0c15f32545ae",
+    "sourceHash": "898aca543b8b17f5b4db0947f938fea98533fa83689178bedccffda85af5e646",
+    "parametersHash": "553a9354679f964ea42a0546b91d5085becaa75d01f7caa38f363f4b491f0822",
+    "columnsDoc": "docs/screening/columns/breaker-fvg.md",
+    "probe": "scripts/screen_probe.js (+ hub/tests/screen_probe_fixture.mjs fixtures)",
+    "requestSecurityCount": 0,
+    "eventColumns": [
+      "SIG_UNI_FORM",
+      "SIG_UNI_TAP",
+      "SIG_UNI_HIT",
+      "SIG_UNI_FAIL"
+    ],
+    "status": "confirmed-2026-12-22; breaker-fvg copy+column catalog+license evidence final; awaiting lead G2",
+    "confirmedAt": "2026-12-22",
+    "supportedPeriods": [
+      "M15"
+    ],
+    "eventDefaultCondition": {
+      "op": "is_true",
+      "within": 5
+    },
+    "minBars": 21,
+    "licenseEvidence": ".verify-1221/s2/license/evidence.json"
+  },
+  "s2Confirmations_2026_12_22": {
+    "source": "docs/screening/S2_confirmations_2026-12-22.md",
+    "confirmedAt": "2026-12-22",
+    "scriptId": "breaker-fvg",
+    "eventColumns": [
+      "SIG_UNI_FORM",
+      "SIG_UNI_TAP",
+      "SIG_UNI_HIT",
+      "SIG_UNI_FAIL"
+    ],
+    "defaultCondition": {
+      "op": "is_true",
+      "within": 5
+    },
+    "withinNote": "within counts closed bars; 5 bars on M15 ~= 75 minutes; not gated by alert/display switches; allowed 1-1000 per contract",
+    "minBars": 21,
+    "minBarsNote": "minimum required closed bars for warm-up, not the 600-bar baseline window",
+    "supportedPeriods": [
+      "M15"
+    ],
+    "supportedPeriodsNote": "only M15 measured (176x600 offline stats + 1023-bar chart comparison); platform offers 9 open periods but platform availability != per-field verification; add other periods only after per-period measured evidence; fieldId/scriptHash unchanged",
+    "platformOpenPeriods": [
+      "M1",
+      "M5",
+      "M15",
+      "M30",
+      "H1",
+      "H4",
+      "D1",
+      "W1",
+      "MO1"
+    ],
+    "license": {
+      "license": "MPL-2.0",
+      "url": "https://www.tradingview.com/script/ncO5H2lB-ICT-Unicorn-Model-Breaker-Block-FVG-Zone-LunqFX/",
+      "scriptId": "ncO5H2lB",
+      "author": "LunqFX",
+      "publishedAt": "2026-10-23T13:58:41Z",
+      "pageBadge": "OPEN-SOURCE SCRIPT",
+      "downloadedAt": "2026-12-07T20:33:06+08:00 (local file mtime)",
+      "sourceSha256": "898aca543b8b17f5b4db0947f938fea98533fa83689178bedccffda85af5e646",
+      "originalHeaderLicenseCheck": "0 matches; no separate license declared; original attribution header retained in formal copy",
+      "evidence": ".verify-1221/s2/license/evidence.json, tv_page.png, tv_page_dom.html",
+      "thirdPartySourceInRepo": false
+    },
+    "s1Notes": {
+      "lowLiquidity": {
+        "decision": "v1 unchanged: only missing or <=0 volume/position excluded; no numeric threshold added",
+        "warning": "not a strict liquidity screen; small-volume far-month contracts may still enter the pool as normal",
+        "reference": "at 14:25, 176 company-basis contracts would drop to 135 if volume>=100 and position>=100 were also required (changes pool baseline; future change requires redefining pool size/baseline)"
+      },
+      "poolVersion": {
+        "decision": "accepted current behavior (poolVersion includes asOf; 10s mem cache refetch changes version)",
+        "s4s5Rule": "fetch pool only on drawer open / manual refresh / pool config reload; do NOT poll pool every 10s; run snapshot fixed; if version changes only mark stale notice, never auto rerun",
+        "note": "even without asOf, marginPerLot/turnover change with price, so version would still change; not worth rework"
+      },
+      "timeUnit": {
+        "decision": "confirmed: /api/bars time is seconds; S4 must explicitly x1000 to milliseconds before writing snapshot/calculating barsHash; chart path run.series/rawBars already milliseconds; tests must lock this conversion"
+      },
+      "unchangedAccepted": [
+        "status=active (schema enum)",
+        "CFFEX/GFEX 0 contracts",
+        "INE 0 under company basis",
+        "N-day/N-week hidden",
+        "self-written lightweight schema validator"
+      ]
+    },
+    "thirdPartySourcePolicy": {
+      "rule": "do not commit third-party source to git repo; formal breaker-fvg copy only local my-pine/screen/unicorn-breaker-block.pine; S0 third-party copy A/B .pine moved out of repo to .verify-1221/s0/screen_copies/; repo keeps column/field catalogs and hash manifest only",
+      "repoHoldsThirdPartySource": false
+    }
+  },
+  "s3Progress": {
+    "updatedAt": "2026-12-22",
+    "status": "accepted (G3 re-acceptance passed 2026-12-22 13:52; S4 opened; see s4Progress)",
+    "handoff": "docs/screening/S3_handoff_2026-12-22.md",
+    "apiDoc": "docs/screening/S3_executor_api.md",
+    "g3Rework": {
+      "acceptanceRecord": "docs/screening/G3_acceptance_2026-12-22.md",
+      "at": "2026-12-22T13:50+08:00",
+      "M1": "event within window: every inspected value in [n-within, n-1] must be boolean or finite number, else that condition is status issue / issue.code data_error (retryable false, details {index,time}), never treated as false; other condition still evaluates; no matched key",
+      "M2": "removed missing_column/bad-length symbol-level early return; missing column / plot length mismatch / misaligned plot time are per-condition issues in evaluateConditions so the other condition still returns status/value/evaluatedBar; overall issue, no matched. Symbol-level issues with conditions:[] remain only invalid_bars, insufficient_bars, eval_error, timeout",
+      "hardening": [
+        "prepare generation guard in ScreenExecutor._ensurePrepared/_killSlot/dispose and BrowserWorker.prepare: late prepare handles after terminate/cancel are discarded (gen check), next execute re-prepares cleanly",
+        "plot time alignment: {time,value} plot entries must have time === bars[i].time, else condition data_error with details {column,index,plotTime,barTime}"
+      ],
+      "tests": {
+        "contract": "95 checks passed",
+        "executor": "128 ok() call sites passed (adds M1 window bad-value matrix start/middle/evaluated x NaN/null/undefined/Infinity x A/B order, M2 per-condition missing/length/misalignment with other condition evaluated, prepare generation guard executor+BrowserWorker e2e, plot alignment)",
+        "fixturesRegression": "screen_probe_fixture.mjs passed (S2 fixtures still 6)",
+        "schemas": "validate_schemas.py 51/51",
+        "browserSmoke": "rerun after hardening: ok true, allOk true, 2 workers, prepareCalls 2 (idempotent), parity vs Node reference ok with 0 diffs, elapsedMs 1220, ports 8797/9333 released",
+        "probes": ".verify-1221/s3/accept_window_nan_probe.cjs now returns status issue + data_error for all 4 bad values; cancel_during_prepare_browser.cjs p3 ok matched true"
+      }
+    },
+    "modules": {
+      "contract": "hub/screen/contract.js (pure: catalog/condition/run validation, RFC8785 subset + SHA-256, base field math)",
+      "fields": "hub/screen/fields.js (v1 catalog: 11 base fields with draft default thresholds + 4 confirmed breaker-fvg event columns; discoverColumns from getContext([\"plots\"]) only)",
+      "snapshot": "hub/screen/snapshot.js (barsHash, parametersHash, engineVersion, validateSnapshot/buildSnapshot, changedStaleFields)",
+      "executor": "hub/screen/executor.js (ScreenExecutor: prepare once per worker, execute, executeBatch, cancel, beginRun, timeout/worker kill, concurrency cap 8)",
+      "browser": "hub/screen/browser.js (only browser/network module: on-demand /vela.bundle.js sha256 check + inline inject, BrowserWorker over VelaLab.PineWorkerEngine, createBrowserExecutor)"
+    },
+    "catalogVersion": "2026-12-22-s3",
+    "engineVersion": "vela-0.10.19/vela-pinets-0.3.5/pinets-0.13.1/bundle-4161e267a3aa",
+    "tests": {
+      "contract": "node hub/tests/screening_contract.mjs",
+      "executor": "node hub/tests/screening_executor.mjs",
+      "fixtures": "hub/tests/fixtures/screening/s3/{bars.json,columns.pine.txt} (subfolder + .txt extension keep S2 screen_probe fixture directory scan at 6 .pine)",
+      "browserSmoke": ".verify-1221/s3/browser_smoke.py (isolated static server 8797 + headless Chrome CDP 9333; 2 real columns SIG_UNI_FORM/SIG_UNI_HIT; parity vs Node engine reference .verify-1221/s3/node_reference.mjs)",
+      "result": "all passed (Node v24.15.0); G3 rework re-run: contract 95 checks, executor 128 ok() call sites, S2 fixture regression ok, browser smoke Chrome 158 2 workers 2 symbols x 600 M15 bars 0 diffs vs Node reference (elapsedMs 1220); evidence .verify-1221/s3/"
+    },
+    "decisions": [
+      "base fields keep status draft: formulas/boundaries frozen in S3; defaultCondition thresholds still pending user confirmation",
+      "script parameters are fixed in the formal script copy and carried in scriptConfigs.parameters + parametersHash; engine execute inputs do not override compiled input defaults (S0 measurement)",
+      "fetchSeries/HTF not implemented (only after v1.4 scope confirmation)",
+      "S4 must convert /api/bars seconds to ms (x1000) before executor/snapshot; executor rejects timestamps < BAR_TIME_MIN_MS",
+      "stale trigger fields = timeframe, exchanges, conditions, poolVersion, scriptConfigs, dataCutoff, lookback, engineVersion; chart symbol/chart timeframe are not snapshot fields and never trigger stale",
+      "S3 does not fetch pool or /api/bars; no server/UI/S2 script/field-catalog changes; no commit/push"
+    ],
+    "evidence": ".verify-1221/s3/ (test logs, g3_rework_probe.log, node_reference.json, browser_smoke.json, browser_smoke.png, chrome_s3.log, http_server_8797.log)",
+    "pending": [
+      "G3 re-acceptance after M1/M2 rework (S4 stays closed until pass)",
+      "base field defaultCondition thresholds confirmation (user)",
+      "agpro-series inclusion/columns (not v1)",
+      "S4 runner/stale/log payload, S5 UI/chart linkage, S6 check_release registration"
+    ]
+  },
+  "s4Progress": {
+    "updatedAt": "2026-12-22 (G4 initial acceptance rework)",
+    "status": "reopened by G5-3 (dataCutoff not sent as closed-judgment clock); fix applied 2026-12-22 20:42 — awaiting lead G4 re-check / G5 re-acceptance (S6 stays closed)",
+    "handoff": "docs/screening/S4_handoff_2026-12-22.md",
+    "apiDoc": "docs/screening/S4_runner_api.md",
+    "modules": {
+      "events": "hub/screen/events.js (pure UMD: EVENT_TYPES 7, TERMINAL_TYPES 3, makeEvent/validateEvent, clonePayload, EventBus subscribe/on/emit with deep per-subscriber copy + listener-error isolation)",
+      "runner": "hub/screen/runner.js (pure UMD ScreenRunner: loadPool, startRun, executor injection, bars fetch retry/cache, cancellation, runId isolation, stale, cost limits, forward-log client with run-record scope (exchanges/poolActiveTotal/targetBars), resolveFetchConcurrency; exports constants + pure helpers)"
+    },
+    "index": {
+      "loadPool": "GET /api/screening/pool once per call (no polling by runner); validates S1 pool; 409 -> pool_unavailable, other failures -> pool_fetch_failed, missing fetch -> fetch_unavailable",
+      "startRun": "sync validation (invalid config never cancels a live run) -> supersede live run with reason superseded -> run.started (seq 1) -> executor.beginRun/prepare -> workers -> terminal; returns {runId, done, log, cancel(reason?)}",
+      "barsRequest": "GET /api/bars?source=sina&symbol=<symbol>&tf=<panel timeframe>&limit=<lookback>&to=<dataCutoff>&now=<dataCutoff>&closed=1 (G5-3: now=dataCutoff is the closed-judgment clock for H4/D1/W1/MO1 too, same dataCutoff for every target of the run); time seconds x1000 -> ms; per-run Map cache shared by A/B; never cross-run",
+      "retries": "default 1 (0..3), max attempts 1+retries; retryable: HTTP 408/429/5xx, network error, invalid JSON, 200 non-array; other 4xx not retried; retry never adds counts/events/results",
+      "cancel": "sync settle + AbortController.abort + executor.cancel(reason) + run.cancelled + done/log resolve immediately; late fetch/engine results dropped; reasons: user string or cancelled, aborted, superseded, disposed, executor_cancelled",
+      "stale": "checkStale(next) -> {stale, changed, reason}; compares STALE_FIELDS only (timeframe, exchanges, conditions, poolVersion, scriptConfigs, dataCutoff, lookback, engineVersion); ignores chartTimeframe/chartSymbol and unknown keys; never mutates/clears lastResult/lastSnapshot",
+      "costLimits": "lookback 1..1023; targets <= maxTargets (default 2000); retries 0..3; fetchConcurrency optional 1..8 (runtime-derived default); logTimeoutMs >= 0; timeoutMs > 0 if set; exchanges non-empty",
+      "concurrency": "fetchConcurrency optional 1..8 override; default resolveFetchConcurrency: explicit > executor.concurrency (S3 real worker count, 8 on reference machine) > navigator.hardwareConcurrency > 8 (DEFAULT_FETCH_CONCURRENCY=8 fallback), clamped 1..8; runner starts min(fetchConcurrency,total) target loops; engine parallel still bounded by executor worker pool; 8-worker config -> 8 targets in flight",
+      "httpStatus": "fetch_error.details.httpStatus = actual last HTTP status if any HTTP response received (incl. 200 with malformed JSON/non-array body -> 200); null only for network error / no HTTP response"
+    },
+    "decisions": [
+      "counts classification: succeeded = row status ok; skipped = issue row whose every issue is insufficient_bars (script not executed); failed = all other issue rows. All-failed (total>0 && failed===total) -> run.error (error.code all_failed, byCode); all-insufficient_bars -> run.done with skipped===total",
+      "run.error also used for beginRun/prepare fatal errors with error.stage begin_run_failed|prepare_failed",
+      "event isolation (G4-2): EventBus emits a deep clone per subscriber (events.js clonePayload); listener mutations of nested counts/result/snapshot/conditions never reach runner state, final result, lastResult/lastSnapshot or other listeners",
+      "event payloads (runEvent schema additionalProperties true; required type/runId/seq/at kept): run.started{status,total,counts,snapshot}; symbol.done{symbol,matched,total,processed,counts,result}; symbol.issue{symbol,issue,issues,total,processed,counts,result}; run.progress{symbol,total,processed,counts,result}; run.done{status,counts,snapshot,result}; run.error{status,counts,snapshot,result,issue,error}; run.cancelled{status,reason,remaining,counts,snapshot,result}",
+      "each target emits symbol.done|symbol.issue then run.progress; results order follows sorted targets (completed rows only on cancel); progress counts conserve processed = succeeded + skipped + failed",
+      "forward-log payload envelope (client-drafted, S6 server not yet implemented): {schemaVersion:'screen-forward-log-v1', runId, records:[runRecord, ...triggerRecords]}; POST /api/screening/log once per done run; failure/timeout recorded in log state, never blocks done; skipped reasons run_error/run_cancelled/disabled/fetch_unavailable",
+      "run record scope (G4-1): exchanges (selected, sorted unique non-empty), poolActiveTotal (unique active pool symbols before exchange filter), targetBars[{symbol,barsCount,firstBarTime,lastBarTime,barsHash}] for every completed target row in results order (barsHash null when no evaluated window); counts.total = targets after exchange filter and symbol dedupe (<= poolActiveTotal; zero-target run keeps exchanges/poolActiveTotal with targetBars=[]); schema extended in place under screen-forward-log-v1 (S6 not implemented, no stored logs)",
+      "denominator: scanned = counts.processed, passed = rows with status ok && matched===true, pendingOutcomes = trigger count; zero-target run posts run record with zero counts/denominator",
+      "trigger records only from rows status ok && matched===true; one per condition result with status matched and matchedBar (event columns; metric conditions have no matchedBar); triggerId=runId:symbol:field:matchedBar.time deduped; triggerPrice=matchedBar.close; direction='unknown'; directionRule='event_direction_not_exported_v1' (v1 event columns export 1/0 only)",
+      "fallback confirmation: pool contractType main_continuous or fallbackReason month_list_unavailable requires confirmFallback:true else fallback_not_confirmed (client-side only; server unchanged)",
+      "fetch_error issue: retryable reflects final failure; details{attempts, httpStatus} = actual last HTTP status when any HTTP response was received (HTTP 200 bad JSON/non-array -> 200); null only for network error / no HTTP response (G4-4 code behavior kept, docs/tests unified)",
+      "concurrency default (G4-3): resolveFetchConcurrency(explicit 1..8 override > executor.concurrency > navigator.hardwareConcurrency > 8 fallback, clamped 1..8); DEFAULT_FETCH_CONCURRENCY=8 is fallback only; 8-worker executor runs 8 targets in flight by default; engine parallel still bounded by executor worker pool",
+      "events payload extra keys, cancellation reasons, run-record scope fields and runtime-derived default concurrency are S4-defined semantics; G4 initial review accepted A1/A2.1/A3/A4.1-A4.5/A5.1/A5.3/A5.4/B1/B2 and A5.2 behavior; G4-1..G4-4 rework pending re-acceptance; S6 must implement POST /api/screening/log against extended schema idempotently by runId"
+    ],
+    "tests": {
+      "runner": "node hub/tests/screening_runner.mjs -> all S4 runner checks passed (Node v24.15.0, 177 checks; 12 groups + event isolation 11b + concurrency 13; every /api/bars URL asserted to carry to=dataCutoff&now=dataCutoff&closed=1 with one shared clock)",
+      "fixtures": "hub/tests/fixtures/screening/s3/* reused read-only (+ mock engine in test; no new .pine files; S2 screen_probe fixture count stays 6); docs/screening/fixtures/{forward_log_sample.json,runner_forward_log_payload_sample.json} updated for run-record scope",
+      "regression": "screening_contract.mjs passed (95 checks, 4 hash vectors, 15 fields); screening_executor.mjs passed (128 ok call sites); screen_probe_fixture.mjs passed; validate_schemas.py 59/59 (8 new invalid run-record cases)",
+      "g4Probes": ".verify-1221/s4/accept_probes.cjs -> default maxActive=8 (was 6); nested listener mutation leaves final result and lastResult condition status matched (was not_matched)",
+      "evidence": ".verify-1221/s4/{screening_runner,screening_contract,screening_executor,screen_probe_fixture,validate_schemas,gen_sample,accept_probes}.log"
+    },
+    "s6Sample": {
+      "path": "docs/screening/fixtures/runner_forward_log_payload_sample.json",
+      "generatedBy": "real ScreenRunner + S3 fixture bars + mock engine (2 targets: AP2704 matched -> 1 trigger, MA2703 not matched)",
+      "records": [
+        "run",
+        "trigger"
+      ],
+      "runRecordScope": {
+        "exchanges": [
+          "CZCE"
+        ],
+        "poolActiveTotal": 2,
+        "targetBars": 2
+      },
+      "note": "every record checked against forward-log.schema.json key set (additionalProperties false) in screening_runner.mjs groups 1/2/3/12; S6 must keep exchanges/poolActiveTotal/targetBars"
+    },
+    "pending": [
+      "G4 reopened 2026-12-22 20:45 by G5-3; fix applied 2026-12-22 20:42 (barsUrl sends now=dataCutoff; S1 doc/tests + H4/D1 boundary tests added); awaiting lead re-check (S6 stays closed)",
+      "S6 POST /api/screening/log server endpoint implementing extended forward-log schema (exchanges/poolActiveTotal/targetBars) + runId idempotency + optional outcome append",
+      "base field defaultCondition thresholds confirmation (user)",
+      "agpro-series inclusion/columns (not v1); HTF/fetchSeries not implemented",
+      "S4 did not run a real browser/network smoke (pure orchestration module; offline tests only; S5 covers UI end-to-end)"
+    ],
+    "acceptance": "docs/screening/G4_acceptance_2026-12-22.md (initial pass 19:30; reopened by G5-3 20:45; awaiting re-check)",
+    "g4Rework": {
+      "record": "docs/screening/S4_handoff_2026-12-22.md section 9",
+      "G4-1": "forward-log runRecord extended in place under screen-forward-log-v1: required exchanges (sorted unique non-empty, also on zero-target runs), poolActiveTotal (unique active pool symbols before exchange filter; counts.total <= poolActiveTotal), targetBars[{symbol,barsCount,firstBarTime,lastBarTime,barsHash}] one entry per completed target row in results order (barsHash null when no window, e.g. fetch_error/invalid_bars/insufficient_bars). Updated forward-log.schema.json ($defs.targetBar), S0 fixtures/forward_log_sample.json (176 targetBars, exchanges all 6 sorted, poolActiveTotal 176), runner sample, buildForwardLogPayload, tests and validation. Version handling: S6 endpoint/storage not implemented and no stored v1 logs exist, so no version bump; S6 implements against extended schema.",
+      "G4-2": "EventBus.emit deep-clones payload per subscriber (events.js clonePayload: arrays + plain objects recursively; exported); nested counts/result/snapshot/conditions mutation in a listener cannot affect runner state, final result/lastResult/lastSnapshot or other listeners. Tests in screening_runner.mjs group 11b (run.progress + run.done nested mutation, second subscriber/typed listener isolation, standalone EventBus source intact).",
+      "G4-3": "DEFAULT_FETCH_CONCURRENCY no longer 6: resolveFetchConcurrency(options, executor, hardwareConcurrency) picks explicit option (1..8) -> executor.concurrency -> navigator.hardwareConcurrency -> 8, clamped 1..8; ScreenRunner uses it. 8-worker executor runs 8 concurrent fetches/executions on 24 targets by default (test group 13); explicit fetchConcurrency=3 stays a throttle. DEFAULT_FETCH_CONCURRENCY=8 is last-resort fallback only.",
+      "G4-4": "fetch_error.details.httpStatus doc unified: actual last HTTP status when any HTTP response was received (HTTP 200 with malformed JSON or non-array body -> 200); null only for network error / no HTTP response. Code unchanged; tests assert 200 for non-array and bad JSON, null for network error.",
+      "G5-3": "barsUrl now sends &now=<dataCutoff> (URL-encoded) alongside to=dataCutoff&closed=1, so every /api/bars request judged by the run snapshot clock (not server processing time); H4 08:00 bucket with dataCutoff=11:59:59.900 is excluded even when server clock is 12:00:00.100. S1 server.py closed_filter_clock docstring updated (now = dataCutoff business clock for screening; omitting now keeps server clock for ad-hoc reads; behavior unchanged). screening_closed.py adds H4 and D1 cross-boundary tests (H4 bucket and D1 day bar excluded at dataCutoff while server clock is past the close, included when now is omitted). S1_api.md / S4_runner_api.md updated. No boundary change to bars output other than clock source."
+    }
+  },
+  "s5Progress": {
+    "updatedAt": "2026-12-22",
+    "status": "G5 rework delivered 2026-12-22 20:42; awaiting lead G5 re-acceptance (S6 stays closed until G5 pass)",
+    "handoff": "docs/screening/S5_handoff_2026-12-22.md",
+    "apiDoc": "docs/screening/S5_ui_api.md",
+    "checklist": "docs/screening/S5_g5_checklist_2026-12-22.md",
+    "modules": {
+      "ui": "hub/screen/ui.js (UMD ScreenUI: drawer DOM, condition/validation editor, pool/fallback confirm, run lifecycle via ScreenRunner/Executor + events, status kinds, sort/CSV, stale bar, forward-log display, row->chart linkage with script overlay, getState)",
+      "css": "hub/screen/ui.css (scoped to #dock.screen / #scrPanel; no external assets)",
+      "hubIntegration": "hub/hub.html: feature-flag loader (localStorage chartHubScreen; ?screen=1/0), openPanelByName calls ScreenUI.onPanelChange(name) BEFORE setting openPanel/classes and rendering PANELS[name]() (G5-1), window.HubScreenHost {openPanel,currentPanel,frameWindow,chartMarket,setChartMarket}",
+      "runner": "hub/screen/runner.js barsUrl: G5-3 adds &now=<dataCutoff> so every target of a run uses the snapshot closed-judgment clock"
+    },
+    "flag": {
+      "key": "localStorage[\"chartHubScreen\"]",
+      "enable": "hub.html?screen=1 (persisted)",
+      "disable": "hub.html?screen=0 (removed); default off",
+      "off": "no rail entry, no ui.css, no screen/*.js, no top-window VelaLab / /vela.bundle.js, no ScreenExecutor/worker, no /api/screening/* or /api/bars or /api/screening/log requests; page's own chart-frame traffic unchanged",
+      "onButClosed": "screen/*.js modules load at page load in fixed order (contract,fields,snapshot,executor,browser,events,runner,ui) and mount(); bundle load, ScreenExecutor/ScreenRunner, workers and pool only on drawer open"
+    },
+    "lifecycle": {
+      "open": "rail #railScreen -> HubScreenHost.openPanel('screen') -> PANELS.screen=renderScreen -> build #scrPanel -> ensureRuntime(): ScreenBrowser.createBrowserExecutor({}) (root /vela.bundle.js sha256-checked) -> new ScreenRunner.ScreenRunner({executor, fetch}) -> subscribe(onRunnerEvent) -> runner.loadPool({}) once",
+      "close": "rail toggle / other panel / pagehide / beforeunload -> closeDrawer(): remove overlay by id (+ cancel pending keys), runner.dispose(), executor.dispose() (all workers terminated), reset state, dock.classList.remove('screen') + dock.innerHTML=''",
+      "reopen": "fresh runtime; top-window VelaLab stays loaded from first bundle load (no second root bundle request); loadPool called again"
+    },
+    "index": {
+      "panel": "#scrPanel inside #dock.screen: #scrPoolMeta/#scrPoolRefresh, .scr-cond[data-cond=A|B], #scrTf (9 periods, default M15, remembered in localStorage chartHubScreenTf), #scrLookback (1..1023 default 600), #scrStart/#scrCancel/#scrRerun/#scrTargetCount, #scrConfigErr, #scrProgress, #scrNotice, #scrExSummary/#scrPoolBox/#scrExList (#scrExAll/#scrExAllState), #scrStale(#scrStaleRerun), #scrStatusMsg[data-kind], #scrCsv/#scrCsvStatus, #scrTable/#scrTbody, #scrIssuesWrap, #scrLink, #scrLog[data-status]",
+      "startRunConfig": "runner.startRun({pool, exchanges, timeframe, lookback, conditions[:1..2], scriptConfigs, sources (raw copy source for script fields), startedAt=dataCutoff=Date.now(), confirmFallback})",
+      "validation": "local buildConfig(): tf in 9 periods; lookback 1..1023; exchanges non-empty; A required; ScreenContract.validateRunConditions; script copy from /api/own-scripts must sha256-match field scriptHash else refused ('无法保证逐值复现'/script_copy_missing); main-continuous fallback pool requires #scrConfirmFallback checked; all local refusals start no run and send no bars",
+      "events": "runner.subscribe(onRunnerEvent); only ev.runId === S.runId; double-click Start guarded by S.starting + disabled buttons across the await /api/own-scripts window",
+      "linkage": "row click -> HubScreenHost.setChartMarket(row.symbol, snapshot.timeframe); base-field snapshot -> linked_base (no overlay); script-field snapshot -> load copy -> {cmd:\"pine:add\", key:\"screen-overlay-<seq>\", source:copy raw bytes, inputs:snapshot parameters, props:{}}; reply ok -> overlay_ok, ok:false -> overlay_error, mismatch flags; timeouts 8s loaded / 15s pine reply; timeout/close/replace remember the key and any late ok reply is removed by returned id (also while drawer closed); user indicators untouched; ind:removed -> overlay_removed",
+      "lifecycle": "open: rail #railScreen -> HubScreenHost.openPanel(\"screen\") -> PANELS.screen=renderScreen -> build #scrPanel -> ensureRuntime(); close: rail toggle / other panel (onPanelChange BEFORE next panel renders) / pagehide / beforeunload -> closeDrawer(): remove overlay by id (+ remember pending keys), runner.dispose(), executor.dispose(), reset state, dock.classList.remove(\"screen\") + clear innerHTML only if dock is still owned by screen (G5-1); cancelledOverlayKeys survives close/reopen so late ok pine replies are removed by id even while closed (G5-2)"
+    },
+    "decisions": [
+      "feature flag: default off; ?screen=1 sets localStorage chartHubScreen=1, ?screen=0 removes; off = zero side effects (no rail/modules/css/top VelaLab/worker/screening requests)",
+      "loading split: screening modules (classic scripts) load at page load only when flag on; /vela.bundle.js, ScreenExecutor/ScreenRunner, workers and pool are created/requested only when the drawer opens; runtime per open, disposed on close; top-window VelaLab remains loaded after first open",
+      "base fields: status draft -> UI shows badge '草案阈值·未确认' and NEVER prefills defaultCondition value (value input empty with draft placeholder; empty value refused invalid_value); event columns breaker-fvg confirmed, is_true + within default 5 (1..1000), M15 only hint; ScreenContract remains final validator",
+      "conditions: A required, B optional; A/B both evaluated (no short-circuit by runner/S3); state eq/neq accepts true/false or numbers; between uses two inputs",
+      "status kinds and precedence (deriveStatus): running, idle, cancelled, all_failed (error.code all_failed with byCode), run_error, no_targets (total 0), partial_failure (failed>0), insufficient_all (skipped===total), insufficient_partial (skipped>0), no_match (matched===0), done_matched; row states matched/not_matched/insufficient(all issues insufficient_bars)/failed; #scrIssues splits failed vs skipped",
+      "stale: checkStale({timeframe, lookback, exchanges, conditions, pool, scriptConfigs}) only; chart timeframe/symbol ignored; stale shows notice + #scrStaleRerun without auto rerun and keeps result rows; reverting config clears stale",
+      "forward log display is read-only: running pending; no terminal empty; non-done terminal skipped(reason); done -> handle.log ok/failed/skipped; failed message includes HTTP status and '不阻塞筛选结果'; UI never retries/posts directly",
+      "CSV: fixed 29 columns (runId,symbol,code,name,exchange,status,matched, a_field,a_status,a_value,a_matchedBar_time,a_matchedBar_close, b_..., evaluatedBar_time/close, issue_codes, issues, timeframe, lookback, poolVersion, poolAsOf, dataCutoff, engineVersion, scriptHash, parametersHash), CRLF, RFC4180 escaping, filename <runId>_results.csv, DOM status '已生成 CSV（N 行）'; zero-target run exports header only; ScreenUI.buildCsv(result) exported",
+      "sorting: default code asc; click header toggles/switches; nulls last; tie by symbol; status order matched<not_matched<insufficient<failed; arrow indicator on active header",
+      "chart linkage: always switch chart to snapshot timeframe + row symbol; base-field snapshot linked_base with no overlay; script-field snapshot overlays the screening copy raw bytes with fixed snapshot parameters under key screen-overlay-<seq>; mismatch (scriptId/scriptHash/parametersHash/catalog params) still attempts but flags mismatch + '无法保证逐值复现' warning with expected/actual; missing copy -> overlay_error script_copy_missing (no pine:add); chart rejection ok:false -> overlay_error (overlayId null, never fake success); pine reply timeout 15s -> overlay_error '未在 15 s 内确认'; wait loaded timeout 8s -> overlay_error; repeated clicks/row switches replace only the screening overlay by id, user indicators and INDS untouched; ind:removed(id===overlayId) -> overlay_removed",
+      "HubScreenHost.setChartMarket(symbol, tf): resolves BY_TICKER into st.key/broker (fallback st.key=symbol), sets st.ticker/st.tf, switches to vela engine if needed (returns false), push {cmd:set, symbol, tf}, returns whether frame labChart.setMarket is live; does not change panel config",
+      "DOM/data-* contract (ids and data-state/data-kind/data-status attributes documented in S5_ui_api.md section 3) is used by screening_ui.py and offered to S6 for regression",
+      "G5-1 (panel switch): openPanelByName calls ScreenUI.onPanelChange(name) before setting openPanel/rendering the next panel; closeDrawer clears dock.innerHTML only when dock still has the screen class or is empty; switching to settings/feeds keeps new panel content visible, disposes screening runtime/workers, and switching back reopens normally (test section_panel_switch).",
+      "G5-2 (late replies): timeout, postMessage error, removeOverlayNow and closeDrawer remember cancelled overlay keys (bounded 64, preserved across close/reopen); onWindowMessage still handles pine replies for remembered keys while !S.open; any ok:true reply for a remembered key triggers pine:remove(id) so at most one screening overlay stays on chart.",
+      "G5 non-blocking: startRun sets S.starting and disables Start/Rerun/StaleRerun across the await /api/own-scripts window; rapid double click issues 1 own-scripts request and 1 run.",
+      "G5-3: runner barsUrl sends to=dataCutoff&now=dataCutoff&closed=1 for every target; S1 now is documented as the dataCutoff closed-judgment business clock (omitted = server clock only for ad-hoc closed=1 reads); H4/D1 boundary tests added."
+    ],
+    "tests": {
+      "ui": "python hub/tests/screening_ui.py -> 191 checks, 0 failed, 0 uncaught JS exceptions; 11 sections incl. new section_panel_switch (G5-1) and regressions for timeout/close late ok replies (G5-2), double-click guard and now=dataCutoff (G5-3); log .verify-1221/s5/screening_ui_rework.log, report screening_ui_report.json",
+      "regression": "screening_contract.mjs passed; screening_executor.mjs passed; screening_runner.mjs 177 checks passed (now=dataCutoff); screen_probe_fixture.mjs passed; screening_closed.py passed (H4/D1 dataCutoff boundary added); screening_pool.py passed; validate_schemas.py 59/59 ok=True",
+      "harness": "offline: temporary-port QuietServer mock HTTP (hub/* static, /vela.bundle.js, /api/instruments, /api/symbols, /api/status, /api/logs, /api/bars closed=1 scaled fixtures or injected failure/few/delay, /api/own-scripts real my-pine copy or missing/tampered/broken, /api/screening/pool months or 409+main_continuous fallback, POST /api/screening/log ok/fail) + headless Chrome CDP with temporary user-data-dir; real hub.html/vela.html/vela.bundle.js/iframe; no real network or 8770/9222/runtime-data",
+      "evidence": ".verify-1221/s5/{screening_ui_report.json,screening_ui_rework.log,01_drawer_open.png,02_base_result.png,03_script_result.png,05_all_failed.png,chrome_s5.log,screening_contract.log,screening_executor.log,screening_runner.log,screen_probe_fixture.log,screening_closed.log,screening_pool.log,validate_schemas.log}"
+    },
+    "knownLimits": [
+      "POST /api/screening/log server endpoint not implemented yet (S6); real hub + real SINA browser smoke not run in S5 (mock at HTTP boundary; S6 end-to-end)",
+      "when flag is on, screening module scripts load at page load; bundle/workers/pool still only on drawer open; top-window VelaLab stays loaded after first open (not unloaded on close)",
+      "base-field default thresholds remain drafts; event columns breaker-fvg M15 only; v1 single script source, max 2 conditions, no AI/free expression",
+      "observed engine behavior: on addIndicator compile error Vela may retain a failed registration entry; UI reports overlay_error with overlayId null (not success)",
+      "screening_ui.py combines UI and linkage (no separate screening_link* script); check_release.py registration left to S6",
+      "existing chrome suites needing a real hub port (own_scripts_ui.py etc.) not run in this offline phase",
+      "linkage timeouts fixed: 15s pine reply, 8s wait for chart loaded; dataCutoff = startedAt = client Date.now(); every /api/bars request now sends to=dataCutoff&now=dataCutoff&closed=1 (G5-3)"
+    ],
+    "pending": [
+      "lead G5 re-acceptance of rework (G5-1/G5-2/G5-3 fixed; S6 stays closed until pass)",
+      "S6: POST /api/screening/log server implementing forward-log schema (incl. exchanges/poolActiveTotal/targetBars) with runId idempotency; register screening tests in scripts/check_release.py; real hub/SINA end-to-end demo",
+      "base field defaultCondition thresholds confirmation (user)",
+      "agpro-series / HTF/fetchSeries / update-m1d / flux-charts remain out of v1"
+    ],
+    "g5Rework": {
+      "record": "docs/screening/G5_rework_2026-12-22.md",
+      "G5-1": "openPanelByName calls ScreenUI.onPanelChange(name) before openPanel/classes/PANELS[name](); closeDrawer only clears dock when dock has screen class or is empty. Regression section_panel_switch: settings/feeds content non-empty, #scrPanel absent, runtime idle with workers terminated, switch back reopens and overlays normally with user indicator kept.",
+      "G5-2": "timeout/error/close/replace remember the in-flight overlay key in cancelledOverlayKeys (not reset on close/buildDom, bounded 64); onWindowMessage processes pine replies for remembered keys even when !S.open; late ok:true replies always emit pine:remove(returned id). Regression: timeout then late ok reply removes late-orphan-1; close with in-flight add then late ok reply removes late-close-1 and leaves only non-screening indicators.",
+      "G5-3": "barsUrl adds &now=<dataCutoff>; S4 runner test asserts now=to=DATA_CUTOFF and one shared clock; screening_ui base run asserts now==to on all 5 requests; screening_closed adds H4/D1 cross-boundary tests with patched server clock; S1_api/S4_runner_api/S4 doc updated.",
+      "nonBlocking": "startRun S.starting guard + button disabled across await /api/own-scripts; regression double click -> 1 own-scripts request, 1 run, 5 bars requests."
+    }
+  },
+  "s6Progress": {
+    "updatedAt": "2026-12-23",
+    "status": "S6 delivered 2026-12-23; real SINA + real hub end-to-end 54 checks passed; awaiting lead G6 acceptance",
+    "handoff": "docs/screening/S6_handoff_2026-12-23.md",
+    "apiDoc": "docs/screening/S6_forward_api.md",
+    "checklist": "docs/screening/S6_g6_checklist_2026-12-23.md",
+    "acceptance": "docs/screening/acceptance.md",
+    "intakeDocs": [
+      "docs/screening/pine_prompt.md",
+      "docs/screening/script_intake.md"
+    ],
+    "modules": {
+      "forward": "hub/screen/forward.py (stdlib only): schema/envelope/cross-record validation, locked append-only JSONL store, runId fingerprint idempotency/conflict, closed-bar T+1/T+5/T+10 from bars.db read-only, W1/MO1 folded from D1 via feeds/base.aggregate_daily, expiry/invalid-price -> unavailable, ready terminal, stats, CLI",
+      "endpoint": "hub/server.py do_POST: /api/screening/log with host/origin/json-only/1MiB guards -> screen_forward.handle_post (logbus stored/duplicate/rejected events); static_allowed extended with /screen/<name>.js|css",
+      "tests": "hub/tests/screening_forward.py 275 checks (OFFLINE_PY in scripts/check_release.py, with screening_closed.py/screening_pool.py); screening_ui.py runs under --browser with self-started Chrome",
+      "liveE2E": "hub/tests/screening_e2e_live.py 54 checks (real SINA feed + isolated real hub + headless Chrome; not registered in check_release.py)"
+    },
+    "decisions": [
+      "storage path: <data_dir>/screening_log.jsonl + screening_log.lock; data_dir precedence explicit -> TRADEX_DATA -> repo/data (plan v1.4 section 9, pending user confirmation)",
+      "envelope invariants: records[0]=run then triggers only; 1..5000 records; processed=succeeded+skipped+failed; processed<=total; len(targetBars)=processed; denominator.scanned=processed; passed<=succeeded; pendingOutcomes=len(triggers); triggerId=runId:symbol:field:matchedBar.time unique; trigger condition/symbol/barsHash must match run",
+      "idempotency: same runId same fingerprint (canonical JSON of its records) -> 200 duplicate (file unchanged); different -> 409 runid_conflict; outcomes fold last-wins, ready is terminal",
+      "trigger records come only from event fields (executor writes matchedBar only for kind=event); base metric run log = 1 run record + 0 triggers (pendingOutcomes=0)",
+      "T+N: future closed bars strictly after matchedBar.time in bars.db (sina, same symbol, run timeframe); W1/MO1 folded from D1; expiry month code -> next month 1st 00:00 +08:00 -> contract_expired_before_horizon; invalid triggerPrice -> invalid_trigger_price; else pending insufficient_future_closed_bars",
+      "stats: completed=ready, wins=returnPct>0, avgReturnPct=round(sum/ready,9), winRate=round(wins/ready,6), null when no ready; pending/unavailable never in denominator; byHorizon + byContractType",
+      "CLI: forward.py --data --now --no-update --json (exit 0/1); --no-update reports would-change without writing",
+      "check_release.py registration: offline python suites always; screening_ui.py only with --browser; live e2e script manual only"
+    ],
+    "tests": {
+      "forward": "hub/tests/screening_forward.py -> 275 checks passed (.verify-1221/s6/screening_forward.log)",
+      "offline": "scripts/check_release.py -> 33 suites PASS (21 node + 12 python)",
+      "browser": "scripts/check_release.py --browser -> 34 suites PASS incl. screening_ui.py 191 checks; legacy 9222 suites skipped without a listening debug port",
+      "live": "hub/tests/screening_e2e_live.py -> 54 checks, 0 failed: real pool 173 (CZCE 83/DCE 66/SHFE 24), base run 173/173 succeeded, SHFE script run 23 succeeded + 1 skipped (insufficient bars) + 0 failed, 23 triggers -> 69 ready outcomes, real overlay add/replace, stats avg +0.021267/+0.094351/+0.130081%, winRate 0.434783/0.608696/0.695652",
+      "evidence": ".verify-1221/s6/{screening_forward.log,check_release_offline.log,check_release_browser.log,s6_live_e2e.log,s6_live_e2e_report.json,screening_log_real_e2e.jsonl,screening_log_real_sample.json,forward_after_script.json,01_live_drawer_pool.png,02_live_base_run.png,03_live_script_run.png,04_live_overlay.png}"
+    },
+    "knownLimits": [
+      "base-field defaultCondition thresholds remain drafts pending user confirmation; base metric runs produce no trigger rows (event fields only) until executor/runner schema scope is extended",
+      "script demo used within=600 + lookback=600 so matched rows exist inside the real 600-bar SHFE window; the confirmed default within=5 is unchanged in fields.json",
+      "screening_log.jsonl path follows plan v1.4 section 9 proposal and awaits user confirmation; no history backtest, no scheduled scans, no auto trading",
+      "no screen recording made (optional deliverable); live e2e requires network + local my-pine/screen copy (not in git)",
+      "W1/MO1 derived from D1 rows; rolling-contract roll gaps are disclosed via contractType/directionRule, not adjusted"
+    ],
+    "pending": [
+      "lead G6 acceptance",
+      "user confirmation: storage path (data/screening_log.jsonl)",
+      "user confirmation: base field default thresholds; whether base metric runs should emit trigger rows (scope change)",
+      "optional screen recording; v1.5 candidates update-m1d / flux-charts / agpro-series remain deferred"
+    ]
+  },
+  "v1_1Update": {
+    "date": "2026-12-27",
+    "model": "fxraptor-alpha Unicorn",
+    "doc": "V1_1_unicorn_2026-12-27.md",
+    "logic": [
+      "and",
+      "or"
+    ],
+    "maxScriptConfigs": 2,
+    "scriptCatalog": "hub/screen/fields.js UNICORN_CATALOG (only fxraptor-unicorn fields in UI)",
+    "uiDefaultOn": true,
+    "resultDefaultFilter": "matched + issue; hide successful not_matched",
+    "conditionGroup": "v1.2: {fields:[2-8 same-script event ids], op:\"is_true\", within:N} = OR inside one condition; single selection stays {field,...}; forward triggers per matched signal; snapshot/log accept fields."
+  }
+}

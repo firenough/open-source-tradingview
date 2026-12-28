@@ -1,0 +1,8 @@
+//@version=6
+indicator("Probe fixture E")
+
+// Class E: two request.security call sites -> HTF dependency (deferred, v2).
+// The plot is present on purpose: E must be decided before the class A check.
+htfHigh = request.security(syminfo.tickerid, "15", high)
+htfHighSlow = request.security(syminfo.tickerid, "60", high)
+plot(htfHigh > htfHighSlow ? 1 : 0, "SIG_FX_HTF", display = display.data_window)

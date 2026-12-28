@@ -1,0 +1,89 @@
+/* S5 screening drawer styles (loaded only when the screening feature flag is on). */
+#dock.screen { width:min(980px, 68vw); display:flex; flex-direction:column; overflow:hidden; padding:0 }
+#dock.screen #scrPanel { display:flex; flex-direction:column; min-height:0; height:100%; font-size:12px; line-height:1.35 }
+#dock.screen #scrPanel h3 { margin:0; padding:9px 12px; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); border-bottom:1px solid var(--line); display:flex; align-items:center; gap:8px; flex:none }
+#dock.screen .scr-tag { font-size:10px; border:1px solid var(--line); border-radius:3px; padding:0 4px; color:var(--dim); text-transform:none; letter-spacing:0 }
+#dock.screen .scr-head { display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--line); flex:none; padding-right:8px }
+#dock.screen .scr-head h3 { border-bottom:0; flex:1; min-width:0 }
+#dock.screen .scr-poolmeta { color:var(--dim); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:260px }
+#dock.screen .scr-scroll { overflow:auto; min-height:0; flex:1; padding-bottom:16px }
+#dock.screen .scr-sec { border-bottom:1px solid var(--line); padding:8px 12px 10px }
+#dock.screen .scr-sec:last-child { border-bottom:0 }
+#dock.screen .scr-sec-title { font-weight:600; margin-bottom:5px; color:var(--text); display:flex; gap:8px; align-items:baseline }
+#dock.screen .scr-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:6px }
+#dock.screen label { color:var(--dim); font-size:11px; display:inline-flex; align-items:center; gap:4px }
+#dock.screen input, #dock.screen select { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:3px; padding:3px 5px; font:inherit; min-width:0 }
+#dock.screen input[type="number"] { width:88px }
+#dock.screen input[type="checkbox"] { width:auto; padding:0; accent-color:var(--accent) }
+#dock.screen input:disabled, #dock.screen select:disabled { opacity:.55 }
+#dock.screen .btn { background:var(--raised); color:var(--text); border:1px solid var(--line); border-radius:3px; padding:4px 9px; font:inherit; cursor:pointer }
+#dock.screen .btn:hover:not(:disabled) { border-color:var(--dim) }
+#dock.screen .btn:disabled { opacity:.45; cursor:not-allowed }
+#dock.screen .btn.primary { background:var(--accent); color:var(--accentInk); border-color:var(--accent); font-weight:600 }
+#dock.screen .btn.scr-mini { padding:2px 6px; font-size:11px }
+#dock.screen .scr-cond { border:1px solid var(--line); border-radius:4px; padding:6px 8px 7px; margin-bottom:6px; background:color-mix(in srgb, var(--raised) 40%, transparent) }
+#dock.screen .scr-cond-head { display:flex; align-items:center; gap:6px; flex-wrap:wrap }
+#dock.screen .scr-cond-tag { font-weight:700; color:var(--accent); width:14px; flex:none }
+#dock.screen .scr-sigs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 10px; margin-top:5px }
+#dock.screen .scr-sig { display:flex; align-items:flex-start; gap:5px; color:var(--text); font-size:11px; cursor:pointer }
+#dock.screen .scr-sig input[type="checkbox"] { margin:1px 0 0; flex:none }
+#dock.screen .scr-cond-head select[data-k="field"] { flex:1; min-width:150px }
+#dock.screen .scr-cond-body { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:5px }
+#dock.screen .scr-op { font-family:var(--mono); color:var(--text); padding:2px 5px; border:1px solid var(--line); border-radius:3px; background:var(--bg) }
+#dock.screen .scr-hint { color:var(--dim); font-size:11px; flex-basis:100%; margin-top:2px }
+#dock.screen .scr-badge { font-size:10px; padding:1px 5px; border-radius:3px; border:1px solid var(--line); white-space:nowrap }
+#dock.screen .scr-badge.scr-draft { color:var(--bad); border-color:color-mix(in srgb, var(--bad) 55%, var(--line)) }
+#dock.screen .scr-badge.scr-ok { color:var(--ok); border-color:color-mix(in srgb, var(--ok) 55%, var(--line)) }
+#dock.screen .scr-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:8px }
+#dock.screen .scr-dim { color:var(--dim); font-size:11px }
+#dock.screen .scr-warn { color:var(--bad); font-size:11px }
+#dock.screen .scr-err { color:var(--bad); font-size:11.5px; white-space:pre-wrap; margin-top:5px }
+#dock.screen .scr-note { color:var(--dim); font-size:11px; margin-top:6px; white-space:normal }
+#dock.screen .scr-note b { color:var(--text); font-weight:600 }
+#dock.screen .scr-progress { margin-top:7px; padding:5px 7px; border:1px solid var(--line); border-radius:4px; background:var(--bg); font-size:11.5px }
+#dock.screen .scr-progress[data-running="1"] { border-color:var(--accent) }
+#dock.screen .scr-progress .bar { height:4px; background:var(--line); border-radius:2px; overflow:hidden; margin-top:4px }
+#dock.screen .scr-progress .bar > i { display:block; height:100%; background:var(--accent); width:0 }
+#dock.screen .scr-exrow { display:flex; align-items:center; gap:5px; padding:2px 0 }
+#dock.screen .scr-exrow input { margin:0 }
+#dock.screen .scr-exrow .nm { min-width:120px }
+#dock.screen .scr-exrow .cnt { color:var(--dim); font-family:var(--mono); font-size:11px; min-width:42px; text-align:right }
+#dock.screen .scr-exrow.zero { opacity:.55 }
+#dock.screen .scr-exhead { display:flex; align-items:center; gap:6px; margin-bottom:4px }
+#dock.screen .scr-exgrid { display:grid; grid-template-columns:1fr 1fr; column-gap:10px }
+#dock.screen .scr-stale { border:1px solid var(--accent); border-radius:4px; padding:6px 8px; margin-bottom:6px; background:color-mix(in srgb, var(--accent) 10%, transparent); color:var(--text); font-size:11.5px; display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+#dock.screen .scr-stale[hidden] { display:none }
+#dock.screen .scr-status { margin-bottom:6px; font-size:12px; min-height:16px }
+#dock.screen .scr-status[data-kind="done_matched"] { color:var(--ok) }
+#dock.screen .scr-status[data-kind="partial_failure"], #dock.screen .scr-status[data-kind="all_failed"], #dock.screen .scr-status[data-kind="run_error"], #dock.screen .scr-status[data-kind="insufficient_all"], #dock.screen .scr-status[data-kind="insufficient_partial"] { color:var(--bad) }
+#dock.screen .scr-status[data-kind="cancelled"], #dock.screen .scr-status[data-kind="no_match"], #dock.screen .scr-status[data-kind="no_targets"] { color:var(--dim) }
+#dock.screen .scr-tools { display:flex; align-items:center; gap:8px; margin-bottom:4px }
+#dock.screen .scr-tablewrap { overflow:auto; max-height:300px; border:1px solid var(--line); border-radius:4px; background:var(--bg) }
+#dock.screen table.scr-table { border-collapse:collapse; width:100%; font-size:11.5px }
+#dock.screen table.scr-table th, #dock.screen table.scr-table td { border-bottom:1px solid var(--line); padding:3px 5px; text-align:left; white-space:nowrap }
+#dock.screen table.scr-table th { position:sticky; top:0; background:var(--panel); color:var(--dim); font-weight:600; cursor:pointer; user-select:none; z-index:1 }
+#dock.screen table.scr-table th:hover { color:var(--text) }
+#dock.screen table.scr-table th .arr { color:var(--accent); margin-left:2px }
+#dock.screen table.scr-table tbody tr { cursor:pointer }
+#dock.screen table.scr-table tbody tr:hover { background:var(--raised) }
+#dock.screen table.scr-table tbody tr.selected { outline:1px solid var(--accent); outline-offset:-1px }
+#dock.screen table.scr-table td.num { font-family:var(--mono); text-align:right }
+#dock.screen .st-matched { color:var(--ok) } #dock.screen .st-not_matched { color:var(--dim) } #dock.screen .st-issue { color:var(--bad) }
+#dock.screen .scr-emptyrow td { color:var(--dim); text-align:center; cursor:default; padding:12px 6px }
+#dock.screen .scr-issues { margin-top:6px; border:1px solid var(--line); border-radius:4px; padding:5px 8px; background:var(--bg); font-size:11px; max-height:150px; overflow:auto }
+#dock.screen .scr-issues[hidden] { display:none }
+#dock.screen .scr-issues .it { padding:1px 0; color:var(--dim); white-space:normal; word-break:break-word }
+#dock.screen .scr-issues .it b { color:var(--text); font-weight:600 }
+#dock.screen .scr-issues .it.failed { color:var(--bad) }
+#dock.screen .scr-link { margin-top:6px; border:1px solid var(--line); border-radius:4px; padding:5px 8px; background:var(--bg); font-size:11px; white-space:normal; word-break:break-word }
+#dock.screen .scr-link[hidden] { display:none }
+#dock.screen .scr-link[data-status="overlay_error"], #dock.screen .scr-link[data-status="error"] { border-color:var(--bad) }
+#dock.screen .scr-link .warn { color:var(--bad); font-weight:600 }
+#dock.screen .scr-link .err { color:var(--bad) }
+#dock.screen .scr-log { margin-top:6px; border-top:1px dashed var(--line); padding-top:5px; color:var(--dim); font-size:11px; white-space:normal; word-break:break-word }
+#dock.screen .scr-log[data-status="ok"] { color:var(--ok) }
+#dock.screen .scr-log[data-status="failed"] { color:var(--bad) }
+#dock.screen .scr-poolerr { border:1px solid var(--bad); border-radius:4px; padding:6px 8px; margin-top:6px; color:var(--bad); font-size:11.5px }
+#dock.screen .scr-fallback { border:1px solid var(--bad); border-radius:4px; padding:6px 8px; margin-top:6px; background:color-mix(in srgb, var(--bad) 8%, transparent); font-size:11.5px }
+#dock.screen .scr-fallback input { margin-right:4px }
+#dock.screen .scr-logline { margin-top:4px }

@@ -1,0 +1,6 @@
+//@version=6
+indicator("Probe fixture style columns", overlay=true)
+
+// Candle styling columns are readable from plots, but they are not data columns:
+// they must be listed separately and must not make the script class A.
+plotcandle(open, high, low, close, title="FX_CANDLES")

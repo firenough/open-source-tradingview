@@ -1,0 +1,5 @@
+//@version=6
+indicator("Probe fixture A", overlay=true)
+
+// Class A: an existing, explicitly named data column.
+plot(close > open ? 1 : 0, "SIG_FX_A", display = display.data_window)

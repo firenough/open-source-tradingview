@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Screen S0 Worker Fixture</title>
+<pre id="out">Loading Vela worker bundle…</pre>
+<script src="../../../hub/vela.bundle.js"></script>
+<script type="module">
+const out = document.querySelector("#out");
+try {
+  const source = await (await fetch("./screen_p0_fixture.pine")).text();
+  // S0 parity fixture: the same last-200 M15 bars as the chart path (p0_three_path_bars.json).
+  const bars = await (await fetch("./p0_three_path_bars.json")).json();
+  const engine = new VelaLab.PineWorkerEngine();
+  const prepared = await engine.prepare(source, "screen-s0-fixture");
+  const completed = new Promise((resolve, reject) => {
+    const session = engine.execute({
+      prepared, market: { symbol: "SINA_MA2703", timeframe: "15" }, bars, inputs: {}, mode: "static",
+    }, {
+      onModel: () => {},
+      onDone: async () => {
+        try {
+          const ctx = await session.getContext(["plots"]);
+          const entries = Object.entries(ctx?.plots ?? {});
+          const tail3 = Object.fromEntries(entries.map(([key, values]) => [key, values.slice(-3)]));
+          const last = Object.fromEntries(entries.map(([key, values]) => [key, values.at(-1)]));
+          session.stop();
+          resolve({ ok: true, worker: true, bars: bars.length, plotKeys: Object.keys(last), tail3, last });
+        } catch (error) { session.stop(); reject(error); }
+      },
+      onError: (error) => { session.stop(); reject(error); },
+    });
+  });
+  out.textContent = JSON.stringify(await completed, null, 2);
+} catch (error) {
+  out.textContent = JSON.stringify({ ok: false, error: String(error?.stack || error) }, null, 2);
+}
+</script>

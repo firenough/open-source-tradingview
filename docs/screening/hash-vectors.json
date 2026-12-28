@@ -1,0 +1,54 @@
+{
+  "status": "s0-verified-pending-g0-freeze",
+  "canonicalization": {
+    "standard": "RFC 8785 (JCS) subset: UTF-8, no whitespace, object keys sorted recursively by UTF-16 code units, ECMAScript Number::toString number formatting",
+    "numbers": "-0 normalizes to 0; integral values serialize without a decimal point (10.0 -> 10); NaN/Infinity are forbidden; non-integral numbers use shortest round-trip ECMAScript formatting (1e-7 -> 1e-7, 1e21 -> 1e+21)",
+    "strings": "JSON string escaping per RFC 8785 (control chars \\b \\f \\n \\r \\t, others \\u00xx; non-ASCII characters emitted as UTF-8)",
+    "hash": "SHA-256 over canonical UTF-8 bytes, lowercase hex",
+    "pythonWarning": "Python json.dumps/sorted-keys does NOT satisfy this rule: json.dumps(-0.0)=\"-0.0\", json.dumps(10.0)=\"10.0\", json.dumps(1e-7)=\"1e-07\", while JS gives \"0\",\"10\",\"1e-7\". Python implementations of barsHash/parametersHash must normalize numbers via an RFC 8785 serializer before hashing."
+  },
+  "vectors": [
+    {
+      "id": "bars-basic",
+      "kind": "bars",
+      "json": [[1767225600000, 10, 12, 9, 11, 100], [1767226500000, 11, 13, 10, 12, 101]],
+      "canonicalUtf8": "[[1767225600000,10,12,9,11,100],[1767226500000,11,13,10,12,101]]",
+      "sha256": "cce5ff2f34ded60edd6f08d3a55f490da37d366b34b2939fef5f912c40b4f993"
+    },
+    {
+      "id": "bars-number-edges",
+      "kind": "bars",
+      "json": [[1700000000000, -0.0, 10.0, 3196.6666666667, 1e-7, 1e21]],
+      "canonicalUtf8": "[[1700000000000,0,10,3196.6666666667,1e-7,1e+21]]",
+      "sha256": "e60fa68354d31c4fe02fdcac735d68b7b66f8f85bd50c116dbc1991ef8221a87"
+    },
+    {
+      "id": "parameters-basic",
+      "kind": "parameters",
+      "json": { "length": 3, "tf": "15" },
+      "canonicalUtf8": "{\"length\":3,\"tf\":\"15\"}",
+      "sha256": "ed651d45d949a2a330430c7051892421880ff0d52f5a9df0c1353d62fd4f7a4d"
+    },
+    {
+      "id": "parameters-nested-unicode",
+      "kind": "parameters",
+      "json": { "tf": "15", "length": 3, "nested": { "b": [1, 2, 0.5], "a": null }, "cn": "甲醇 MA2703" },
+      "canonicalUtf8": "{\"cn\":\"甲醇 MA2703\",\"length\":3,\"nested\":{\"a\":null,\"b\":[1,2,0.5]},\"tf\":\"15\"}",
+      "sha256": "65d5bd257df92bdc716d1576825144feedb1fc6a53110018da472145bd34dcb8"
+    }
+  ],
+  "verification": {
+    "at": "2026-12-21",
+    "canonicalizer": "Node v24.15.0 JSON.stringify with recursive key sort (RFC 8785 number/string formatting)",
+    "hashRecompute": "Node crypto.createHash('sha256') and Python 3 hashlib.sha256 both produce the listed digests for the listed canonicalUtf8 strings",
+    "script": ".verify-1221/s0/schema_and_hash_check (evidence: .verify-1221/s0/schema_check.json, hash_check.json)"
+  },
+    "s3Verification": {
+    "at": "2026-12-22",
+    "implementation": "hub/screen/contract.js (canonicalJson, sha256Hex, parametersHash) + hub/screen/snapshot.js (barsHash)",
+    "test": "hub/tests/screening_contract.mjs",
+    "result": "all 4 vectors match canonicalUtf8 + sha256 via pure-JS and Node crypto; barsHash/parametersHash match vectors",
+    "evidence": ".verify-1221/s3/screening_contract.log"
+  },
+  "note": "Digests recomputed 2026-12-21; canonicalization rule frozen as S0 proposal for G0. S3 (2026-12-22): implemented in hub/screen/contract.js + snapshot.js and verified against all vectors in hub/tests/screening_contract.mjs."
+}

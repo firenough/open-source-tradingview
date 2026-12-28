@@ -1,0 +1,139 @@
+{
+  "generatedAt": "2026-12-21",
+  "note": "S0 performance/output fixture metadata only. Third-party source copies (copy A/B .pine) are NOT stored in the git repo; they are kept locally at .verify-1221/s0/screen_copies/ (outside the repo). This manifest keeps hashes/transforms as the record. S2 must produce final my-pine/screen copies and column catalog.",
+  "scripts": {
+    "update-m1d": {
+      "original": "D:/ccproject/tradex/my-pine/Unicorn/ict unicorn update m1d.pine",
+      "originalHash": "922dd852545f67de17af7417d6f792d45a00d2b24cd985f7a77d25fda2635840",
+      "copyA": {
+        "file": "update-m1d-screen.pine",
+        "hash": "219dd81d23ddcdcdeab0ecccdbce4b3e2f488703c7193d8cb882b1817f51ad62",
+        "transforms": [
+          "append 4 named plots"
+        ]
+      },
+      "copyB": {
+        "file": "update-m1d-screen-opt.pine",
+        "hash": "ee25eeb5c9be3acf65a3c9a60017a3bf0597e8688d9ad4ad60000c661730792f",
+        "transforms": [
+          "input default showMidnight: true -> false",
+          "input default showLiq: true -> false",
+          "input default showLiqLabels: true -> false",
+          "input default showSessTags: true -> false",
+          "input default showPD: true -> false",
+          "input default showIFVG: true -> false",
+          "input default showDash: true -> false",
+          "input default showPendBrk: true -> false",
+          "input default showTgtLiq: true -> false",
+          "input default showSweepMk: true -> false",
+          "input default showRR: true -> false",
+          "removed line: alertcondition(uniLongNew,  \"UNI+ formed\",    \"UNI+ formed | {{ticker}} {{interval}} | waiting for the retest\")",
+          "removed line: alertcondition(uniShortNew, \"UNI- formed\",    \"UNI- formed | {{ticker}} {{interval}} | waiting for the retest\")",
+          "removed line: alertcondition(longSignal,  \"UNI+ triggered\", \"UNI+ triggered | {{ticker}} {{interval}} | close {{close}}\")",
+          "removed line: alertcondition(shortSignal, \"UNI- triggered\", \"UNI- triggered | {{ticker}} {{interval}} | close {{close}}\")"
+        ]
+      }
+    },
+    "breaker-fvg": {
+      "original": "D:/ccproject/tradex/my-pine/Unicorn/ict unicorn model breaker block and fvg.pine",
+      "originalHash": "898aca543b8b17f5b4db0947f938fea98533fa83689178bedccffda85af5e646",
+      "copyA": {
+        "file": "breaker-fvg-screen.pine",
+        "hash": "c173998e25fa76ff43a63758d88089c21fe421be46ead06f03b92e8657b1e3bb",
+        "transforms": [
+          "append 4 named plots"
+        ]
+      },
+      "copyB": {
+        "file": "breaker-fvg-screen-opt.pine",
+        "hash": "ed8bfc0dbcb99e86b66abed1bcb0319947f10298253bd1760aa8e0ee20fe5500",
+        "transforms": [
+          "input default showParts: true -> false",
+          "input default showStr: true -> false",
+          "input default showTgt: true -> false",
+          "input default showCard: true -> false",
+          "input default candOn_: true -> false",
+          "input default candGlw: true -> false",
+          "input default alForm: true -> false",
+          "input default alTap: true -> false",
+          "input default alRes: true -> false",
+          "removed line: alertcondition(evForm, \"Unicorn zone formed\", \"{{ticker}} unicorn zone formed\")",
+          "removed line: alertcondition(evTap, \"Unicorn zone tapped\", \"{{ticker}} unicorn zone tapped\")",
+          "removed line: alertcondition(evHit > 0, \"Unicorn target hit\", \"{{ticker}} unicorn target hit\")",
+          "removed line: alertcondition(evFail, \"Unicorn failed\", \"{{ticker}} unicorn failed (sweep broken)\")",
+          "removed GLOW CANDLES block (lines 485-504, 20 lines incl. 7 plotcandle)"
+        ]
+      }
+    },
+    "flux-charts": {
+      "original": "D:/ccproject/tradex/my-pine/Unicorn/ict unicorn flux charts.pine",
+      "originalHash": "a253199b1015e731ed25c8b84fee0214b2d8a387d890a58a550bf277cefe9bbf",
+      "copyA": {
+        "file": "flux-charts-screen.pine",
+        "hash": "bf56e2a4e7ee108a108ec08dc059abaf7486af1baed4202cb55afe49afd2d38d",
+        "transforms": [
+          "append 4 named plots (raw ticks, not gated by initRun/enabled flags); original 4 unnamed plotshapes kept"
+        ]
+      },
+      "copyB": {
+        "file": "flux-charts-screen-opt.pine",
+        "hash": "46e964688a9b3cb522be1a5d940e6ad2998a254587d6ceb8d19c6cf81d2cdefa",
+        "transforms": [
+          "input default showBB: true -> false",
+          "input default showFVG: true -> false",
+          "input default showTPSL: true -> false",
+          "input default backtestDisplayEnabled: true -> false",
+          "input default fillBackgrounds: true -> false",
+          "input default buyAlertEnabled: true -> false",
+          "input default sellAlertEnabled: true -> false",
+          "input default tpAlertEnabled: true -> false",
+          "input default slAlertEnabled: true -> false",
+          "removed line: plotshape(renderTopSL, \"\", shape.circle, location.abovebar, color.red, textcolor = textColor, text = \"SL\", size = size.t",
+          "removed line: plotshape(renderBottomSL, \"\", shape.circle, location.belowbar, color.red, textcolor = textColor, text = \"SL\", size = siz",
+          "removed line: plotshape(renderTopTP, \"\", shape.xcross, location.abovebar, color.blue, textcolor = textColor, text = \"TP\", size = size.",
+          "removed line: plotshape(renderBottomTP, \"\", shape.xcross, location.belowbar, color.blue, textcolor = textColor, text = \"TP\", size = si",
+          "removed line: alertcondition(buyAlertTick and not initRun, \"Buy Signal\", \"\")",
+          "removed line: alertcondition(sellAlertTick and not initRun, \"Sell Signal\", \"\")",
+          "removed line: alertcondition(tpAlertTick and not initRun, \"Take-Profit Signal\", \"\")",
+          "removed line: alertcondition(slAlertTick and not initRun, \"Stop-Loss Signal\", \"\")"
+        ]
+      }
+    },
+    "agpro-series": {
+      "original": "D:/ccproject/tradex/my-pine/Unicorn/unicorn model detector agpro series.pine",
+      "originalHash": "82f04d53c0d155efa4fb5435cef1dc6728d01a1093636983597f9eb360f6c7ee",
+      "copyA": {
+        "file": "agpro-series-screen.pine",
+        "hash": "05cc43073057b844fac04f00230cef981e517bb9d974ebd597aab72eaec343ff",
+        "transforms": [
+          "inserted global capture flags after indicator(...)",
+          "inserted scNewBull/scNewBear after array.push(unicorns, newU) in each spawn branch",
+          "inserted scTrigBull/scTrigBear in hitZone triggered branch",
+          "inserted scTp / scSl in target-hit / stop-hit branches",
+          "append 7 named plots (SIG_NEW_BULL/BEAR, SIG_TRIG_BULL/BEAR, SIG_TP, SIG_SL, ST_PENDING)"
+        ]
+      },
+      "copyB": {
+        "file": "agpro-series-screen-opt.pine",
+        "hash": "ea28691f7f6fc6ae56db444469eb1aede83f1b7410ac105c4d76c3cb2a06c9a5",
+        "transforms": [
+          "input default showPending: true -> false",
+          "input default showTriggered: true -> false",
+          "input default showCompleted: true -> false",
+          "input default showTargets: true -> false",
+          "input default showPlanTags: true -> false",
+          "input default showZoneBadges: true -> false",
+          "input default showBadgeState: true -> false",
+          "input default showPanel: true -> false",
+          "input default alertNewUnicorn: true -> false",
+          "input default alertTriggered: true -> false",
+          "input default alertTargetHit: true -> false",
+          "input default alertStopHit: true -> false"
+        ]
+      }
+    }
+  },
+  "localCopiesDir": ".verify-1221/s0/screen_copies/ (local only, outside git repo)",
+  "repoHoldsThirdPartySource": false,
+  "sourceMovedOutOfRepoAt": "2026-12-22 (per user: do not commit third-party source into git)"
+}

@@ -1,0 +1,6 @@
+//@version=6
+indicator("Probe fixture B")
+
+// Class B: an alertcondition variable exists but there is no data column yet.
+bool fixtureUp = close > open and volume > 0
+alertcondition(fixtureUp, "Fixture B up", "fixture B up")

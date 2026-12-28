@@ -127,6 +127,21 @@ and set `LOCAL_MT5=1` in `.env`. A "Local MT5" feed appears.
 install, run and check steps for every setup (free feeds, local MT5, VPS MT5), the expected outputs, and the
 security rules. Point your agent at it: *"Read AGENTS.md and set this up for me."*
 
+## Screening panel (TradeX fork)
+
+The hub includes the screening drawer, enabled by default. It scans the SINA month-contract pool with model-script
+signals (A/B, AND/OR, multi-signal OR groups) and records forward outcomes.
+
+- Open normally; disable with `hub.html?screen=0` (persisted in `localStorage.chartHubScreen`); `?screen=1` writes it back.
+  Matching code, bundle, workers and the pool are loaded only when the screening rail button is opened.
+- Local forward log: `POST /api/screening/log` appends `screening_log.jsonl` idempotently per `runId`;
+  `hub/screen/forward.py` evaluates T+1/T+5/T+10 outcomes from `bars.db` (`pending`/`ready`/`unavailable`; `pending` never
+  enters the win-rate/average denominator).
+- Docs: `docs/screening/V1_1_unicorn_2026-12-27.md` (current v1.1), `docs/screening/README.md` (usage),
+  `docs/screening/acceptance.md` (acceptance records), `docs/screening/script_intake.md` (adding a Pine script).
+- Current scope: fxraptor-alpha Unicorn (2 events) + LuxAlgo Breaker Blocks with Signals (4 events), M15; results default to
+  matched + issue rows; no auto trading or scheduled scans.
+
 ## Project layout
 
 ```

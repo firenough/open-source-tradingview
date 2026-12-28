@@ -272,6 +272,14 @@ Baostock 与新浪同为不复权口径（同一根 15 分钟线 OHLC/成交量�
 
 ---
 
+### 11. 筛选面板（Screening Panel v1.1）
+
+- 入口：**默认开启**；`hub.html?screen=0` 显式关闭（记在 `localStorage.chartHubScreen`），`hub.html?screen=1` 写回开启。点击左侧筛选按钮才加载模块、bundle、Worker 与标的池。
+- 功能：右侧抽屉选择周期（9 周期，默认 M15）、交易所范围、A/B 条件（可各选一个或多个模型信号；同条件内多选按 OR；A/B 支持且/或）。已注册 **fxraptor-alpha Unicorn** 与 **LuxAlgo Breaker Blocks with Signals** 两个脚本共 6 个事件字段；标的池来自 SINA 月份合约（公司基础保证金 3 手 ≤ 20,000 元预过滤），池不可用时显式确认回退主连；结果默认只显示命中与未能评估行，可展开未命中、导出 CSV。
+- 前向记录：每次扫描追加写入本地 `screening_log.jsonl`（`POST /api/screening/log`，按 `runId` 幂等）；`hub/screen/forward.py` 从 `bars.db` 计算 T+1/T+5/T+10（`pending`/`ready`/`unavailable`，`pending` 不计入胜率/均值）。多选条件组按实际命中的信号各记一条 trigger。
+- 文档：当前说明 `docs/screening/V1_1_unicorn_2026-12-27.md`；使用说明 `docs/screening/README.md`；字段目录 `docs/screening/fields.json`；契约 `docs/screening/contract.md`；验收记录 `docs/screening/acceptance.md`；新脚本入库 `docs/screening/script_intake.md`。
+- 已知限制：基础字段/阈值草案/保证金长文已从面板移除（服务端池过滤仍生效）；Unicorn 的 150m/720m HTF 源尚未接入；不接入自动交易、不做常驻后台扫描。
+
 ## 二、部署
 
 ```bash

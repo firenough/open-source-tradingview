@@ -1,0 +1,12 @@
+//@version=6
+indicator("TradeX Screen S0 fixture")
+
+plot(close, "FIX_CLOSE")
+plot(close > open ? 1 : 0, "FIX_BULL_EVENT")
+plot(ta.sma(close, 3), "FIX_SMA3")
+plot(close, "FIX_HIDDEN", display=display.none)
+plot(close * 2, "FIX_DATA_WINDOW", display=display.data_window)
+plotchar(close > open, "FIX_CHAR", char="•")
+plotshape(close > open, title="FIX_SHAPE")
+
+// S0-only validation fixture. Not a production indicator and not a screen batch script.

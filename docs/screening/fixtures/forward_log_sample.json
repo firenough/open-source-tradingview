@@ -1,0 +1,1355 @@
+[
+  {
+    "schemaVersion": "screen-forward-log-v1",
+    "kind": "run",
+    "runId": "run-20261221-142600-demo01",
+    "loggedAt": 1797834365000,
+    "source": "sina",
+    "contractType": "listed_month",
+    "fallbackReason": null,
+    "poolVersion": "sina-listed_month-20261221T062558Z-margin-2026-12-18-v1",
+    "exchanges": [
+      "CFFEX",
+      "CZCE",
+      "DCE",
+      "GFEX",
+      "INE",
+      "SHFE"
+    ],
+    "poolActiveTotal": 176,
+    "timeframe": "M15",
+    "lookback": 200,
+    "conditions": [
+      {
+        "field": "script:update-m1d#SIG_UNI_LONG_TRIG",
+        "op": "is_true",
+        "within": 5
+      }
+    ],
+    "scriptConfigs": [
+      {
+        "scriptId": "update-m1d",
+        "scriptHash": "922dd852545f67de17af7417d6f792d45a00d2b24cd985f7a77d25fda2635840",
+        "parameters": {},
+        "parametersHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      }
+    ],
+    "engineVersion": "vela-0.10.19/vela-pinets-0.3.5/pinets-0.13.1/bundle-4161e267a3aa",
+    "dataCutoff": 1797834300000,
+    "startedAt": 1797834360000,
+    "endedAt": 1797834365000,
+    "counts": {
+      "total": 176,
+      "processed": 176,
+      "succeeded": 174,
+      "skipped": 0,
+      "failed": 2
+    },
+    "targetBars": [
+      {
+        "symbol": "SINA_M0001",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "da6cb6d0fcbaece7206f01ced4ccfee85b0b9782fc68678bde16d9d09f40fa9a"
+      },
+      {
+        "symbol": "SINA_M0002",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "b24cbbd54ff6ea3fb896ecc7ab42c0b6ebbdd280470a64f3aec9a256639a7b58"
+      },
+      {
+        "symbol": "SINA_M0003",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "9051ec3b4b82b7d545de8fbf6b57a1a57237af533dd94ccb02881fd79782ac22"
+      },
+      {
+        "symbol": "SINA_M0004",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "0117a0d4f0660d14c80f5b9bbe6a9818aacb35c343a4648d4cee8b64e41e6c40"
+      },
+      {
+        "symbol": "SINA_M0005",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "03157485b10f924ba7a6e7d17e7756cb81234d292e4d96ca90e782800bb07f8b"
+      },
+      {
+        "symbol": "SINA_M0006",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "60834b8f7889f6170c778bed021fb993a7946942370d86decf434eb1a0f431bf"
+      },
+      {
+        "symbol": "SINA_M0007",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "73d61b5cc439ee2b08ff8fe3375a056a0a23ecc0927ec23a19f27a7ef9ea087e"
+      },
+      {
+        "symbol": "SINA_M0008",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "62e0f38a3bbca65e41956465efdf23f38e2fea4ddd1778ebdbc5129c51f4e4d6"
+      },
+      {
+        "symbol": "SINA_M0009",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "f670b031aff01268ad256102f45d652b1de95fd39b0e414cef31a5566fc54b5a"
+      },
+      {
+        "symbol": "SINA_M0010",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "f3541e5493bba116940bec22d18e9b6d67c3d5884b5a649fc078797e8bee695a"
+      },
+      {
+        "symbol": "SINA_M0011",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "867749b67542f08602b210d5c53cfbce8633495fb76fe58467286d7404c4d8c5"
+      },
+      {
+        "symbol": "SINA_M0012",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "52fd3075aa0376d0579f2649e52a4f14c44a69637b1b733d592c508bcfaafd89"
+      },
+      {
+        "symbol": "SINA_M0013",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "4b3dabafdfdd3e2ab194910472a59135d0a2ff67dfd8b3c157dc9c66be23389d"
+      },
+      {
+        "symbol": "SINA_M0014",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "b9efee437c717cf8d97da20cc3752d8156cbc9dcbb6c0b2606d0de067be7dae0"
+      },
+      {
+        "symbol": "SINA_M0015",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "92ac499c76c7e536d39596c933535c49d72188514a9f3d4d8e6e7be2bc2550c8"
+      },
+      {
+        "symbol": "SINA_M0016",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "49da3db3c3fb32f5a47dd2b3b0f6252e5e6167c524f122c698bf6b0b7d4723c8"
+      },
+      {
+        "symbol": "SINA_M0017",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "41719e164f65a1ee06bd29339d346f7c0d4257a04eca2a9dd3eb4f346285ac96"
+      },
+      {
+        "symbol": "SINA_M0018",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "45d941bddaeccbd293023426143076505cf0190efd449c14ba37b77fdd03edb6"
+      },
+      {
+        "symbol": "SINA_M0019",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "ecd36300dec63765a2eb2435a4f61981df36a48111b9cfeca7fdca6ea5c3e984"
+      },
+      {
+        "symbol": "SINA_M0020",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "d82aaf3cd7a2815ef3687e3cb0952ea6b8b639e4194bb27727b3996621c74e1b"
+      },
+      {
+        "symbol": "SINA_M0021",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "3a5162483135185b565849e3db478e9d5be497cce9cde991e25963f5ba92ae76"
+      },
+      {
+        "symbol": "SINA_M0022",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "abf2145d07f1420467ddffb22ecbf895e1469d2a98411d4aed8f8a3fd572d288"
+      },
+      {
+        "symbol": "SINA_M0023",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "f83b54288a269cb2318071b97691a7b361b6b351d2ac370dbdacb2daf53b157b"
+      },
+      {
+        "symbol": "SINA_M0024",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "7b86a36f4c1590079f78c5f97180afd06ecd1d00995bca6cddda0ed6a46b3e57"
+      },
+      {
+        "symbol": "SINA_M0025",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "dea7344351c53de969291cb6130c49d3bac7e71a45a75d2eec9abc01870c9d50"
+      },
+      {
+        "symbol": "SINA_M0026",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "f47564b0e2d85f2fee990c071a1f6a272e913251b2220635602469268bee88f7"
+      },
+      {
+        "symbol": "SINA_M0027",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "29053eb14738c413b67dc987a5e0d8b886cd8afdd03261d442c2c15b2ec6ff8d"
+      },
+      {
+        "symbol": "SINA_M0028",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "80115cb8d64c061226c0c3ddb26dd7c71d6526940558a3d7e6cc7b6ac037c2cf"
+      },
+      {
+        "symbol": "SINA_M0029",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "e399cf8c245608d633ea74b73a7ed7fcf5e2348670318137a1869190393a5270"
+      },
+      {
+        "symbol": "SINA_M0030",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "05263436c3af930bd7f7e009f33e027e7ac98e8e9a23a45d03433e680f83b51d"
+      },
+      {
+        "symbol": "SINA_M0031",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "35dcf3f6aacf1ac52c161f1562607a49dce52e50b9cd6cf811a2df6e9e4c45a0"
+      },
+      {
+        "symbol": "SINA_M0032",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "6f229a5ca5d10c3d869ed093f07e58c19c4df33c7ab277a36636d2373f4e0fe2"
+      },
+      {
+        "symbol": "SINA_M0033",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "49504bf7e73b289fb2302623bce3d45a5c07390844c02b371fd1e54e6285195c"
+      },
+      {
+        "symbol": "SINA_M0034",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "f9ffc74af7a2e057b03491ee45eda8e27461b110c5c4d67b3b481b1b1cb26b77"
+      },
+      {
+        "symbol": "SINA_M0035",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "14f1cf8613f30e1869c73dacd6c37ded25800037e88d8eee739f08f9a9167eee"
+      },
+      {
+        "symbol": "SINA_M0036",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "1e2df217ed35108a6d5dba54aeb23dc9250747b1533ad1c04e5cbd1b606be0c9"
+      },
+      {
+        "symbol": "SINA_M0037",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "8376c4a6fc6453e427959ec3cf63b36b543077e4925ceeaa4e4f28a2cbec9b12"
+      },
+      {
+        "symbol": "SINA_M0038",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "a3041bce1f5cdafc2acb5bd7d044e87dde31332938f4cd98ef63e2b3f5138587"
+      },
+      {
+        "symbol": "SINA_M0039",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "f17e101a4ba14ea8df843a9685e8c6027ac7944cfe39890cf44bc9998462c967"
+      },
+      {
+        "symbol": "SINA_M0040",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "c18a2a1cafbe2f6eced60cfa369c31c9c1e0081ad01d1ef40af9a5286aa24f24"
+      },
+      {
+        "symbol": "SINA_M0041",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "4130142abfc20b3405169f88280ff3d381655a0da33e68473346ed42694550dd"
+      },
+      {
+        "symbol": "SINA_M0042",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "e5c7c9a1de70575995c6281fb57254145ced0450cc3c9bf93abced9944035414"
+      },
+      {
+        "symbol": "SINA_M0043",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "34b26dd723c50e226deb7be79d196e3700ca4991f27bd1bf69f8c76c18f63e0d"
+      },
+      {
+        "symbol": "SINA_M0044",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "6512177fdedbcf0ee56502f833922a2aa65ddd65aab70daa3dd99ad8a69267ee"
+      },
+      {
+        "symbol": "SINA_M0045",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "caba8f7d0db79d759d1c32f6081b6c32be41ae94fa83cc272203bf705449f279"
+      },
+      {
+        "symbol": "SINA_M0046",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "c9c69e1eaea6bfbbd2d89fa7c2f4f5c36b9785cf0b7b1fb029cf27de04b72320"
+      },
+      {
+        "symbol": "SINA_M0047",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "f7c3376386cbbd8e7e80bf390206861ba903ed7663b74e6f4cbaf44ea2fd85fc"
+      },
+      {
+        "symbol": "SINA_M0048",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "843fe5f43ec83e9bc82da2fc940df2224f0a65a8a30fe6e5e13e6b260ae6b114"
+      },
+      {
+        "symbol": "SINA_M0049",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "dd39b9064e101b966cced6cdf05552a73c8d3f7a47dc4086fc51b093def1b64e"
+      },
+      {
+        "symbol": "SINA_M0050",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "ee7fa7875d685f86b1d4463db48c442d9c6dfe7e9dceed8c8cf271b4cc6ae5a9"
+      },
+      {
+        "symbol": "SINA_M0051",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "94faae2060343d00012d3ff01524a42776ecdb589c4bd5b29e93e9fce9652f61"
+      },
+      {
+        "symbol": "SINA_M0052",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "bc1ca169a76e40e86bfb2766695ad020b5c33ca4990cebb3cbb951bffdebd1bc"
+      },
+      {
+        "symbol": "SINA_M0053",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "4da421f6df6bd348c37297f9eb69e7d07e1fd3e80d29920907eac12e8c015663"
+      },
+      {
+        "symbol": "SINA_M0054",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "1b209d0994c8c2449ebe79eea7d1649a43d1628ecb6fb03c438577fff2759fa7"
+      },
+      {
+        "symbol": "SINA_M0055",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "225ed1d7d9ec3f30004f22721ca48c2053cc3fdb52652cb19c914482200d4274"
+      },
+      {
+        "symbol": "SINA_M0056",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "5a9911d0a577c745d6a64da584e69eec8ebe3e4214d3403ed11dd5060584ed20"
+      },
+      {
+        "symbol": "SINA_M0057",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "5181174d8ea243a146621aaf45340752115d485df38a90edf49245afe944cab3"
+      },
+      {
+        "symbol": "SINA_M0058",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "da4e3fd1d98225ded7f3a3cc2210fdb694363d94120db118b34812d5534f946f"
+      },
+      {
+        "symbol": "SINA_M0059",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "9115c3feba63d276685dbee2c8f3f9a2f88823cef3cc7a92727abb19aaa63611"
+      },
+      {
+        "symbol": "SINA_M0060",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "f2a8d20c235caac008cf918ab70a777d17679eb37ac39c432f7f783989320b1e"
+      },
+      {
+        "symbol": "SINA_M0061",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "d41f5da7e1afc000e8d0a4a5bb0cc931bae51474c6f518318f8e7c19fe0dd2b7"
+      },
+      {
+        "symbol": "SINA_M0062",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "917021a42ae246e364bf082ed8ac54a60e16c4cacd577e1ab9cf4c6323147753"
+      },
+      {
+        "symbol": "SINA_M0063",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "3029bcc16e8ecdca0dc57c5326569b644104ee91a2f8afe4b97d20bb8c37f286"
+      },
+      {
+        "symbol": "SINA_M0064",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "c5de313eda982b3be6ae333bee7283776c7fb4b106f1cb2c12b8e109236087ca"
+      },
+      {
+        "symbol": "SINA_M0065",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "88bae650372655362077adfd10e7ce11a7fe936b7f6231b48deec6811de50943"
+      },
+      {
+        "symbol": "SINA_M0066",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "830c2717ec3f9952c31b1548d4a8364b728757578ae41596c89ca92cbd489cd5"
+      },
+      {
+        "symbol": "SINA_M0067",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "5c55d50154f2f820a1dbace102b17f64154781502f5df1521f7975df895c4cca"
+      },
+      {
+        "symbol": "SINA_M0068",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "f3d010cf74bb00532fb07f8aa838600d3dd7edbcff6f75694e54dafe0708a9fa"
+      },
+      {
+        "symbol": "SINA_M0069",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "3c03b844a0849e91078c03c87ace64adc5ae5955bc1d9ca5e04410a0625164e1"
+      },
+      {
+        "symbol": "SINA_M0070",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "704b6a59defcc11f76e3cf3c3c8175af517bb116c352a302ecd3c84ce4bb31c6"
+      },
+      {
+        "symbol": "SINA_M0071",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "ef95d9d8d917f82c4812aeac318917d8701b778170c2328d6337835195e73a9f"
+      },
+      {
+        "symbol": "SINA_M0072",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "669ffbdfa9dc9b35ec66de21bedd466c8876b61b18b971753ebddb6978e9f803"
+      },
+      {
+        "symbol": "SINA_M0073",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "ee79c0498f4422e8d21e7d55ddadac903036ab046517a94ba8f29c79b8c030cf"
+      },
+      {
+        "symbol": "SINA_M0074",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "ad9325c6fae242a6aa1ec6e3a8b1c14eae9d970ab46669f5ec3ea630fbbdcb47"
+      },
+      {
+        "symbol": "SINA_M0075",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "d63dfb1984633a3637934b082b26330676bfc402e28f38aaadb0d11a0e8c4178"
+      },
+      {
+        "symbol": "SINA_M0076",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "2a4419b0a4b214267b6823d7032a199dfbf05b245c3fcec17acc8151f2fd5f8a"
+      },
+      {
+        "symbol": "SINA_M0077",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "370a543ee4af8db7c217344bbc38e20b4ab56735f94545c922e2418e9807f4ab"
+      },
+      {
+        "symbol": "SINA_M0078",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "3449be34f4897e1093c9ac5e55eddf053bb68062f90d7bec04340169eb173c02"
+      },
+      {
+        "symbol": "SINA_M0079",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "3ffb47464855ca1e419ce9f75d77ff11a2d98da060edcf376f5b25d50777d5b5"
+      },
+      {
+        "symbol": "SINA_M0080",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "09517981f532a0d7bf51372d8bf811a5f09487b54c970909e2e5f08a2a7c388a"
+      },
+      {
+        "symbol": "SINA_M0081",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "ad6db5f4132adcd259616a7a8b7d0fe38ec9b28bc80d2824ba7824569e06a732"
+      },
+      {
+        "symbol": "SINA_M0082",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "e8875f759f360e8bd853657b0e5cebfcc998bc4da5e1b849e21ea047741d8e6c"
+      },
+      {
+        "symbol": "SINA_M0083",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "c23f2a1a333dbfb6590143f777d9e921595b4388cf9a91bf4c9b72b14aaaec64"
+      },
+      {
+        "symbol": "SINA_M0084",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "478c7d2985123d258b754deb79df6294ea4382897a44444f6966e155ad3e14f4"
+      },
+      {
+        "symbol": "SINA_M0085",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "caf98dd11adcc87c484c8021c145753635ab65112bdfc79319ab26eec53d4b16"
+      },
+      {
+        "symbol": "SINA_M0086",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "2aed0546dcb879d986a8fe3c8889ca3143fcc15bbd54fb1b2e020c8b543d5b68"
+      },
+      {
+        "symbol": "SINA_M0087",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "dd986026dfbdcdf45d831e624faeb617e075ce1f440f3e81e2e253269cd7d881"
+      },
+      {
+        "symbol": "SINA_M0088",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "79358ca14f0fe97a28655e1cc67cfa9a08334073b992b43a466088d17c5c6d09"
+      },
+      {
+        "symbol": "SINA_M0089",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "7e9513936480ba0eca651fb89395f29410f29a59bd4a1b582d3af87d5b6eae32"
+      },
+      {
+        "symbol": "SINA_M0090",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "24bff68aef9bd7c969f090e215b74c511414f32f24b5105a40fb91a16dbf367d"
+      },
+      {
+        "symbol": "SINA_M0091",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "5d46e1e330c69140af08455f9dda97dd9533f4e7e28fb4b0ba5c77a44c3ef947"
+      },
+      {
+        "symbol": "SINA_M0092",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "a1ef96368240265164b19dbedadd0c4ab6892c87b3cc33b6fae7978f2263b129"
+      },
+      {
+        "symbol": "SINA_M0093",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "cececcce86706e9f830b1b4b9ebb1189845d818783869fdd6fc8e319d42ffc8c"
+      },
+      {
+        "symbol": "SINA_M0094",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "8bf2126e5cfd107e05dd951dbfec79cc228434e40046cdfca0d010a54041b427"
+      },
+      {
+        "symbol": "SINA_M0095",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "956be3786522a2c40674e81c55647b922a375e06662ba38f2d193f35f6a72d6a"
+      },
+      {
+        "symbol": "SINA_M0096",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "e15c417700e40713ca5a212d7e266dfbab142704e3e3a2db3fe91169018da9c5"
+      },
+      {
+        "symbol": "SINA_M0097",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "fbd8c7e8226c4db9630766933d430531de5df7ccb8d9e9a8fe136aa4b95cde3f"
+      },
+      {
+        "symbol": "SINA_M0098",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "c577319a9002bfab54d2a2d388d9905d3f9a8114f23410ff09d7e15023d9aa7b"
+      },
+      {
+        "symbol": "SINA_M0099",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "4da7b9d727fb945def3bd5bfb4e2bbf76f24c37000de75385868a80800f5c572"
+      },
+      {
+        "symbol": "SINA_M0100",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "aa293aaf5c865817d36bae92c6200a59e580279ecc533871acd4c55f18797a9d"
+      },
+      {
+        "symbol": "SINA_M0101",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "1d180ad5a7a186c562a54a21a8ae2dcd2338d849d58f625d7999a4a66e0fc609"
+      },
+      {
+        "symbol": "SINA_M0102",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "5ac4d67f48cea98e26fe9e1e94bd63ed1e199b143cd4b0e549d2bf0ebb2bfcbf"
+      },
+      {
+        "symbol": "SINA_M0103",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "76be6ce7e64bc03f992ca9c21882fb8fa146213a120f6b24b54cdf2ed1776a5f"
+      },
+      {
+        "symbol": "SINA_M0104",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "8a6076b79b0b15550e2a457485f4abefffa3c05149ccd695aa9926b8cd9c72fb"
+      },
+      {
+        "symbol": "SINA_M0105",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "e0329618b81fde332ec74c6eaaf4f7937d7d2c57db749762d695860b1584b865"
+      },
+      {
+        "symbol": "SINA_M0106",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "c25f65642c5ecc0fccc999f3777c487929d1b9c02756613a2092aca98072def0"
+      },
+      {
+        "symbol": "SINA_M0107",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "0c08b0b4c7251aae5fc5856da3637a8797a41b7b19bd9b529a523bce187314da"
+      },
+      {
+        "symbol": "SINA_M0108",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "8f789b88585f3a18cf7a980705b23604bfc3aca887496c3efd216be4176b300e"
+      },
+      {
+        "symbol": "SINA_M0109",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "1c93566d71f8adf9a62bccdf95fddb18ed7ea68f7e213d1e3302ff0c61625ae6"
+      },
+      {
+        "symbol": "SINA_M0110",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "2c42ff5397c248a58a298174a67f675ba4f6b3256d04b7b292d6aa64ae8e463c"
+      },
+      {
+        "symbol": "SINA_M0111",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "7013989b79c455ce2b22a7093dcccb717e24daafe82f77bfd8836f4323da971c"
+      },
+      {
+        "symbol": "SINA_M0112",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "8c78cedbfafbe6058e3ff663b3641bd1a6a55fd1ed94ced19800bcbce65c1865"
+      },
+      {
+        "symbol": "SINA_M0113",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "6388c92ab947ab0a0d8e1ed3fb948ede5b112a5fb537079dd8964b13b7752a58"
+      },
+      {
+        "symbol": "SINA_M0114",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "bed36d7bfaceb8fa30bde77d44a6dcf5d3d0dfd1ed6c59f8801015fae8c3e4c2"
+      },
+      {
+        "symbol": "SINA_M0115",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "ea4dbc17035d0746226cd5df384172234a571eee72160268df26d23a64ff721d"
+      },
+      {
+        "symbol": "SINA_M0116",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "2c9e8dc4bb9411c0a940d89fd6e6219b92ef5e3dc9d3ca1e68c60a25c9d03939"
+      },
+      {
+        "symbol": "SINA_M0117",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "7f5a7c8c30e6a5b711f8b85e1615b062d5a2a8fe156fb22ff4634912f4f81f73"
+      },
+      {
+        "symbol": "SINA_M0118",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "ac30165cecdacae12a913941d7ef3c392fe268cf031a2340a0af24bb2d6335a1"
+      },
+      {
+        "symbol": "SINA_M0119",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "0a2f57171add64f82c1eaa5d2c93c01f4c98758c66eafd2fb96dc7c68a01b8df"
+      },
+      {
+        "symbol": "SINA_M0120",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "b5c517b57b77eb61b3acce575a0c9aeb0221f10bf7dbff625824af590acb73da"
+      },
+      {
+        "symbol": "SINA_M0121",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "6cfe99b94da256971f95bd5383066b9fa0c7b27eeb7649dbd3bedbecd6d8696e"
+      },
+      {
+        "symbol": "SINA_M0122",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "f300f7867d1039af9d5b2496f2731dcd713ba6a07465ef2696b8859fb3a27523"
+      },
+      {
+        "symbol": "SINA_M0123",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "cf6ee46d77c0f3965070c79cd0dbf1c8e5806af5aa5712263e9e608208c0fb4d"
+      },
+      {
+        "symbol": "SINA_M0124",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "3fc5af5aefe86cf5a9fa72feda6364e6486cc78aff8f280e66116f024b95396d"
+      },
+      {
+        "symbol": "SINA_M0125",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "bd5bfe8aa545204f82f5d1c0d29ab252fc943bb3549bcc7987e13a91913011d7"
+      },
+      {
+        "symbol": "SINA_M0126",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "d2aba729ba2000862fa993bb73d7bd64e5108b0252a4b7d91a98971e242cb956"
+      },
+      {
+        "symbol": "SINA_M0127",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "e122593e0bc97912c3e6752027f83cd75ec40746f2bc327dc4ef848153566386"
+      },
+      {
+        "symbol": "SINA_M0128",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "0ddff69b6d52a7030bdfa877d387a2aa1fb7f2eabfbc7f8039a8b9533bb2c14b"
+      },
+      {
+        "symbol": "SINA_M0129",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "edfd6dc9c54556295ecd01c31f69ef905f2cec2f778b680494eae6a41be20264"
+      },
+      {
+        "symbol": "SINA_M0130",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "844ac6e49f71bd4511e76a195b2868778171c0135a922405b2a24cdb20fa9967"
+      },
+      {
+        "symbol": "SINA_M0131",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "c70184de625852512d3d338509073e62d6b924ccdd70d26b59cb0814bbee73db"
+      },
+      {
+        "symbol": "SINA_M0132",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "52c46473e5f45e258755f681b49100c014539c111e9f28391920a6bb6dcfb1ed"
+      },
+      {
+        "symbol": "SINA_M0133",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "b29d1e8d2845d6b4a33de52745f9293888077384118f7e3defaf78d36d2df5b7"
+      },
+      {
+        "symbol": "SINA_M0134",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "69692676e986663b41d57ba24986f8b6ef74b0473661ace4cd66173fdcff860e"
+      },
+      {
+        "symbol": "SINA_M0135",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "4cd97656be368a99f8e32c8e6c11d1161073f0f5438bc84162bd2546c82c867d"
+      },
+      {
+        "symbol": "SINA_M0136",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "02ea317a69f755cac9bc66ae3b60c207f245a728de9f57e33db7e1582e01310d"
+      },
+      {
+        "symbol": "SINA_M0137",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "969b153289098206073b1dab93349e80f5b0bf96670b62f7b12a8718dee88275"
+      },
+      {
+        "symbol": "SINA_M0138",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "396eaf0c50b8bc417b28e2aea8b0294117fd379128b7ebb4d736cbdad7271cf4"
+      },
+      {
+        "symbol": "SINA_M0139",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "21d696384eb239f2602dc2e7d6a8d41cf8926b0462a8f648efff89e5f0e5bcde"
+      },
+      {
+        "symbol": "SINA_M0140",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "4b4716aee33024116846c763d3093ecc0d6613e77fc5b46a32b36d1f78682e91"
+      },
+      {
+        "symbol": "SINA_M0141",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "44db4645d34e4abe9fbe91399f4d83722e7d0393b482eb3ffcf54d786036e733"
+      },
+      {
+        "symbol": "SINA_M0142",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "7b5c290f94a162fd0e17fd36044b6b1bd51f75289dfc490cef30adb0479d3d4a"
+      },
+      {
+        "symbol": "SINA_M0143",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "329d30303bc753acb29924369369b07a71b813acf727ac4dada538d359ae9dc3"
+      },
+      {
+        "symbol": "SINA_M0144",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "22d32c1fde197277a8e2005b5c8e3a5724a5cfad4e8b12b7c48a71f89a51a801"
+      },
+      {
+        "symbol": "SINA_M0145",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "6392e22efbad2057712bb9cc6766bef0af22c5384df0706709b936a6a55c7973"
+      },
+      {
+        "symbol": "SINA_M0146",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "7595c4ff43c8b99048eea8795392d85c63ebd8f553b76a30a9f571a9a36e0c7a"
+      },
+      {
+        "symbol": "SINA_M0147",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "454ce2365b5986051baea35f046857b75bc3de5610f7ca90a4e9eaf44614355f"
+      },
+      {
+        "symbol": "SINA_M0148",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "96aa89d3ae56b97b2351d94fb339b4b92aba3ca735f0343493980d516742526b"
+      },
+      {
+        "symbol": "SINA_M0149",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "37bee4f1c4ca9bcc134ce14bb0dbc4dff05f44b384654e1a2acace94dc887517"
+      },
+      {
+        "symbol": "SINA_M0150",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "bbd96bd654afd725a248059c4183d5e1172cc34ccbd5885b9460f1e33e8048c5"
+      },
+      {
+        "symbol": "SINA_M0151",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "54801629333eb522585393fb779361fceb67c3cf58054506297588cb667cc342"
+      },
+      {
+        "symbol": "SINA_M0152",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "7641d334fb0dcda5284cba1a9e38003b9a00043e0d9838fcca269412aa2de01d"
+      },
+      {
+        "symbol": "SINA_M0153",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "c354c3fada3c510e7c0cbfe2845e00c90d82720dee4b21268920e3c334dd5798"
+      },
+      {
+        "symbol": "SINA_M0154",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "7242a3caeb990a04b3f008e3d74e3c54dbabc974ab605f6f21b583f7b574d64e"
+      },
+      {
+        "symbol": "SINA_M0155",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "6361d89b499654cc397f8735be39db1b4633c22a88aada6d0e4fdc79c8a1bfdc"
+      },
+      {
+        "symbol": "SINA_M0156",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "d6af071bcb6096f41d7ced2d34edde0ef5c7816fd55c231331bcfe9a1570f4e2"
+      },
+      {
+        "symbol": "SINA_M0157",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "b02882944549471f2d676505c2d1ee8b97cdda8720348f0a3420dc45e5c4b2dd"
+      },
+      {
+        "symbol": "SINA_M0158",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "9dbc4fce6dbf63cf6908d155f143a69395398daca3160f2479bd71f4d6407707"
+      },
+      {
+        "symbol": "SINA_M0159",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "efbfb85a81e9c3b5b28c7d6963c994ebd54584969463961a36409df876d0b662"
+      },
+      {
+        "symbol": "SINA_M0160",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "023f9569dd725463f4ff72fdc654dbb931b52d94694822e1ccc6db150ccfe2bc"
+      },
+      {
+        "symbol": "SINA_M0161",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "b11d2018a40edd2e1e061915e9c3ad42d1af00448d9da22ebf7e14d1b5ea031f"
+      },
+      {
+        "symbol": "SINA_M0162",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "d638fb8851a0c4518823c000e96533e7ddd8e65e7ebd62a6abc9b0f116ce1aa9"
+      },
+      {
+        "symbol": "SINA_M0163",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "1139a51ad074a79111a766167eeb7f7cac4fb3085cdfa391805d3f73e9567252"
+      },
+      {
+        "symbol": "SINA_M0164",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "f1b112f455954068c8e28675f947f24793ebc5e401049b359e8703a0e77c32a0"
+      },
+      {
+        "symbol": "SINA_M0165",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "7165a530cc03e9d4438e0735a66b730c12da81e44af7083fb753088f68dfe65e"
+      },
+      {
+        "symbol": "SINA_M0166",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "c86f50b251c7c8665cc4fbf625b514cf0cca70a553b3b48a92a711ff38bf62b8"
+      },
+      {
+        "symbol": "SINA_M0167",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "a957e072e0c502e4889b2c65c28d13b2aa63eef16bb50c04b47ae5c1ae73a41a"
+      },
+      {
+        "symbol": "SINA_M0168",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "7747fbbe727ce886b7851577fc3cabed86769db5874c7192e3dbd835b2b57650"
+      },
+      {
+        "symbol": "SINA_M0169",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "08a4629743757835552df2cb355390a35510a505f8778f5e3273fbad9c9b8626"
+      },
+      {
+        "symbol": "SINA_M0170",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "321048531b71d69eaa09a8a32b1ce1fad415baa96fc9d499a7892daaa1095895"
+      },
+      {
+        "symbol": "SINA_M0171",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "4c07d695fae1f6582c58a4f41c40ba6c840479ec7a2d11cb47b83fdccb016b2d"
+      },
+      {
+        "symbol": "SINA_M0172",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "87fef0ff5b408f6210211d95e7d0369b356069b986000e1bd31e10219619f0e2"
+      },
+      {
+        "symbol": "SINA_M0173",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "2c1537af204fb9dad23e38d1150de4fb78fbbde5520ffb70827a5c5264fc6ecd"
+      },
+      {
+        "symbol": "SINA_M0174",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "c1fa7bae598aa73a84641c1619a52d437efcbe5612b8398e150286423640c1ff"
+      },
+      {
+        "symbol": "SINA_M0175",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": "0e276e85a2f7f2c053436fe90f5e64ceeebec077a29ec7973a04efa9276cc983"
+      },
+      {
+        "symbol": "SINA_M0176",
+        "barsCount": 200,
+        "firstBarTime": 1797653700000,
+        "lastBarTime": 1797832800000,
+        "barsHash": null
+      }
+    ],
+    "denominator": {
+      "scanned": 176,
+      "passed": 1,
+      "pendingOutcomes": 1
+    }
+  },
+  {
+    "schemaVersion": "screen-forward-log-v1",
+    "kind": "trigger",
+    "triggerId": "run-20261221-142600-demo01:SINA_MA2703:script:update-m1d#SIG_UNI_LONG_TRIG:1797831900000",
+    "runId": "run-20261221-142600-demo01",
+    "loggedAt": 1797834365000,
+    "symbol": "SINA_MA2703",
+    "code": "MA2703",
+    "exchange": "CZCE",
+    "field": "script:update-m1d#SIG_UNI_LONG_TRIG",
+    "condition": {
+      "field": "script:update-m1d#SIG_UNI_LONG_TRIG",
+      "op": "is_true",
+      "within": 5
+    },
+    "matchedBar": {
+      "time": 1797831900000,
+      "close": 3196.0
+    },
+    "evaluatedBar": {
+      "time": 1797833700000,
+      "close": 3196.0
+    },
+    "triggerPrice": 3196.0,
+    "direction": "bullish",
+    "directionRule": "field_event_direction",
+    "barsHash": "cce5ff2f34ded60edd6f08d3a55f490da37d366b34b2939fef5f912c40b4f993"
+  },
+  {
+    "schemaVersion": "screen-forward-log-v1",
+    "kind": "outcome",
+    "triggerId": "run-20261221-142600-demo01:SINA_MA2703:script:update-m1d#SIG_UNI_LONG_TRIG:1797831900000",
+    "runId": "run-20261221-142600-demo01",
+    "horizon": "T+1",
+    "status": "ready",
+    "evaluatedAt": 1797834600000,
+    "bar": {
+      "time": 1797834600000,
+      "close": 3194.0
+    },
+    "returnPct": -0.062578223,
+    "reason": null
+  },
+  {
+    "schemaVersion": "screen-forward-log-v1",
+    "kind": "outcome",
+    "triggerId": "run-20261221-142600-demo01:SINA_MA2703:script:update-m1d#SIG_UNI_LONG_TRIG:1797831900000",
+    "runId": "run-20261221-142600-demo01",
+    "horizon": "T+5",
+    "status": "pending",
+    "evaluatedAt": null,
+    "bar": null,
+    "returnPct": null,
+    "reason": "insufficient_future_closed_bars"
+  },
+  {
+    "schemaVersion": "screen-forward-log-v1",
+    "kind": "outcome",
+    "triggerId": "run-20261221-142600-demo01:SINA_MA2703:script:update-m1d#SIG_UNI_LONG_TRIG:1797831900000",
+    "runId": "run-20261221-142600-demo01",
+    "horizon": "T+10",
+    "status": "unavailable",
+    "evaluatedAt": null,
+    "bar": null,
+    "returnPct": null,
+    "reason": "contract_expired_before_horizon"
+  }
+]

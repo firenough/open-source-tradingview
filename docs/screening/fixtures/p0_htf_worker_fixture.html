@@ -1,0 +1,85 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Screen S0 HTF Worker Fixture</title>
+<pre id="out">idle</pre>
+<script src="../../../hub/vela.bundle.js"></script>
+<script type="module">
+const out = document.querySelector("#out");
+const useChartBars = new URLSearchParams(location.search).get("bars") === "chart";
+const data = await (await fetch("./p0_htf_bars.json")).json();
+if (useChartBars) {
+  data.M15 = await (await fetch("./p0_htf_chart_bars.json")).json();
+}
+let engine = null;
+let prepared = null;
+
+function clipH1(range) {
+  let bars = data.H1;
+  if (range && Number.isFinite(range.to)) {
+    const clipped = bars.filter((b) => b.time * 1000 <= range.to);
+    if (clipped.length) bars = clipped;
+  }
+  if (range && Number.isFinite(range.from) && range.from > 0) {
+    bars = bars.filter((b) => b.time * 1000 >= range.from);
+  }
+  return useChartBars ? bars.map((b) => ({ ...b, time: b.time * 1000 })) : bars;
+}
+
+window.runHtf = async (source, inputs, useFetch) => {
+  try {
+    const calls = [];
+    const warnings = [];
+    let model = null;
+    let sessionRef = null;
+    engine = engine || new VelaLab.PineWorkerEngine();
+    const t0 = performance.now();
+    prepared = prepared || await engine.prepare(source, "htf-poc");
+    const tPrep = performance.now() - t0;
+    let error = null;
+    try {
+      await new Promise((resolve, reject) => {
+        const session = engine.execute({
+          prepared, market: { symbol: "SINA_AG2701", timeframe: "15" }, bars: data.M15,
+          inputs, props: {}, mode: "static",
+          fetchSeries: useFetch ? async (symbol, timeframe, range) => {
+            const t = performance.now();
+            const bars = clipH1(range);
+            calls.push({ symbol, timeframe, range, returnedBars: bars.length, ms: Math.round((performance.now() - t) * 100) / 100 });
+            return bars;
+          } : undefined,
+        }, {
+          onModel: (m) => { model = m; },
+          onWarning: (w) => warnings.push(String(w?.message || w)),
+          onDone: () => resolve(),
+          onError: (e) => reject(e),
+        });
+        sessionRef = session;
+      });
+    } catch (e) { error = String(e?.message || e); }
+    let varsLast = null;
+    try {
+      const vctx = await sessionRef?.getContext(["vars"]);
+      const v = vctx?.vars ?? vctx;
+      if (v && typeof v === "object") {
+        varsLast = {};
+        for (const k of ["sBull", "sBear", "sTop", "sBottom", "lastBullBar", "lastBearBar", "tf"]) {
+          if (k in v) varsLast[k] = v[k];
+        }
+      }
+    } catch (e) { varsLast = { error: String(e?.message || e) }; }
+    const res = {
+      ok: !error, worker: true, bars: data.M15.length, ms: Math.round((performance.now() - t0) * 100) / 100,
+      prepareMs: Math.round(tPrep * 100) / 100, error, warnings, calls, varsLast,
+      boxCount: model?.boxes?.length ?? null, labelCount: model?.labels?.length ?? null,
+      boxes: (model?.boxes ?? []).map((b) => ({ left: b.left, right: b.right, top: b.top, bottom: b.bottom })),
+      labels: (model?.labels ?? []).map((l) => ({ x: l.x, y: l.y, text: l.text })),
+    };
+    out.textContent = JSON.stringify(res, null, 2);
+    return res;
+  } catch (e) {
+    const res = { ok: false, error: String(e?.stack || e) };
+    out.textContent = JSON.stringify(res, null, 2);
+    return res;
+  }
+};
+</script>

@@ -1,0 +1,973 @@
+{
+  "version": 1,
+  "status": "s2-breaker-fvg-confirmed-2026-12-22",
+  "note": "S2 (2026-12-22): breaker-fvg formal screening copy metadata and 4 event columns are confirmed by the user. defaultCondition is_true + within=5 (within counts closed bars; 5 bars on M15 ~= 75 minutes; not alert/display gating; allowed 1-1000); minBars=21 (minimum warm-up closed bars, not the 600-bar baseline window); supportedPeriods=['M15'] only (only M15 has measured evidence; platform offers 9 open periods but that is not a per-field verification). License/provenance evidence completed (see columns/breaker-fvg.md and .verify-1221/s2/license/). Base field defaultCondition thresholds remain draft pending user confirmation.",
+  "s0Notes": {
+    "updatedAt": "2026-12-21",
+    "dataDepth": "Sina per-instrument/minute-interval lookback cap ~1023 bars (M1 ~5 days, M15 ~62 days, H1 ~256 days); lookback and script minBars must be chosen within this cap for M1.",
+    "poolBars": "On 2026-12-21 14:29 M15 lookback=600 over 359 month contracts: 51 symbols had <600 closed bars (min 23) -> insufficient_bars; effective evaluable pool <=308 at lookback=600.",
+    "closedBar": "All field definitions read closed bars only (contract.md section 6); forming bars never enter fields. Implemented by S1 in /api/bars?closed=1 (see S1_api.md).",
+    "periods": "H4 currently means UTC-epoch 4h buckets (bucket-start label, contract.md section 6); if exchange-session H4 is required it is a separate data change.",
+    "confirmationNeeded": [
+      "defaultCondition per field",
+      "event within window (initial draft within=5)",
+      "script output keys and minBars after S2 screening copies"
+    ],
+    "marginPool": "Company-basis margin filter (user-confirmed 2026-12-21): 176 month contracts pass (3 lots <= 20,000 CNY, company base rates, 2026-12-18 table, 14:25 trade price). At M15 lookback=600, 29 of 176 have <600 closed bars (min 57) -> insufficient_bars; effective evaluable pool <=147.",
+    "marginBasis": "company (fixed v1 basis, user-confirmed 2026-12-21); exchange basis (226) is reference only",
+    "v1ScriptScope": "User decision 2026-12-21 17:20: v1 first release only breaker-fvg (SIG_UNI_FORM/TAP/HIT/FAIL); agpro-series candidate; update-m1d & flux-charts deferred to v1.5; single script source per run.",
+    "confirmationStatus2026_12_22": "breaker-fvg 4 event columns defaultCondition/within/minBars/supportedPeriods confirmed (see s2Update); base field defaultCondition thresholds still draft pending user confirmation."
+  },
+  "periods": [
+    "M1",
+    "M5",
+    "M15",
+    "M30",
+    "H1",
+    "H4",
+    "D1",
+    "W1",
+    "MO1"
+  ],
+  "fields": [
+    {
+      "fieldId": "bar.open",
+      "kind": "metric",
+      "unit": "price",
+      "nullable": false,
+      "nullSemantics": "invalid_bars issue",
+      "minBars": 1,
+      "cost": "O(1)",
+      "supportedPeriods": "all",
+      "scriptHash": null,
+      "parameters": {},
+      "parametersHash": null,
+      "allowedOps": [
+        "eq",
+        "neq",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "between"
+      ],
+      "defaultCondition": {
+        "op": "gt",
+        "value": 0
+      },
+      "status": "draft"
+    },
+    {
+      "fieldId": "bar.high",
+      "kind": "metric",
+      "unit": "price",
+      "nullable": false,
+      "nullSemantics": "invalid_bars issue",
+      "minBars": 1,
+      "cost": "O(1)",
+      "supportedPeriods": "all",
+      "scriptHash": null,
+      "parameters": {},
+      "parametersHash": null,
+      "allowedOps": [
+        "eq",
+        "neq",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "between"
+      ],
+      "defaultCondition": {
+        "op": "gt",
+        "value": 0
+      },
+      "status": "draft"
+    },
+    {
+      "fieldId": "bar.low",
+      "kind": "metric",
+      "unit": "price",
+      "nullable": false,
+      "nullSemantics": "invalid_bars issue",
+      "minBars": 1,
+      "cost": "O(1)",
+      "supportedPeriods": "all",
+      "scriptHash": null,
+      "parameters": {},
+      "parametersHash": null,
+      "allowedOps": [
+        "eq",
+        "neq",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "between"
+      ],
+      "defaultCondition": {
+        "op": "gt",
+        "value": 0
+      },
+      "status": "draft"
+    },
+    {
+      "fieldId": "bar.close",
+      "kind": "metric",
+      "unit": "price",
+      "nullable": false,
+      "nullSemantics": "invalid_bars issue",
+      "minBars": 1,
+      "cost": "O(1)",
+      "supportedPeriods": "all",
+      "scriptHash": null,
+      "parameters": {},
+      "parametersHash": null,
+      "allowedOps": [
+        "eq",
+        "neq",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "between"
+      ],
+      "defaultCondition": {
+        "op": "gt",
+        "value": 0
+      },
+      "status": "draft"
+    },
+    {
+      "fieldId": "bar.volume",
+      "kind": "metric",
+      "unit": "contracts",
+      "nullable": false,
+      "nullSemantics": "invalid_bars issue",
+      "minBars": 1,
+      "cost": "O(1)",
+      "supportedPeriods": "all",
+      "scriptHash": null,
+      "parameters": {},
+      "parametersHash": null,
+      "allowedOps": [
+        "eq",
+        "neq",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "between"
+      ],
+      "defaultCondition": {
+        "op": "gte",
+        "value": 0
+      },
+      "status": "draft"
+    },
+    {
+      "fieldId": "bar.changePct",
+      "kind": "metric",
+      "unit": "percent",
+      "formula": "(close / previousClose - 1) * 100",
+      "nullable": true,
+      "nullSemantics": "previousClose zero/non-finite => data_error issue",
+      "minBars": 2,
+      "cost": "O(1)",
+      "supportedPeriods": "all",
+      "scriptHash": null,
+      "parameters": {},
+      "parametersHash": null,
+      "allowedOps": [
+        "eq",
+        "neq",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "between"
+      ],
+      "defaultCondition": {
+        "op": "between",
+        "value": [
+          -100,
+          100
+        ]
+      },
+      "status": "draft"
+    },
+    {
+      "fieldId": "bar.amplitudePct",
+      "kind": "metric",
+      "unit": "percent",
+      "formula": "(high - low) / previousClose * 100",
+      "nullable": true,
+      "nullSemantics": "previousClose zero/non-finite => data_error issue",
+      "minBars": 2,
+      "cost": "O(1)",
+      "supportedPeriods": "all",
+      "scriptHash": null,
+      "parameters": {},
+      "parametersHash": null,
+      "allowedOps": [
+        "eq",
+        "neq",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "between"
+      ],
+      "defaultCondition": {
+        "op": "gte",
+        "value": 0
+      },
+      "status": "draft"
+    },
+    {
+      "fieldId": "bar.volRatio20",
+      "kind": "metric",
+      "unit": "ratio",
+      "formula": "volume / SMA(volume,20)",
+      "nullable": true,
+      "nullSemantics": "zero or unavailable mean => insufficient_bars/data_error issue",
+      "minBars": 20,
+      "cost": "O(1) incremental",
+      "supportedPeriods": "all",
+      "scriptHash": null,
+      "parameters": {
+        "length": 20
+      },
+      "parametersHash": null,
+      "allowedOps": [
+        "eq",
+        "neq",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "between"
+      ],
+      "defaultCondition": {
+        "op": "gte",
+        "value": 1
+      },
+      "status": "draft"
+    },
+    {
+      "fieldId": "bar.atrPct14",
+      "kind": "metric",
+      "unit": "percent",
+      "formula": "ATR(14) / close * 100",
+      "nullable": true,
+      "nullSemantics": "invalid input/close zero => data_error issue",
+      "minBars": 15,
+      "cost": "O(1) incremental",
+      "supportedPeriods": "all",
+      "scriptHash": null,
+      "parameters": {
+        "length": 14
+      },
+      "parametersHash": null,
+      "allowedOps": [
+        "eq",
+        "neq",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "between"
+      ],
+      "defaultCondition": {
+        "op": "gte",
+        "value": 0
+      },
+      "status": "draft"
+    },
+    {
+      "fieldId": "bar.rangePos20",
+      "kind": "metric",
+      "unit": "ratio",
+      "formula": "(close - lowest(low,20)) / (highest(high,20)-lowest(low,20))",
+      "nullable": true,
+      "nullSemantics": "zero range => data_error issue",
+      "minBars": 20,
+      "cost": "O(20)",
+      "supportedPeriods": "all",
+      "scriptHash": null,
+      "parameters": {
+        "length": 20
+      },
+      "parametersHash": null,
+      "allowedOps": [
+        "eq",
+        "neq",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "between"
+      ],
+      "defaultCondition": {
+        "op": "between",
+        "value": [
+          0,
+          1
+        ]
+      },
+      "status": "draft"
+    },
+    {
+      "fieldId": "bar.ma20DistPct",
+      "kind": "metric",
+      "unit": "percent",
+      "formula": "(close / SMA(close,20) - 1) * 100",
+      "nullable": true,
+      "nullSemantics": "zero/non-finite mean => data_error issue",
+      "minBars": 20,
+      "cost": "O(1) incremental",
+      "supportedPeriods": "all",
+      "scriptHash": null,
+      "parameters": {
+        "length": 20
+      },
+      "parametersHash": null,
+      "allowedOps": [
+        "eq",
+        "neq",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "between"
+      ],
+      "defaultCondition": {
+        "op": "gte",
+        "value": 0
+      },
+      "status": "draft"
+    },
+    {
+      "fieldId": "script:update-m1d#SIG_UNI_LONG_FORMED",
+      "kind": "event",
+      "unit": "bool",
+      "nullable": false,
+      "nullSemantics": "missing plot => missing_column issue",
+      "minBars": null,
+      "cost": "script",
+      "supportedPeriods": [],
+      "scriptHash": null,
+      "parameters": null,
+      "parametersHash": null,
+      "allowedOps": [
+        "is_true"
+      ],
+      "defaultCondition": {
+        "op": "is_true",
+        "within": 5
+      },
+      "status": "deferred_v1_5",
+      "sourceHash": "922dd852545f67de17af7417d6f792d45a00d2b24cd985f7a77d25fda2635840",
+      "periodSupportStatus": "pending",
+      "v1Status": "deferred_v1_5"
+    },
+    {
+      "fieldId": "script:update-m1d#SIG_UNI_SHORT_FORMED",
+      "kind": "event",
+      "unit": "bool",
+      "nullable": false,
+      "nullSemantics": "missing plot => missing_column issue",
+      "minBars": null,
+      "cost": "script",
+      "supportedPeriods": [],
+      "scriptHash": null,
+      "parameters": null,
+      "parametersHash": null,
+      "allowedOps": [
+        "is_true"
+      ],
+      "defaultCondition": {
+        "op": "is_true",
+        "within": 5
+      },
+      "status": "deferred_v1_5",
+      "sourceHash": "922dd852545f67de17af7417d6f792d45a00d2b24cd985f7a77d25fda2635840",
+      "periodSupportStatus": "pending",
+      "v1Status": "deferred_v1_5"
+    },
+    {
+      "fieldId": "script:update-m1d#SIG_UNI_LONG_TRIG",
+      "kind": "event",
+      "unit": "bool",
+      "nullable": false,
+      "nullSemantics": "missing plot => missing_column issue",
+      "minBars": null,
+      "cost": "script",
+      "supportedPeriods": [],
+      "scriptHash": null,
+      "parameters": null,
+      "parametersHash": null,
+      "allowedOps": [
+        "is_true"
+      ],
+      "defaultCondition": {
+        "op": "is_true",
+        "within": 5
+      },
+      "status": "deferred_v1_5",
+      "sourceHash": "922dd852545f67de17af7417d6f792d45a00d2b24cd985f7a77d25fda2635840",
+      "periodSupportStatus": "pending",
+      "v1Status": "deferred_v1_5"
+    },
+    {
+      "fieldId": "script:update-m1d#SIG_UNI_SHORT_TRIG",
+      "kind": "event",
+      "unit": "bool",
+      "nullable": false,
+      "nullSemantics": "missing plot => missing_column issue",
+      "minBars": null,
+      "cost": "script",
+      "supportedPeriods": [],
+      "scriptHash": null,
+      "parameters": null,
+      "parametersHash": null,
+      "allowedOps": [
+        "is_true"
+      ],
+      "defaultCondition": {
+        "op": "is_true",
+        "within": 5
+      },
+      "status": "deferred_v1_5",
+      "sourceHash": "922dd852545f67de17af7417d6f792d45a00d2b24cd985f7a77d25fda2635840",
+      "periodSupportStatus": "pending",
+      "v1Status": "deferred_v1_5"
+    },
+    {
+      "fieldId": "script:breaker-fvg#SIG_UNI_FORM",
+      "kind": "event",
+      "unit": "bool",
+      "nullable": false,
+      "nullSemantics": "missing plot => missing_column issue",
+      "minBars": 21,
+      "cost": "script",
+      "supportedPeriods": [
+        "M15"
+      ],
+      "scriptHash": "01c90444313367dd60b56b1cdefcf091c3d9cd03ee0c0e59525b0c15f32545ae",
+      "parameters": {
+        "pivLen": 5,
+        "minSweep": 0.1,
+        "fvgWait": 5,
+        "minZone": 0.15,
+        "maxWait": 60,
+        "maxRun": 120
+      },
+      "parametersHash": "553a9354679f964ea42a0546b91d5085becaa75d01f7caa38f363f4b491f0822",
+      "allowedOps": [
+        "is_true"
+      ],
+      "defaultCondition": {
+        "op": "is_true",
+        "within": 5
+      },
+      "status": "confirmed",
+      "sourceHash": "898aca543b8b17f5b4db0947f938fea98533fa83689178bedccffda85af5e646",
+      "periodSupportStatus": "verified-M15-only",
+      "v1Status": "v1-first-release-confirmed"
+    },
+    {
+      "fieldId": "script:breaker-fvg#SIG_UNI_TAP",
+      "kind": "event",
+      "unit": "bool",
+      "nullable": false,
+      "nullSemantics": "missing plot => missing_column issue",
+      "minBars": 21,
+      "cost": "script",
+      "supportedPeriods": [
+        "M15"
+      ],
+      "scriptHash": "01c90444313367dd60b56b1cdefcf091c3d9cd03ee0c0e59525b0c15f32545ae",
+      "parameters": {
+        "pivLen": 5,
+        "minSweep": 0.1,
+        "fvgWait": 5,
+        "minZone": 0.15,
+        "maxWait": 60,
+        "maxRun": 120
+      },
+      "parametersHash": "553a9354679f964ea42a0546b91d5085becaa75d01f7caa38f363f4b491f0822",
+      "allowedOps": [
+        "is_true"
+      ],
+      "defaultCondition": {
+        "op": "is_true",
+        "within": 5
+      },
+      "status": "confirmed",
+      "sourceHash": "898aca543b8b17f5b4db0947f938fea98533fa83689178bedccffda85af5e646",
+      "periodSupportStatus": "verified-M15-only",
+      "v1Status": "v1-first-release-confirmed"
+    },
+    {
+      "fieldId": "script:breaker-fvg#SIG_UNI_HIT",
+      "kind": "event",
+      "unit": "bool",
+      "nullable": false,
+      "nullSemantics": "missing plot => missing_column issue",
+      "minBars": 21,
+      "cost": "script",
+      "supportedPeriods": [
+        "M15"
+      ],
+      "scriptHash": "01c90444313367dd60b56b1cdefcf091c3d9cd03ee0c0e59525b0c15f32545ae",
+      "parameters": {
+        "pivLen": 5,
+        "minSweep": 0.1,
+        "fvgWait": 5,
+        "minZone": 0.15,
+        "maxWait": 60,
+        "maxRun": 120
+      },
+      "parametersHash": "553a9354679f964ea42a0546b91d5085becaa75d01f7caa38f363f4b491f0822",
+      "allowedOps": [
+        "is_true"
+      ],
+      "defaultCondition": {
+        "op": "is_true",
+        "within": 5
+      },
+      "status": "confirmed",
+      "sourceHash": "898aca543b8b17f5b4db0947f938fea98533fa83689178bedccffda85af5e646",
+      "periodSupportStatus": "verified-M15-only",
+      "v1Status": "v1-first-release-confirmed"
+    },
+    {
+      "fieldId": "script:breaker-fvg#SIG_UNI_FAIL",
+      "kind": "event",
+      "unit": "bool",
+      "nullable": false,
+      "nullSemantics": "missing plot => missing_column issue",
+      "minBars": 21,
+      "cost": "script",
+      "supportedPeriods": [
+        "M15"
+      ],
+      "scriptHash": "01c90444313367dd60b56b1cdefcf091c3d9cd03ee0c0e59525b0c15f32545ae",
+      "parameters": {
+        "pivLen": 5,
+        "minSweep": 0.1,
+        "fvgWait": 5,
+        "minZone": 0.15,
+        "maxWait": 60,
+        "maxRun": 120
+      },
+      "parametersHash": "553a9354679f964ea42a0546b91d5085becaa75d01f7caa38f363f4b491f0822",
+      "allowedOps": [
+        "is_true"
+      ],
+      "defaultCondition": {
+        "op": "is_true",
+        "within": 5
+      },
+      "status": "confirmed",
+      "sourceHash": "898aca543b8b17f5b4db0947f938fea98533fa83689178bedccffda85af5e646",
+      "periodSupportStatus": "verified-M15-only",
+      "v1Status": "v1-first-release-confirmed"
+    },
+    {
+      "fieldId": "script:flux-charts#SIG_BUY",
+      "kind": "event",
+      "unit": "bool",
+      "nullable": false,
+      "nullSemantics": "missing plot => missing_column issue",
+      "minBars": null,
+      "cost": "script",
+      "supportedPeriods": [],
+      "scriptHash": null,
+      "parameters": null,
+      "parametersHash": null,
+      "allowedOps": [
+        "is_true"
+      ],
+      "defaultCondition": {
+        "op": "is_true",
+        "within": 5
+      },
+      "status": "deferred_v1_5",
+      "sourceHash": "a253199b1015e731ed25c8b84fee0214b2d8a387d890a58a550bf277cefe9bbf",
+      "periodSupportStatus": "pending",
+      "v1Status": "deferred_v1_5"
+    },
+    {
+      "fieldId": "script:flux-charts#SIG_SELL",
+      "kind": "event",
+      "unit": "bool",
+      "nullable": false,
+      "nullSemantics": "missing plot => missing_column issue",
+      "minBars": null,
+      "cost": "script",
+      "supportedPeriods": [],
+      "scriptHash": null,
+      "parameters": null,
+      "parametersHash": null,
+      "allowedOps": [
+        "is_true"
+      ],
+      "defaultCondition": {
+        "op": "is_true",
+        "within": 5
+      },
+      "status": "deferred_v1_5",
+      "sourceHash": "a253199b1015e731ed25c8b84fee0214b2d8a387d890a58a550bf277cefe9bbf",
+      "periodSupportStatus": "pending",
+      "v1Status": "deferred_v1_5"
+    },
+    {
+      "fieldId": "script:flux-charts#SIG_TP",
+      "kind": "event",
+      "unit": "bool",
+      "nullable": false,
+      "nullSemantics": "missing plot => missing_column issue",
+      "minBars": null,
+      "cost": "script",
+      "supportedPeriods": [],
+      "scriptHash": null,
+      "parameters": null,
+      "parametersHash": null,
+      "allowedOps": [
+        "is_true"
+      ],
+      "defaultCondition": {
+        "op": "is_true",
+        "within": 5
+      },
+      "status": "deferred_v1_5",
+      "sourceHash": "a253199b1015e731ed25c8b84fee0214b2d8a387d890a58a550bf277cefe9bbf",
+      "periodSupportStatus": "pending",
+      "v1Status": "deferred_v1_5"
+    },
+    {
+      "fieldId": "script:flux-charts#SIG_SL",
+      "kind": "event",
+      "unit": "bool",
+      "nullable": false,
+      "nullSemantics": "missing plot => missing_column issue",
+      "minBars": null,
+      "cost": "script",
+      "supportedPeriods": [],
+      "scriptHash": null,
+      "parameters": null,
+      "parametersHash": null,
+      "allowedOps": [
+        "is_true"
+      ],
+      "defaultCondition": {
+        "op": "is_true",
+        "within": 5
+      },
+      "status": "deferred_v1_5",
+      "sourceHash": "a253199b1015e731ed25c8b84fee0214b2d8a387d890a58a550bf277cefe9bbf",
+      "periodSupportStatus": "pending",
+      "v1Status": "deferred_v1_5"
+    },
+    {
+      "fieldId": "script:fxraptor-unicorn#SIG_UNI_BULL",
+      "displayName": "多头 Unicorn（+Unicorn 确认）",
+      "kind": "event",
+      "unit": "bool",
+      "nullable": false,
+      "nullSemantics": "missing plot => missing_column issue",
+      "minBars": 21,
+      "cost": "script+HTF",
+      "supportedPeriods": [
+        "M15"
+      ],
+      "scriptHash": "cab94de6455824ea301db4408ff5d7f1d33b9d38900fc30d000c899e295216d9",
+      "parameters": {
+        "unicornMode": true,
+        "historyCount": 1,
+        "enableAlerts": false,
+        "showRRTarget": false,
+        "showAddTargets": false,
+        "showPositionSize": false,
+        "showDashboard": false
+      },
+      "parametersHash": "5e78b5c26acb5dd306452836187bdfef99d7999de61f9758632b1bf7312eb241",
+      "allowedOps": [
+        "is_true"
+      ],
+      "defaultCondition": {
+        "op": "is_true",
+        "within": 5
+      },
+      "status": "confirmed"
+    },
+    {
+      "fieldId": "script:fxraptor-unicorn#SIG_UNI_BEAR",
+      "displayName": "空头 Unicorn（-Unicorn 确认）",
+      "kind": "event",
+      "unit": "bool",
+      "nullable": false,
+      "nullSemantics": "missing plot => missing_column issue",
+      "minBars": 21,
+      "cost": "script+HTF",
+      "supportedPeriods": [
+        "M15"
+      ],
+      "scriptHash": "cab94de6455824ea301db4408ff5d7f1d33b9d38900fc30d000c899e295216d9",
+      "parameters": {
+        "unicornMode": true,
+        "historyCount": 1,
+        "enableAlerts": false,
+        "showRRTarget": false,
+        "showAddTargets": false,
+        "showPositionSize": false,
+        "showDashboard": false
+      },
+      "parametersHash": "5e78b5c26acb5dd306452836187bdfef99d7999de61f9758632b1bf7312eb241",
+      "allowedOps": [
+        "is_true"
+      ],
+      "defaultCondition": {
+        "op": "is_true",
+        "within": 5
+      },
+      "status": "confirmed"
+    },
+    {
+      "fieldId": "script:lux-breaker-signals#SIG_LUX_BB_BULL",
+      "displayName": "Lux Breaker · +BB（多头 Breaker 形成）",
+      "kind": "event",
+      "unit": "bool",
+      "nullable": false,
+      "nullSemantics": "missing plot => missing_column issue",
+      "minBars": 21,
+      "cost": "script",
+      "supportedPeriods": [
+        "M15"
+      ],
+      "scriptHash": "e993785794097441e76551c67bc194113465cc22f03e2484d49f5bf74454ce20",
+      "parameters": {
+        "len": 5
+      },
+      "parametersHash": "71e8848a22c7b5e4e834551d54470e72b9ce9348b4f49b2b93f18cda32a19a23",
+      "allowedOps": [
+        "is_true"
+      ],
+      "defaultCondition": {
+        "op": "is_true",
+        "within": 5
+      },
+      "status": "confirmed"
+    },
+    {
+      "fieldId": "script:lux-breaker-signals#SIG_LUX_BB_BEAR",
+      "displayName": "Lux Breaker · -BB（空头 Breaker 形成）",
+      "kind": "event",
+      "unit": "bool",
+      "nullable": false,
+      "nullSemantics": "missing plot => missing_column issue",
+      "minBars": 21,
+      "cost": "script",
+      "supportedPeriods": [
+        "M15"
+      ],
+      "scriptHash": "e993785794097441e76551c67bc194113465cc22f03e2484d49f5bf74454ce20",
+      "parameters": {
+        "len": 5
+      },
+      "parametersHash": "71e8848a22c7b5e4e834551d54470e72b9ce9348b4f49b2b93f18cda32a19a23",
+      "allowedOps": [
+        "is_true"
+      ],
+      "defaultCondition": {
+        "op": "is_true",
+        "within": 5
+      },
+      "status": "confirmed"
+    },
+    {
+      "fieldId": "script:lux-breaker-signals#SIG_LUX_SIGNAL_UP",
+      "displayName": "Lux Breaker · signal UP（多头入场信号）",
+      "kind": "event",
+      "unit": "bool",
+      "nullable": false,
+      "nullSemantics": "missing plot => missing_column issue",
+      "minBars": 21,
+      "cost": "script",
+      "supportedPeriods": [
+        "M15"
+      ],
+      "scriptHash": "e993785794097441e76551c67bc194113465cc22f03e2484d49f5bf74454ce20",
+      "parameters": {
+        "len": 5
+      },
+      "parametersHash": "71e8848a22c7b5e4e834551d54470e72b9ce9348b4f49b2b93f18cda32a19a23",
+      "allowedOps": [
+        "is_true"
+      ],
+      "defaultCondition": {
+        "op": "is_true",
+        "within": 5
+      },
+      "status": "confirmed"
+    },
+    {
+      "fieldId": "script:lux-breaker-signals#SIG_LUX_SIGNAL_DN",
+      "displayName": "Lux Breaker · signal DN（空头入场信号）",
+      "kind": "event",
+      "unit": "bool",
+      "nullable": false,
+      "nullSemantics": "missing plot => missing_column issue",
+      "minBars": 21,
+      "cost": "script",
+      "supportedPeriods": [
+        "M15"
+      ],
+      "scriptHash": "e993785794097441e76551c67bc194113465cc22f03e2484d49f5bf74454ce20",
+      "parameters": {
+        "len": 5
+      },
+      "parametersHash": "71e8848a22c7b5e4e834551d54470e72b9ce9348b4f49b2b93f18cda32a19a23",
+      "allowedOps": [
+        "is_true"
+      ],
+      "defaultCondition": {
+        "op": "is_true",
+        "within": 5
+      },
+      "status": "confirmed"
+    }
+  ],
+  "v1Scope": {
+    "decidedAt": "2026-12-21 17:20 Beijing (G0_acceptance_2026-12-21.md)",
+    "singleScriptSourcePerRun": true,
+    "allowedScriptIds": [
+      "breaker-fvg"
+    ],
+    "candidateScriptIds": [
+      "agpro-series"
+    ],
+    "deferredScriptIds": [
+      "update-m1d",
+      "flux-charts"
+    ],
+    "rule": "A v1 run may use base fields and/or columns of one script only; fields from two different scripts must be rejected. update-m1d and flux-charts script fields are deferred_v1_5 and must not be offered in v1; agpro-series fields stay out of the v1 catalog until the user/lead confirms and freezes column names."
+  },
+  "s2Update": {
+    "updatedAt": "2026-12-22",
+    "scriptId": "breaker-fvg",
+    "sourcePath": "my-pine/Unicorn/ict unicorn model breaker block and fvg.pine",
+    "sourceHash": "898aca543b8b17f5b4db0947f938fea98533fa83689178bedccffda85af5e646",
+    "screenCopyPath": "my-pine/screen/unicorn-breaker-block.pine",
+    "scriptHash": "01c90444313367dd60b56b1cdefcf091c3d9cd03ee0c0e59525b0c15f32545ae",
+    "copyBytes": 27330,
+    "copyLines": 509,
+    "parameters": {
+      "pivLen": 5,
+      "minSweep": 0.1,
+      "fvgWait": 5,
+      "minZone": 0.15,
+      "maxWait": 60,
+      "maxRun": 120
+    },
+    "parametersHash": "553a9354679f964ea42a0546b91d5085becaa75d01f7caa38f363f4b491f0822",
+    "parametersNote": "canonical screen parameters = the 6 model inputs; display-only/alert/drawing defaults in the copy are false and do not change the 4 SIG columns (verified 176x600 default vs all display switches true: 704/704 digests equal). parametersHash = SHA-256 of RFC-8785 canonical JSON with keys sorted (fvgWait,maxRun,maxWait,minSweep,minZone,pivLen).",
+    "minBars": 21,
+    "minBarsNote": "Minimum required closed bars for warm-up, not the 600-bar baseline window: pivLen=5 needs 3 alternating confirmed pivots at bar 10/15/20, so first FORM can appear at bar index 20 (21 bars). Observed earliest event bars in the 176x600 pool: FORM 33, TAP 37, HIT 43, FAIL 44.",
+    "supportedPeriods": [
+      "M15"
+    ],
+    "supportedPeriodsNote": "Only M15 is declared: it has measured evidence (176 symbols x 600 M15 bars offline stats + 1023-bar M15 chart marker comparison). Platform offers 9 open periods, but platform period availability != script field verified on 9 periods. Other periods may be added later only after per-period measured/compared evidence; fieldId and scriptHash stay unchanged and the field catalog version records the change.",
+    "requestSecurityCount": 0,
+    "license": "Mozilla Public License 2.0 (TradingView open-source default; source page published as open-source)",
+    "sourceUrl": "https://www.tradingview.com/script/ncO5H2lB-ICT-Unicorn-Model-Breaker-Block-FVG-Zone-LunqFX/",
+    "author": "LunqFX",
+    "published": "2026-10-23",
+    "columnsDoc": "docs/screening/columns/breaker-fvg.md",
+    "eventDistribution600": {
+      "symbols": 176,
+      "bars": 98174,
+      "SIG_UNI_FORM": {
+        "trueBars": 591,
+        "ratioPct": 0.602,
+        "symbolsWithEvent": 166,
+        "maxRun": 1
+      },
+      "SIG_UNI_TAP": {
+        "trueBars": 431,
+        "ratioPct": 0.439,
+        "symbolsWithEvent": 161,
+        "maxRun": 1
+      },
+      "SIG_UNI_HIT": {
+        "trueBars": 412,
+        "ratioPct": 0.4197,
+        "symbolsWithEvent": 134,
+        "maxRun": 2
+      },
+      "SIG_UNI_FAIL": {
+        "trueBars": 215,
+        "ratioPct": 0.219,
+        "symbolsWithEvent": 124,
+        "maxRun": 1
+      }
+    },
+    "pendingUserConfirmation": [],
+    "confirmedAt": "2026-12-22",
+    "confirmationSource": "docs/screening/S2_confirmations_2026-12-22.md (user/lead confirmation 2026-12-22 10:05)",
+    "defaultCondition": {
+      "op": "is_true",
+      "within": 5
+    },
+    "withinNote": "within counts closed bars; 5 bars on M15 ~= 75 minutes. It is an event-window condition, not gated by alert/display switches. Allowed range 1-1000 per contract.",
+    "platformOpenPeriods": [
+      "M1",
+      "M5",
+      "M15",
+      "M30",
+      "H1",
+      "H4",
+      "D1",
+      "W1",
+      "MO1"
+    ],
+    "platformOpenPeriodsNote": "Platform-level open periods (S1 pool periods) are broader than this field supportedPeriods; do not copy platform periods into field supportedPeriods without measured evidence.",
+    "licenseEvidence": {
+      "url": "https://www.tradingview.com/script/ncO5H2lB-ICT-Unicorn-Model-Breaker-Block-FVG-Zone-LunqFX/",
+      "scriptId": "ncO5H2lB",
+      "title": "ICT Unicorn Model, Breaker Block & FVG Zone [LunqFX]",
+      "author": "LunqFX",
+      "publishedAt": "2026-10-23T13:58:41Z",
+      "pageVisibleDateLabel": "Oct 23",
+      "pageBadge": "OPEN-SOURCE SCRIPT",
+      "downloadedAt": "2026-12-07T20:33:06+08:00 (local file mtime)",
+      "downloadedFile": "my-pine/Unicorn/ict unicorn model breaker block and fvg.pine",
+      "downloadedSha256": "898aca543b8b17f5b4db0947f938fea98533fa83689178bedccffda85af5e646",
+      "originalHeaderLicenseCheck": "0 matches for license/copyright/©/MPL/Mozilla/all rights reserved; no separate license declared in source; original attribution header retained verbatim in formal copy",
+      "license": "MPL-2.0",
+      "licenseBasis": "TradingView open-source scripts default to MPL-2.0 (Script Publishing Rules / blog 13462 / Pine Script style guide); page shows OPEN-SOURCE SCRIPT and source declares no other license",
+      "screenshot": ".verify-1221/s2/license/tv_page.png",
+      "domDump": ".verify-1221/s2/license/tv_page_dom.html",
+      "evidenceIndex": ".verify-1221/s2/license/evidence.json",
+      "thirdPartySourceInRepo": false
+    },
+    "resolvedConfirmations": [
+      "defaultCondition for 4 breaker-fvg event columns accepted: is_true within 5 (within = closed bars; M15 ~75 min; not alert/display switch gating; range 1-1000)",
+      "minBars=21 accepted (minimum warm-up closed bars; not the 600-bar baseline window)",
+      "supportedPeriods narrowed to [\"M15\"] only (platform 9 open periods != field verified on 9 periods); other periods only after per-period measured evidence",
+      "license/provenance evidence completed (URL/id/author/published/download date+sha256/OPEN-SOURCE SCRIPT screenshot/DOM/no other license/MPL-2.0 basis); released; third-party source kept only in local my-pine/screen, not in git repo",
+      "S1 notes accepted: low-liquidity v1 unchanged (only missing/<=0 volume or position excluded; not a strict liquidity screen; 176 -> 135 reference if volume>=100 and position>=100); poolVersion including asOf accepted (S4/S5 fetch pool only on drawer open/manual refresh, no 10s polling; run snapshot fixed; version change only marks stale, no auto rerun); /api/bars time is seconds and S4 must explicitly x1000 before snapshot/barsHash; status=active, self-written validator, CFFEX/GFEX 0, INE 0, N-day/N-week hidden all unchanged"
+    ]
+  },
+  "v1_1Update": {
+    "date": "2026-12-27",
+    "status": "unicorn-screen-copy-confirmed",
+    "note": "v1.1 registers two screen-enabled scripts: fxraptor-alpha Unicorn (2 events) and LuxAlgo Breaker Blocks with Signals (4 events). A/B may take fields from the same or different scripts. Base fields are removed from the panel. See V1_1_unicorn_2026-12-27.md.",
+    "scripts": [
+      "fxraptor-unicorn",
+      "lux-breaker-signals"
+    ]
+  }
+}

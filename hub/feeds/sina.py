@@ -8,7 +8,9 @@ to the 36 main contracts only.
 The JSONP wrapper looks like: /*<script>...</script>*/\nvar t=([{...},{...}]);
 """
 import concurrent.futures
+import hashlib
 import json
+import math
 import os
 import re
 import time
@@ -79,6 +81,317 @@ NODES = {
     "PF": "pf_qh",
 }
 _MONTH_RE = re.compile(r"^([A-Z]+)(\d{4})$")
+
+# ---- Screening pool (S1, 2026-12-21) -------------------------------------------------------------------------
+# The screening panel reads only currently listed month contracts through GET /api/screening/pool. The static
+# tables below (exchange, contract multiplier, company-basis margin rate) come from the S0 evidence:
+#   * 国金期货《客户保证金基数表20261218》 (2026-12-18, exchange-base and company-base columns);
+#   * per-contract calculation in D:/ccproject/tradex/筛选池_保证金测算明细_2026-12-21.csv;
+#   * exchange mapping checked against the 2026-12-21 14:25:58 Sina listing snapshot (36 products: SHFE/INE/DCE/CZCE;
+#     CFFEX and GFEX have 0 listed products in this catalogue).
+# The exchange-base column is kept for reference only: v1 is fixed to the company basis (user decision 2026-12-21).
+OPEN_PERIODS = ("M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1", "MO1")
+# Source-level depth caps measured in S0 (p0_depth.json): the per-instrument intraday endpoint returns at most
+# ~1023 bars; H4 is resampled from H1; W1/MO1 are folded from D1. Individual symbols may hold fewer bars.
+PERIOD_DEPTH = {"M1": 1023, "M5": 1023, "M15": 1023, "M30": 1023, "H1": 1023,
+                "H4": 512, "D1": 189, "W1": 40, "MO1": 10}
+MARGIN_LOTS = 3
+MARGIN_MAX_YUAN = 20000
+MARGIN_BASIS = "company"
+MARGIN_SOURCE = "国金期货《客户保证金基数表20261218》"
+MARGIN_TABLE_DATE = "2026-12-18"
+MARGIN_VERSION = "2026-12-18-v1"
+POOL_PRICE_FIELD = "trade"
+# product -> (exchange, contractMultiplier, companyMarginRate, exchangeBaseRateRef)
+SPECS = {
+    "RB": ("SHFE", 10, 0.12, 0.07), "HC": ("SHFE", 10, 0.11, 0.07),
+    "I": ("DCE", 100, 0.13, 0.08), "JM": ("DCE", 60, 0.16, 0.12), "J": ("DCE", 100, 0.16, 0.12),
+    "CU": ("SHFE", 5, 0.15, 0.09), "AL": ("SHFE", 5, 0.15, 0.09), "ZN": ("SHFE", 5, 0.13, 0.09),
+    "NI": ("SHFE", 1, 0.15, 0.10), "AU": ("SHFE", 1000, 0.23, 0.16), "AG": ("SHFE", 15, 0.22, 0.16),
+    "SC": ("INE", 1000, 0.23, 0.16), "FU": ("SHFE", 10, 0.24, 0.16), "LU": ("INE", 10, 0.23, 0.16),
+    "TA": ("CZCE", 5, 0.12, 0.07), "MA": ("CZCE", 10, 0.13, 0.07), "PP": ("DCE", 5, 0.12, 0.07),
+    "L": ("DCE", 5, 0.12, 0.07), "V": ("DCE", 5, 0.12, 0.07), "RU": ("SHFE", 10, 0.14, 0.09),
+    "FG": ("CZCE", 20, 0.14, 0.09), "SA": ("CZCE", 20, 0.14, 0.08), "M": ("DCE", 10, 0.11, 0.07),
+    "Y": ("DCE", 10, 0.11, 0.07), "P": ("DCE", 10, 0.13, 0.08), "C": ("DCE", 10, 0.11, 0.07),
+    "CS": ("DCE", 10, 0.10, 0.06), "SR": ("CZCE", 10, 0.10, 0.06), "CF": ("CZCE", 5, 0.11, 0.07),
+    "JD": ("DCE", 10, 0.12, 0.07), "LH": ("DCE", 16, 0.12, 0.08), "AP": ("CZCE", 10, 0.13, 0.09),
+    "RM": ("CZCE", 10, 0.12, 0.07), "OI": ("CZCE", 10, 0.12, 0.07), "UR": ("CZCE", 20, 0.13, 0.08),
+    "PF": ("CZCE", 5, 0.12, 0.07),
+}
+POOL_CACHE = os.path.join(DATA_DIR, "sina_futures_pool.json")
+POOL_CACHE_TTL = 86400      # a valid pool snapshot may be served from disk for 24 h when the listing API fails
+POOL_MEM_TTL = 10.0         # seconds; short in-process cache so a UI refresh does not hit Sina 36 times
+_POOL_MEM = {"at": 0.0, "key": None, "data": None}
+
+
+class PoolUnavailable(Exception):
+    """Requested pool contractType cannot be served (e.g. main_continuous requested while months are available)."""
+
+
+def _labels():
+    return {s[:-1]: (n[:-2] if n.endswith("连续") else n, g) for s, n, g in SYMS}
+
+
+def _main_names():
+    return {s[:-1]: (n, g) for s, n, g in SYMS}
+
+
+def _is_month(product, symbol):
+    m = _MONTH_RE.match(symbol or "")
+    return bool(m) and m.group(1) == product
+
+
+def _num(v):
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return f if math.isfinite(f) else None
+
+
+def _listing_rows(code, timeout=15):
+    """Raw rows of one product's Sina listing page (main continuous + listed month contracts)."""
+    req = urllib.request.Request(f"{LIST_API}?node={NODES[code]}&base=futures", headers=HDR)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        rows = json.loads(r.read().decode("utf-8", "replace"))
+    if not isinstance(rows, list):
+        raise RuntimeError(f"{code}: unexpected listing payload")
+    return rows
+
+
+def _slim_listing_row(x):
+    return {
+        "symbol": str(x.get("symbol") or "").upper(),
+        "exchange": str(x.get("exchange") or "").lower(),
+        "trade": x.get("trade"), "preclose": x.get("preclose"),
+        "volume": x.get("volume"), "position": x.get("position"),
+        "ticktime": x.get("ticktime"), "tradedate": x.get("tradedate"),
+    }
+
+
+def _fetch_pool_rows():
+    """One request per product; None unless all 36 products answer with at least one month contract."""
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+            got = dict(zip(NODES, pool.map(_listing_rows, NODES)))
+    except Exception as e:
+        print(f"sina: pool listing failed ({e.__class__.__name__}: {e})", flush=True)
+        return None
+    rows = {}
+    for product, lst in got.items():
+        slim = [_slim_listing_row(x) for x in (lst or []) if isinstance(x, dict)]
+        if not any(_is_month(product, r["symbol"]) for r in slim):
+            print(f"sina: pool listing for {product} has no month contracts; treating the listing as unavailable",
+                  flush=True)
+            return None
+        rows[product] = slim
+    return rows
+
+
+def _pool_cache_ok(rows):
+    if not isinstance(rows, dict) or set(rows) != set(NODES):
+        return False
+    for product, lst in rows.items():
+        if not isinstance(lst, list) or not all(isinstance(r, dict) for r in lst):
+            return False
+        if not any(_is_month(product, r.get("symbol", "")) for r in lst):
+            return False
+    return True
+
+
+def _save_pool_cache(rows, fetched_ms):
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        tmp = POOL_CACHE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"fetchedAt": int(fetched_ms), "rows": rows}, f, ensure_ascii=False)
+        os.replace(tmp, POOL_CACHE)
+    except OSError as e:
+        print(f"sina: could not write pool cache {POOL_CACHE}: {e}", flush=True)
+
+
+def _load_pool_cache(now_ms):
+    try:
+        with open(POOL_CACHE, encoding="utf-8") as f:
+            doc = json.load(f)
+        fetched = int(doc["fetchedAt"])
+        rows = doc.get("rows")
+        if now_ms - fetched > POOL_CACHE_TTL * 1000:
+            return None
+        if not _pool_cache_ok(rows):
+            return None
+        return rows, fetched
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return None
+
+
+def _margin_policy():
+    return {
+        "lots": MARGIN_LOTS, "maxMarginYuan": MARGIN_MAX_YUAN, "rateBasis": MARGIN_BASIS,
+        "marginSource": MARGIN_SOURCE, "marginVersion": MARGIN_VERSION,
+        "marginTableDate": MARGIN_TABLE_DATE, "priceField": POOL_PRICE_FIELD,
+    }
+
+
+def _pool_instrument(product, code, name, group, price, volume, position, require_liquidity=True):
+    """One pool item, or None when it must not enter the pool (missing spec/price, low liquidity, margin too high)."""
+    spec = SPECS.get(product)
+    if not spec:
+        return None
+    price = _num(price)
+    if price is None or price <= 0:
+        return None
+    if require_liquidity:
+        volume, position = _num(volume), _num(position)
+        if volume is None or position is None or volume <= 0 or position <= 0:
+            return None
+    else:
+        volume = _num(volume) or 0.0
+    exchange, mult, rate, _ref = spec
+    per_lot = price * mult * rate
+    three = per_lot * MARGIN_LOTS
+    if three > MARGIN_MAX_YUAN:
+        return None
+    return {
+        "symbol": "SINA_" + code,
+        "code": code,
+        "name": name,
+        "exchange": exchange,
+        "group": group,
+        "assetClass": "futures",
+        "status": "active",
+        "available": True,
+        "liquidity": "normal",
+        "periods": list(OPEN_PERIODS),
+        "periodDepth": dict(PERIOD_DEPTH),
+        "minBars": 1,
+        "contractMultiplier": mult,
+        "marginRate": rate,
+        "marginPerLot": round(per_lot, 2),
+        "margin3Lots": round(three, 2),
+        "marginSource": MARGIN_SOURCE,
+        "marginVersion": MARGIN_VERSION,
+        "turnover": round(price * mult * volume, 2),
+    }
+
+
+def _build_listed_instruments(rows):
+    labels = _labels()
+    out = []
+    for product in NODES:
+        base, group = labels.get(product, (product, "commodity"))
+        for r in rows.get(product, []):
+            code = r.get("symbol")
+            if code == product + "0" or not _is_month(product, code):
+                continue
+            inst = _pool_instrument(product, code, base + code[len(product):], group,
+                                    r.get("trade"), r.get("volume"), r.get("position"))
+            if inst:
+                out.append(inst)
+    out.sort(key=lambda i: i["symbol"])
+    return out
+
+
+def _build_main_instruments(price_by_product):
+    mains = _main_names()
+    out = []
+    for product in NODES:
+        code = product + "0"
+        name, group = mains.get(product, (product + "连续", "commodity"))
+        inst = _pool_instrument(product, code, name, group, (price_by_product or {}).get(product),
+                                0, 0, require_liquidity=False)
+        if inst:
+            out.append(inst)
+    out.sort(key=lambda i: i["symbol"])
+    return out
+
+
+def _pool_version(contract_type, as_of, policy, instruments):
+    """Content hash of the pool snapshot: contract type, mapping, periods, margin table and price snapshot."""
+    material = {
+        "schema": "screen-pool-v1", "contractType": contract_type, "asOf": int(as_of),
+        "mapping": [[p, SPECS[p][0]] for p in NODES],
+        "periods": list(OPEN_PERIODS), "periodDepth": PERIOD_DEPTH,
+        "marginPolicy": policy,
+        "instruments": [[i[k] for k in (
+            "symbol", "code", "exchange", "group", "assetClass", "status", "available", "liquidity",
+            "minBars", "contractMultiplier", "marginRate", "marginPerLot", "margin3Lots",
+            "marginSource", "marginVersion", "turnover")] for i in instruments],
+    }
+    raw = json.dumps(material, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _pool_response(contract_type, fallback_reason, as_of, instruments):
+    policy = _margin_policy()
+    return {
+        "source": "sina",
+        "contractType": contract_type,
+        "fallbackReason": fallback_reason,
+        "poolVersion": _pool_version(contract_type, as_of, policy, instruments),
+        "asOf": int(as_of),
+        "marginPolicy": policy,
+        "instruments": instruments,
+    }
+
+
+def _main_price(product):
+    """Last traded price of a main continuous contract, used only when the listing API is unavailable."""
+    try:
+        bars = history(product + "0", "M1", 5)
+        return float(bars[-1]["close"]) if bars else None
+    except Exception:
+        return None
+
+
+def pool_snapshot(now_ms=None, requested_type=None, force=False, rows_fetcher=None, price_fetcher=None):
+    """Screen pool response (contract.schema.json 'pool response').
+
+    Default: currently listed month contracts filtered by the company-basis margin rule
+    (3 lots <= 20,000 CNY). When the listing request fails AND no pool snapshot inside the 24 h TTL exists,
+    falls back to main continuous contracts (fallbackReason='month_list_unavailable'); the two types are never
+    mixed. A single symbol's missing price/volume only drops that symbol, never the whole pool.
+    """
+    if requested_type not in (None, "listed_month", "main_continuous"):
+        raise ValueError(f"invalid contractType {requested_type!r}")
+    now_ms = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    key = requested_type or "default"
+    if (not force and _POOL_MEM["data"] is not None and _POOL_MEM["key"] == key
+            and abs(now_ms - _POOL_MEM["at"]) < POOL_MEM_TTL * 1000):
+        return _POOL_MEM["data"]
+    rows, fetched_ms = None, now_ms
+    fetch = rows_fetcher or _fetch_pool_rows
+    try:
+        rows = fetch()
+    except Exception as e:
+        print(f"sina: pool listing failed ({e.__class__.__name__}: {e})", flush=True)
+        rows = None
+    if rows and _pool_cache_ok(rows):
+        _save_pool_cache(rows, fetched_ms)
+    else:
+        cached = _load_pool_cache(now_ms)
+        if cached:
+            rows, fetched_ms = cached
+        else:
+            rows = None
+    if rows is not None:
+        if requested_type == "main_continuous":
+            raise PoolUnavailable("month_list_available")
+        data = _pool_response("listed_month", None, fetched_ms, _build_listed_instruments(rows))
+    else:
+        prices = {}
+        price_of = price_fetcher or _main_price
+        for product in NODES:
+            try:
+                prices[product] = price_of(product)
+            except Exception:
+                prices[product] = None
+        instruments = _build_main_instruments(prices)
+        if not instruments:   # no main contract price at all: nothing usable, never cache an empty fallback
+            raise PoolUnavailable("main_continuous_unavailable")
+        data = _pool_response("main_continuous", "month_list_unavailable", now_ms, instruments)
+    _POOL_MEM.update(at=now_ms, key=key, data=data)
+    return data
 
 
 def _listing(code):
