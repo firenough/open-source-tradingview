@@ -1,5 +1,7 @@
 # Screen v1 契约（G0 已按修订范围通过，2026-12-21 17:20）
 
+> **历史口径（v1 / v1.1）｜非 Stage v2 当前说明。** 本文是 v1 契约（含 v1.1 增量说明）；单脚本/`breaker-fvg`/基础字段、A/B 条件与旧快照口径已被 Stage v2 取代。Stage v2 的运行时字段与脚本登记以 `hub/screen/fields.js` 的 `STAGE_CATALOG` 为准（两个脚本、6 个事件信号、支持/已验证周期、参数策略 `chart_instance`）；v2 接口见 [STAGE_V2_handoff_2027-01-01.md](STAGE_V2_handoff_2027-01-01.md)，使用说明见 [README.md](README.md)。`contract.json` / `contract.schema.json` 同为 v1/v1.1 历史口径。以下正文技术内容未改写。
+
 > **v1.1 增量（2026-12-27）**：当前面板/字段目录使用 `ScreenFields.UNICORN_CATALOG`（fxraptor-alpha Unicorn 两个事件列）；run 新增可选 `logic: and|or`，`scriptConfigs` 最多两个不同脚本来源，`STALE_FIELDS` 增加 `logic`；`fetchSeries`（H4/D1）已接入 runner/worker。详见 [V1_1_unicorn_2026-12-27.md](V1_1_unicorn_2026-12-27.md)。以下 v1 单脚本/breaker-fvg/基础字段描述为历史契约，仍由旧 `CATALOG` 回归测试覆盖。
 
 > 状态：S0 证据已补齐；**G0 于 2026-12-21 17:20 按修订后的 v1 单脚本范围通过**（见 `G0_acceptance_2026-12-21.md`），S1 已开放，S2 等 S1/G1。依据：筛选面板任务计划书 v1.4 §2–6、子任务交接说明 v2、`.verify-1221/s0/*.json` 实测证据、`P0_report.md`、`P0_htf.md`。机器可读版本见 `contract.json`；结构校验见 `contract.schema.json`；前向日志见 `forward-log.schema.json`。

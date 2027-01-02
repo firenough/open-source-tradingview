@@ -243,6 +243,8 @@
       }
       if (!isPlainObject(f.parameters)) add("invalid_parameters", p + ".parameters", "parameters must be an object");
       if (!isPlainObject(f.defaultCondition)) add("invalid_default_condition", p + ".defaultCondition", "defaultCondition must be an object");
+      if (has(f, "direction") && ["long", "short", "neutral"].indexOf(f.direction) < 0) add("invalid_direction", p + ".direction", "direction must be long|short|neutral");
+      if (has(f, "parameterPolicy") && f.parameterPolicy !== "chart_instance") add("invalid_parameter_policy", p + ".parameterPolicy", "parameterPolicy must be chart_instance when present");
       const isScript = typeof f.fieldId === "string" && f.fieldId.indexOf("script:") === 0;
       if (isScript) {
         if (!scriptFieldParts(f.fieldId)) add("invalid_script_field_id", p + ".fieldId", "script fieldId must be script:<scriptId>#<outputKey>");
@@ -472,7 +474,9 @@
           const sc = configById.get(sf.parts.scriptId);
           if (!def || !sc) continue;
           if (def.scriptHash && sc.scriptHash !== def.scriptHash) add("script_hash_mismatch", "conditions[" + sf.index + "]", "field " + sf.fieldId + " scriptHash differs from its scriptConfig.scriptHash");
-          if (def.parametersHash && sc.parametersHash !== def.parametersHash) add("parameters_hash_mismatch", "conditions[" + sf.index + "]", "field " + sf.fieldId + " parametersHash differs from its scriptConfig.parametersHash");
+          // parameterPolicy "chart_instance": parameters may be read from the user's chart indicator
+          // instance (any subset of the script inputs), so only the parametersHash self-check above applies.
+          if (def.parametersHash && sc.parametersHash !== def.parametersHash && def.parameterPolicy !== "chart_instance") add("parameters_hash_mismatch", "conditions[" + sf.index + "]", "field " + sf.fieldId + " parametersHash differs from its scriptConfig.parametersHash");
         }
       }
     }

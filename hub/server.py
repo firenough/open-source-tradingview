@@ -52,6 +52,11 @@ _sf_spec = importlib.util.spec_from_file_location("screen_forward", os.path.join
 screen_forward = importlib.util.module_from_spec(_sf_spec)
 _sf_spec.loader.exec_module(screen_forward)
 
+# v2 named screening lists: GET/POST /api/screening/lists (hub/screen/lists_store.py, stdlib only).
+_sl_spec = importlib.util.spec_from_file_location("screen_lists", os.path.join(HERE, "screen", "lists_store.py"))
+screen_lists = importlib.util.module_from_spec(_sl_spec)
+_sl_spec.loader.exec_module(screen_lists)
+
 HTTP_PORT = int(os.environ.get("HUB_HTTP_PORT", "8770"))
 WS_PORT = int(os.environ.get("HUB_WS_PORT", "8765"))
 
@@ -1585,6 +1590,13 @@ class LabHandler(SimpleHTTPRequestHandler):
                 return self._json(bars_store.stats(int(q.get("limit", 40))), 200)
             except Exception as e:
                 return self._json({"error": f"{e.__class__.__name__}: {e}"}, 500)
+        if self.path.startswith("/api/screening/lists"):
+            # v2 named lists (lists_store.py): GET summaries, ?id=<id> for the full list.
+            q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+            if urlparse(self.path).path not in ("/api/screening/lists", "/api/screening/lists/get"):
+                return self._json({"error": "not found"}, 404)
+            code, obj = screen_lists.handle_get(q)
+            return self._json(obj, code)
         if self.path.startswith("/api/screening/pool"):
             # S1 pool snapshot (docs/screening/contract.md section 4): default = currently listed month contracts
             # filtered by the company-basis margin rule (3 lots <= 20,000 CNY); main continuous only as a fallback
@@ -1691,10 +1703,11 @@ class LabHandler(SimpleHTTPRequestHandler):
         another web page open in the browser cannot act through this local server."""
         from urllib.parse import urlparse
         post_path = urlparse(self.path).path
-        allowed = ("/api/restart", "/api/layouts/", "/api/own-scripts/") + (tuple(PRIV.post_prefixes()) if PRIV and hasattr(PRIV, "post_prefixes") else ())
+        allowed = ("/api/restart", "/api/layouts/", "/api/own-scripts/", "/api/screening/lists/") + (tuple(PRIV.post_prefixes()) if PRIV and hasattr(PRIV, "post_prefixes") else ())
         n = int(self.headers.get("Content-Length") or 0)
         is_log = post_path == "/api/screening/log"
-        if not (is_log or self.path.startswith(allowed)):
+        is_lists = post_path.startswith("/api/screening/lists/")
+        if not (is_log or is_lists or self.path.startswith(allowed)):
             return self._refuse({"error": "not found"}, 404)
         origin = self.headers.get("Origin", "")
         if not origin_allowed(origin):
@@ -1704,6 +1717,8 @@ class LabHandler(SimpleHTTPRequestHandler):
             return self._refuse({"error": "JSON only"}, 415)
         if is_log:
             limit = screen_forward.MAX_BODY_BYTES
+        elif is_lists:
+            limit = screen_lists.MAX_BODY
         elif self.path.startswith(("/api/layouts/", "/api/own-scripts/")):
             limit = 2_100_000
         else:
@@ -1718,6 +1733,9 @@ class LabHandler(SimpleHTTPRequestHandler):
                     obj.get("runId"), "duplicate" if obj.get("duplicate") else "stored", obj.get("records", 0)))
             else:
                 logbus.ev("server", "warn", "screening log rejected: %s (%s)" % (obj.get("error"), obj.get("detail")), every=10)
+            return self._json(obj, code)
+        if is_lists:
+            code, obj = screen_lists.handle_post(post_path, body)
             return self._json(obj, code)
         if self.path.startswith("/api/own-scripts/"):
             code, obj = own_scripts.handle_post(self.path, body)

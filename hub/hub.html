@@ -2391,6 +2391,26 @@ window.HubScreenHost = {
   currentPanel: () => openPanel,
   frameWindow: () => $("frame").contentWindow,
   chartMarket: () => ({ symbol: st.ticker, tf: st.tf, engine: st.engine }),
+  // v2 parameter bridge: chart indicator instances (inputs edited in the indicator dialog / legend)
+  // so the screening drawer can read the user's Pine inputs for a registered script. Read-only copy.
+  chartIndicators() {
+    const inds = (typeof INDS !== "undefined" ? INDS : []);
+    return inds.filter((x) => x && x.kind !== "native").map((x) => {
+      let sourceHash = null;
+      try { if (typeof x.source === "string" && x.source) sourceHash = ScreenContract.sha256Hex(x.source); } catch (_) { sourceHash = null; }
+      return {
+        id: String(x.key || x.id || ""),
+        title: String(x.name || x.title || ""),
+        symbol: String(st.ticker || ""),
+        timeframe: String(st.tf || ""),
+        on: x.on !== false,
+        inputs: x.inputs ? JSON.parse(JSON.stringify(x.inputs)) : {},
+        updatedAt: Number(x.inputsAt || x.updatedAt || 0),
+        sourceHash: sourceHash,
+      };
+    });
+  },
+  onChartInputs() { try { if (typeof ScreenUI !== "undefined" && ScreenUI.onChartInputs) ScreenUI.onChartInputs(); } catch (_) {} },
   // Switch the chart to the result row's symbol + the run snapshot's timeframe (never the other way round) and
   // report whether the chart page was alive (false = the iframe is reloading; the caller must wait for "loaded").
   setChartMarket(symbol, tf) {
@@ -2449,7 +2469,7 @@ document.getElementById("bar").addEventListener("wheel", (e) => {
   var link = document.createElement("link");
   link.rel = "stylesheet"; link.href = "screen/ui.css"; link.setAttribute("data-screen-ui", "1");
   document.head.appendChild(link);
-  var files = ["contract.js", "fields.js", "snapshot.js", "executor.js", "browser.js", "events.js", "runner.js", "ui.js"];
+  var files = ["contract.js", "fields.js", "snapshot.js", "executor.js", "browser.js", "events.js", "runner.js", "params.js", "stages.js", "ui.js"];
   var i = 0;
   function next() {
     if (i >= files.length) {

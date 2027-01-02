@@ -1,5 +1,7 @@
 # Screen 字段目录（S0 初稿 + S2 breaker-fvg 收口）
 
+> **历史口径（v1 / v1.1）｜非 Stage v2 当前说明。** 本文记录 v1 字段目录（S0 初稿 + S2 `breaker-fvg` 收口）；`breaker-fvg`、基础字段阈值草案等已不在 Stage v2 面板使用。Stage v2 的运行时字段与脚本登记以 `hub/screen/fields.js` 的 `STAGE_CATALOG` 为准（两个脚本、6 个事件信号、支持/已验证周期、参数策略 `chart_instance`）；v2 接口与行为见 [STAGE_V2_handoff_2027-01-01.md](STAGE_V2_handoff_2027-01-01.md) 和当前使用说明 [README.md](README.md)。`fields.json` 同样保留 v1/v1.1 历史口径。以下正文技术内容未改写。
+
 状态（2026-12-22）：基础字段 `defaultCondition` 仍为草案，待用户确认；`breaker-fvg` 的 S2 正式筛选副本、4 个事件列、`scriptHash`/参数/hash/`minBars`/周期支持已填写并由用户确认（`status=confirmed`：默认 `is_true + within=5`、`minBars=21`、`supportedPeriods=["M15"]`）。字段定义和必填属性见 `contract.md`，列清单见 `columns/breaker-fvg.md`。
 
 **v1 脚本范围（2026-12-21 17:20 用户决定）**：一次 run 最多一个脚本来源；v1 首期脚本字段只有 `breaker-fvg` 的 4 个事件列；`update-m1d`、`flux-charts` 的脚本列标 `deferred_v1_5`（保留在目录中供 v1.5，不在 v1 暴露）；`agpro-series` 为下一候选（不在 v1 目录）；`clean-pro` 仍不纳入。

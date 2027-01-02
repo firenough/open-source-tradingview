@@ -1,5 +1,7 @@
 # Screen S5 筛选抽屉 UI 与图表联动接口/交互说明（2026-12-22）
 
+> **历史口径（v1 / v1.1）｜非 Stage v2 当前说明。** 本文记录 v1 筛选抽屉 UI 与图表联动（含 v1.1 增量说明）；A/B 条件面板、默认过滤、固定 29 列 CSV 与旧 DOM 已被 Stage v2 的两阶段流程、当前结果 List 与命名 List 取代。Stage v2 的运行时字段与脚本登记以 `hub/screen/fields.js` 的 `STAGE_CATALOG` 为准（两个脚本、6 个事件信号、支持/已验证周期、参数策略 `chart_instance`）；v2 交互与接口以 [README.md](README.md) 和 [STAGE_V2_handoff_2027-01-01.md](STAGE_V2_handoff_2027-01-01.md) 为准。以下正文技术内容未改写。
+
 > **v1.1 当前交互（2026-12-27）**：入口默认开启（`?screen=0` 关闭）；条件 A/B 只列 Unicorn 模型信号，B 启用后可选 A 且 B / A 或 B；结果默认只显示命中与 issue 行，可选“显示未命中”；面板宽 `min(980px,68vw)`；无保证金口径/基础阈值草案文案。详见 [V1_1_unicorn_2026-12-27.md](V1_1_unicorn_2026-12-27.md)，下文为 v1 历史交互。
 
 > 所属阶段：S5 / G5（UI 与图表联动）。适用对象：lead G5 验收、S6（前向日志服务端/最终验收）、后续 UI 维护。  

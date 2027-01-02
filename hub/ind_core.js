@@ -158,7 +158,9 @@ function onReady(m) {
 }
 function onInputs(m) {
   const key = Object.keys(liveIds).find((k) => liveIds[k] === m.id), ind = key && INDS.find((x) => x.key === key); if (!ind) return;
-  ind.inputs = m.inputs; ind.props = m.props; saveInds();
+  ind.inputs = m.inputs; ind.props = m.props; ind.inputsAt = Date.now(); saveInds();
+  // Screening parameter bridge: refresh the chart-instance parameter summary when the drawer is open.
+  if (window.HubScreenHost && typeof window.HubScreenHost.onChartInputs === "function") { try { window.HubScreenHost.onChartInputs(); } catch (_) {} }
 }
 function reapplyAll() { liveIds = {}; INDS.filter((x) => x.on).forEach((x) => pineAdd(x, true)); }
 function removeInd(ind) { pineRemove(ind); INDS = INDS.filter((y) => y !== ind); saveInds(); indChanged(); }

@@ -310,7 +310,9 @@ function applyTheme() {
   try { ws.setTheme(velaTheme()); } catch (e) { console.warn("setTheme", e); }
   (ws.cells ? ws.cells() : [ws.active]).forEach((c) => c && c.chart && colorChart(c.chart));
 }
-const VELA_TF = { M1: "1", M5: "5", M15: "15", M30: "30", H1: "60", H4: "240", D1: "1D" };
+// VELA timeframe codes. W1 is needed by the screening drawer's link (stage timeframe W1): vela accepts the
+// weekly code ("1W") and LabTF.fromAny("1W") resolves it back to W1; without the entry setMarket fell back to "1".
+const VELA_TF = { M1: "1", M5: "5", M15: "15", M30: "30", H1: "60", H4: "240", D1: "1D", W1: "1W" };
 function build(layout) {
   const host = document.getElementById("chart");
   if (ws && ws.destroy) ws.destroy();

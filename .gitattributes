@@ -1,4 +1,5 @@
 * text=auto eol=lf
 hub/tests/fixtures/screening/v11/lux-breaker-signals.pine -text
+hub/tests/fixtures/screening-originals/*.pine -text
 *.bat text eol=crlf
 *.png binary

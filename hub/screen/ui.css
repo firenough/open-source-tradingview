@@ -67,6 +67,7 @@
 #dock.screen table.scr-table tbody tr { cursor:pointer }
 #dock.screen table.scr-table tbody tr:hover { background:var(--raised) }
 #dock.screen table.scr-table tbody tr.selected { outline:1px solid var(--accent); outline-offset:-1px }
+#dock.screen table.scr-table tbody tr[data-state="st-not_matched"], #dock.screen table.scr-table tbody tr[data-state="st-issue"] { cursor:default }
 #dock.screen table.scr-table td.num { font-family:var(--mono); text-align:right }
 #dock.screen .st-matched { color:var(--ok) } #dock.screen .st-not_matched { color:var(--dim) } #dock.screen .st-issue { color:var(--bad) }
 #dock.screen .scr-emptyrow td { color:var(--dim); text-align:center; cursor:default; padding:12px 6px }
@@ -87,3 +88,35 @@
 #dock.screen .scr-fallback { border:1px solid var(--bad); border-radius:4px; padding:6px 8px; margin-top:6px; background:color-mix(in srgb, var(--bad) 8%, transparent); font-size:11.5px }
 #dock.screen .scr-fallback input { margin-right:4px }
 #dock.screen .scr-logline { margin-top:4px }
+/* Screen v2 (staged screening) additions: stage blocks, parameter source, product scope, stage bar, saved lists. */
+#dock.screen .scr-stage { border:1px solid var(--line); border-radius:4px; padding:6px 8px 7px; margin-bottom:6px; background:color-mix(in srgb, var(--raised) 40%, transparent) }
+#dock.screen .scr-stage .scr-sigs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 10px; margin-top:6px }
+#dock.screen .scr-stage .scr-sig { display:flex; align-items:flex-start; gap:5px; color:var(--text); font-size:11px; cursor:pointer }
+#dock.screen .scr-stage .scr-sig input[type="checkbox"] { margin:1px 0 0; flex:none }
+#dock.screen .scr-dir { font-size:10px; border:1px solid var(--line); border-radius:3px; padding:0 3px; margin-left:3px; color:var(--dim) }
+#dock.screen .scr-dir[data-dir="long"] { color:var(--ok) }
+#dock.screen .scr-dir[data-dir="short"] { color:var(--bad) }
+#dock.screen .scr-param { border-top:1px dashed var(--line); margin-top:6px; padding-top:5px }
+#dock.screen .scr-paraminfo { margin-top:4px; font-size:11px; line-height:1.45; white-space:normal; word-break:break-word }
+#dock.screen .scr-paramline { color:var(--dim) }
+#dock.screen .scr-paramline b { color:var(--text); font-weight:600 }
+#dock.screen .scr-paramline code { font-family:var(--mono); color:var(--text); font-size:11px; white-space:pre-wrap; word-break:break-all }
+#dock.screen .scr-paraminfo[data-mode="default"] { border-left:2px solid var(--accent); padding-left:6px }
+#dock.screen .scr-prodgrid { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; max-height:92px; overflow:auto }
+#dock.screen .scr-prod { display:inline-flex; align-items:center; gap:3px; border:1px solid var(--line); border-radius:3px; padding:1px 5px; font-size:11px; color:var(--dim); cursor:pointer; background:var(--bg) }
+#dock.screen .scr-prod.on { color:var(--text); border-color:var(--accent) }
+#dock.screen .scr-prod input { margin:0 }
+#dock.screen .scr-prod .cnt { font-family:var(--mono); font-size:10px; color:var(--dim) }
+#dock.screen .scr-stagebar { margin-bottom:6px; display:flex; flex-direction:column; gap:3px; font-size:11px }
+#dock.screen .scr-stagerec { border:1px solid var(--line); border-radius:4px; padding:4px 6px; background:var(--bg); white-space:normal; word-break:break-word }
+#dock.screen .scr-stagerec[data-status="error"] { border-color:var(--bad) }
+#dock.screen .scr-stagerec[data-status="cancelled"] { opacity:.75 }
+#dock.screen .scr-removed { margin-top:6px; border:1px dashed var(--line); border-radius:4px; padding:5px 7px; font-size:11px; background:var(--bg) }
+#dock.screen .scr-removedrow { display:flex; align-items:center; gap:6px; padding:2px 0; flex-wrap:wrap }
+#dock.screen .scr-removedrow .scr-dim { flex:1; min-width:120px; word-break:break-word }
+#dock.screen .scr-saveinfo { margin-top:6px; font-size:11.5px; color:var(--text) }
+#dock.screen .scr-listview { margin-top:5px; display:flex; flex-direction:column; gap:3px; max-height:220px; overflow:auto; font-size:11px }
+#dock.screen .scr-listrow { display:flex; align-items:center; gap:6px; flex-wrap:wrap; border-bottom:1px solid var(--line); padding:2px 0 }
+#dock.screen .scr-listrow .scr-dim { flex:1; min-width:140px; word-break:break-word }
+#dock.screen .scr-linksummary { margin-top:2px; color:var(--text) }
+#dock.screen .scr-link[data-status="overlay_error"] .scr-linksummary { color:var(--text) }

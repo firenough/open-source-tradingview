@@ -154,13 +154,49 @@
     return Array.from(seen).sort();
   }
 
-  // Filter pool instruments by selected exchanges and de-duplicate by symbol (sorted by symbol).
-  function expandTargets(pool, exchanges) {
+  // Product code of a pool instrument: from its contract code (MA2701 -> MA, rb2610 -> RB, AG0 -> AG).
+  // Pool symbols carry the feed prefix (SINA_MA2701), so the prefix is stripped first; a bare code works too.
+  function symbolProduct(symbol) {
+    const raw = String(symbol || "").replace(/^SINA_/i, "");
+    const m = /^([A-Za-z]+)/.exec(raw);
+    return m ? m[1].toUpperCase() : "";
+  }
+  function normalizeProducts(products) {
+    if (!Array.isArray(products) || products.length === 0) throw configError("products must be a non-empty array of product codes");
+    const seen = new Set();
+    for (const p of products) {
+      if (typeof p !== "string" || !/^[A-Za-z]+$/.test(p)) throw configError("invalid product code: " + String(p) + " (letters only, e.g. MA)");
+      seen.add(p.toUpperCase());
+    }
+    return Array.from(seen).sort();
+  }
+  function normalizeSymbols(symbols) {
+    if (!Array.isArray(symbols) || symbols.length === 0) throw configError("symbols must be a non-empty array of pool symbols");
+    const seen = new Set();
+    for (const s of symbols) {
+      if (typeof s !== "string" || !s) throw configError("invalid symbol: " + String(s));
+      seen.add(s);
+    }
+    return Array.from(seen).sort();
+  }
+
+  // Filter pool instruments by selected exchanges (+ optional product narrowing / explicit symbols)
+  // and de-duplicate by symbol (sorted by symbol).
+  //   filter: array of product codes, or {products?, symbols?}
+  function expandTargets(pool, exchanges, filter) {
     const wanted = new Set(exchanges);
+    let products = null, symbols = null;
+    if (Array.isArray(filter)) products = new Set(filter.map((p) => String(p).toUpperCase()));
+    else if (isPlainObject(filter)) {
+      if (Array.isArray(filter.products)) products = new Set(filter.products.map((p) => String(p).toUpperCase()));
+      if (Array.isArray(filter.symbols)) symbols = new Set(filter.symbols);
+    }
     const seen = new Set();
     const targets = [];
     for (const inst of pool.instruments) {
       if (!wanted.has(inst.exchange)) continue;
+      if (products && !products.has(symbolProduct(inst.symbol))) continue;
+      if (symbols && !symbols.has(inst.symbol)) continue;
       if (seen.has(inst.symbol)) continue;
       seen.add(inst.symbol);
       targets.push({ symbol: inst.symbol, code: inst.code, exchange: inst.exchange, instrument: inst });
@@ -539,6 +575,8 @@
         }
       }
       const exchanges = normalizeExchanges(config.exchanges);
+      const products = config.products === undefined || config.products === null ? null : normalizeProducts(config.products);
+      const symbols = config.symbols === undefined || config.symbols === null ? null : normalizeSymbols(config.symbols);
       const timeframe = config.timeframe;
       if (contract.PERIODS.indexOf(timeframe) < 0) throw configError("timeframe must be one of " + contract.PERIODS.join(","));
       const lookback = config.lookback;
@@ -576,11 +614,21 @@
       if (!rv.ok) throw configError("run request invalid: " + rv.errors.map((e) => e.code + " " + (e.path || "") + ": " + e.message).join("; "), rv.errors);
       let initialSnapshot;
       try {
-        initialSnapshot = snapshot.buildSnapshot(request, { startedAt: startedAt, exchanges: exchanges, poolAsOf: pool.asOf });
+        initialSnapshot = snapshot.buildSnapshot(request, {
+          startedAt: startedAt,
+          exchanges: exchanges,
+          products: products || undefined,
+          poolAsOf: pool.asOf,
+        });
       } catch (e) {
         throw configError("snapshot invalid: " + msgOf(e));
       }
-      const targets = expandTargets(pool, exchanges);
+      const targets = expandTargets(pool, exchanges, { products: products, symbols: symbols });
+      if (symbols && targets.length !== symbols.length) {
+        const found = new Set(targets.map((t) => t.symbol));
+        const missing = symbols.filter((s) => !found.has(s));
+        throw configError("symbols out of the selected scope (unknown, or outside exchanges/products): " + missing.join(","));
+      }
       if (targets.length > this.maxTargets) throw configError("too many targets: " + targets.length + " exceeds maxTargets " + this.maxTargets + " (cost limit)");
       const timeoutMs = config.timeoutMs === undefined ? this.timeoutMs : config.timeoutMs;
       if (timeoutMs !== undefined && (!isFiniteNumber(timeoutMs) || timeoutMs <= 0)) throw configError("timeoutMs must be a positive number");
@@ -590,6 +638,8 @@
         conditions: conditions,
         scriptConfigs: scriptConfigs,
         exchanges: exchanges,
+        products: products,
+        symbols: symbols,
         pool: pool,
         targets: targets,
         initialSnapshot: initialSnapshot,
@@ -624,6 +674,8 @@
         request: validated.request,
         pool: validated.pool,
         exchanges: validated.exchanges,
+        products: validated.products,
+        symbols: validated.symbols,
         conditions: validated.conditions,
         targets: validated.targets,
         initialSnapshot: validated.initialSnapshot,
@@ -808,6 +860,7 @@
           startedAt: state.startedAt,
           endedAt: endedAt,
           exchanges: state.exchanges,
+          products: state.products || undefined,
           poolAsOf: state.pool.asOf,
         });
       } catch (_e) {
@@ -1122,8 +1175,17 @@
           try { cand.exchanges = normalizeExchanges(next.exchanges); }
           catch (_) { cand.exchanges = cloneJson(next.exchanges); }
         }
+        if (Array.isArray(next.products)) {
+          cand.products = next.products.map((p) => String(p).toUpperCase()).sort();
+        }
       }
       const changed = snapshot.changedStaleFields(base, cand);
+      // Product narrowing is recorded on the snapshot when present but is not one of the frozen
+      // STALE_FIELDS; compare it explicitly (v2 panel scope).
+      if (base.products !== undefined || cand.products !== undefined) {
+        const pa = (base.products || []).join(","), pb = (cand.products || []).join(",");
+        if (pa !== pb && changed.indexOf("products") < 0) changed.push("products");
+      }
       return { stale: changed.length > 0, changed: changed, reason: changed.length ? "snapshot_fields_changed" : null };
     }
 
@@ -1149,6 +1211,9 @@
     TRIGGER_DIRECTION_RULE: TRIGGER_DIRECTION_RULE,
     validatePool: validatePool,
     normalizeExchanges: normalizeExchanges,
+    symbolProduct: symbolProduct,
+    normalizeProducts: normalizeProducts,
+    normalizeSymbols: normalizeSymbols,
     expandTargets: expandTargets,
     resolveFetchConcurrency: resolveFetchConcurrency,
     barsUrl: barsUrl,

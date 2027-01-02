@@ -82,6 +82,7 @@
     if (isInt(snapshot.startedAt) && isInt(snapshot.dataCutoff) && snapshot.dataCutoff > snapshot.startedAt) add("data_cutoff_after_started_at", "dataCutoff", "dataCutoff must be <= startedAt");
     if (isInt(snapshot.startedAt) && isInt(snapshot.endedAt) && snapshot.endedAt < snapshot.startedAt) add("ended_at_before_started_at", "endedAt", "endedAt must be >= startedAt");
     if (hasOwn(snapshot, "exchanges") && (!Array.isArray(snapshot.exchanges) || snapshot.exchanges.some((x) => typeof x !== "string"))) add("invalid_exchanges", "exchanges", "exchanges must be an array of strings");
+    if (hasOwn(snapshot, "products") && (!Array.isArray(snapshot.products) || snapshot.products.some((x) => typeof x !== "string"))) add("invalid_products", "products", "products must be an array of product code strings");
     return { ok: errors.length === 0, errors: errors };
   }
   function hasOwn(obj, k) { return Object.prototype.hasOwnProperty.call(obj, k); }
@@ -107,6 +108,8 @@
     };
     if (request.logic !== undefined && request.logic !== "and") snapshot.logic = request.logic;
     if (opts.exchanges !== undefined) snapshot.exchanges = Array.isArray(opts.exchanges) ? opts.exchanges.slice().sort() : opts.exchanges;
+    // v2: optional product narrowing (e.g. ["MA","RB"]). Recorded when present so a changed scope is detectable.
+    if (opts.products !== undefined && opts.products !== null) snapshot.products = Array.isArray(opts.products) ? opts.products.map((p) => String(p).toUpperCase()).sort() : opts.products;
     if (opts.poolAsOf !== undefined) snapshot.poolAsOf = opts.poolAsOf;
     const check = validateSnapshot(snapshot);
     if (!check.ok) {

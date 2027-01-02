@@ -10,13 +10,16 @@ Two opt-in groups, because they need something running:
 
   --live      smoke_deploy.py, against the hub at 127.0.0.1:8770 (skipped if it is down);
   --browser   the headless-Chrome suites. The existing ones need CDP on 9222 (skipped if the port is
-              closed); screening_ui_unicorn.py is self-contained (it starts its own headless Chrome on a spare
-              debug port with a throwaway profile) and only needs a local Chrome binary (CHROME env or a
-              standard install path), so it runs even when 9222 is closed.
+              closed); screening_ui_v2.py and screening_periods_ui.py are self-contained (they start their own
+              headless Chrome on a spare debug port with a throwaway profile) and only need a local Chrome
+              binary (CHROME env or a standard install path), so they run even when 9222 is closed.
 
-Screening suites registered with S6 (screening_closed.py, screening_pool.py, screening_forward.py are
-offline; screening_ui_unicorn.py is in the --browser group; the screening_*.mjs suites are picked up by the
-*.mjs glob above).
+Screening suites registered with S6 (screening_closed.py, screening_pool.py, screening_forward.py,
+screening_lists.py are offline; screening_ui_v2.py and screening_periods_ui.py are in the --browser group;
+the screening_*.mjs suites, including screening_stage.mjs and screening_periods.mjs, are picked up by the
+*.mjs glob above). screening_ui_unicorn.py covers the retired v1.1 DOM (A/B conditions) and is kept on disk
+for history only; the stage-v2 gate is screening_ui_v2.py plus the H4/W1 per-period gate
+screening_periods_ui.py.
 
 The third-party version guard (hub/tests/third_party_versions.mjs) is part of the default set: a release built from
 a tree whose THIRD_PARTY_NOTICES.md disagrees with build/engine-baseline.json must not ship.
@@ -58,6 +61,7 @@ OFFLINE_PY = [
     "screening_closed.py",
     "screening_pool.py",
     "screening_forward.py",
+    "screening_lists.py",  # stage v2: named List store + /api/screening/lists routes (throwaway TRADEX_DATA)
 ]
 LIVE_PY = ["smoke_deploy.py"]
 BROWSER_PY = [
@@ -75,7 +79,8 @@ BROWSER_PY = [
 ]
 # Self-launching browser suites: they start their own headless Chrome (no CDP on 9222 needed) and clean up.
 BROWSER_SELF_PY = [
-    "screening_ui_unicorn.py",  # v1.1: Unicorn A/B, OR, result filter, real bundle + worker + HTF
+    "screening_ui_v2.py",       # stage v2: initial/refine stages, parameter bridge, named lists, chart link (real bundle + worker + HTF)
+    "screening_periods_ui.py",  # stage v2 per-period gate: H4 (real fixture) and W1 (synthetic fixture) Lux + Unicorn runs/links
 ]
 
 
